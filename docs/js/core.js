@@ -15,7 +15,7 @@ export const fresh = () => ({
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
-  town: { at: {}, into: {} },
+  town: { at: {}, into: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, cloud: false, chat: false,
 });
 
 // ---------- 訓練量 ----------
@@ -71,7 +71,7 @@ export function body(st, p = progress(st)) {
   return Object.fromEntries(['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].map(m => [m, .35 * born(m) + .65 * (1 - Math.exp(-(level(p.xp[m]) - 1) / 7))]));
 }
 
-// ---------- 每週：任務、魔王、松果 ----------
+// ---------- 每週：任務、魔王 ----------
 export const week = (st, wk) => span(st, wk, monday(wk + 7.5 * DAY));
 function span(st, from, end) {
   const ss = all(st).filter(s => s.start >= from && s.start < end), bw = weightOf(st);
@@ -82,14 +82,21 @@ function span(st, from, end) {
     protein: Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end && f.goal && sum(f.items.map(i => i.p)) >= f.goal; }).length,
   };
 }
+// 要看很多週的時候，一次把每週都數好，不用每週重翻整份紀錄
+export function weekly(st) {
+  const by = {}, bw = weightOf(st), none = () => ({ sets: Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), days: new Set(), visits: 0, volume: 0, protein: 0 }), at = t => (by[monday(t)] ||= none());
+  for (const s of all(st)) { const w = at(s.start); w.visits = w.days.add(ymd(s.start)).size; for (const x of s.sets) { if (EX[x.ex]) w.sets[EX[x.ex].main]++; w.volume += damage(x, bw); } }
+  for (const [d, f] of Object.entries(st.food)) if (f.goal && sum(f.items.map(i => i.p)) >= f.goal) at(d + 'T12:00').protein++;
+  const zero = none(); return wk => by[wk] || zero;
+}
 const before = (wk, n) => Array.from({ length: n }, (_, i) => monday(wk - (i + .5) * 7 * DAY));
-export function boss(st, wk) {
-  const past = before(wk, 8).map(w => week(st, w).volume).filter(v => v > 0).slice(0, 4);   // 最近 4 個有練的週，停練不會被懲罰
-  const full = past.length ? Math.max(1500, round(sum(past) / past.length * 1.05, 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, hit = week(st, wk).volume;
+export function boss(st, wk, get = w => week(st, w)) {
+  const past = before(wk, 8).map(w => get(w).volume).filter(v => v > 0).slice(0, 4);   // 最近 4 個有練的週，停練不會被懲罰
+  const full = past.length ? Math.max(1500, round(sum(past) / past.length * 1.05, 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, hit = get(wk).volume;
   return { kind: Math.floor(wk / (7 * DAY)) % 4, hp, left: Math.max(0, hp - hit), hit, first: !past.length };
 }
-export function quests(st, wk) {
-  const w = week(st, wk), past = before(wk, 4).map(x => week(st, x)), parts = ['legs', 'back', 'chest', 'shoulder', 'core', 'arms'];
+export function quests(st, wk, get = x => week(st, x)) {
+  const w = get(wk), past = before(wk, 4).map(get), parts = ['legs', 'back', 'chest', 'shoulder', 'core', 'arms'];
   const weak = parts.reduce((a, b) => (sum(past.map(p => p.sets[b])) < sum(past.map(p => p.sets[a])) ? b : a));
   return [
     { text: '練 2 天', now: w.visits, goal: 2 },
@@ -97,14 +104,13 @@ export function quests(st, wk) {
     { text: '蛋白質達標 3 天', now: w.protein, goal: 3 },
   ].map(q => ({ ...q, done: q.now >= q.goal }));
 }
-export const GEAR = [[3, 'band', '頭帶'], [8, 'wrist', '護腕'], [15, 'belt', '舉重腰帶'], [25, 'cape', '披風']];
+// 松果：舊版的點數。現在只留在名片裡，讓還沒更新的朋友看得到裝備，也用來換算舊裝備
 export function cones(st, now = Date.now()) {
   const first = Math.min(monday(now), ...all(st).map(s => monday(s.start)), ...Object.keys(st.food).map(d => monday(d + 'T12:00')));
-  let n = Object.keys(st.wins).length * 2;   // 隊伍打贏的週
-  for (let w = first; w <= monday(now); w = monday(w + 7.5 * DAY)) n += quests(st, w).filter(q => q.done).length + (boss(st, w).left ? 0 : 2);
+  const get = weekly(st); let n = Object.keys(st.wins).length * 2;   // 隊伍打贏的週
+  for (let w = first; w <= monday(now); w = monday(w + 7.5 * DAY)) n += quests(st, w, get).filter(q => q.done).length + (boss(st, w, get).left ? 0 : 2);
   return n;
 }
-export const gearOf = n => GEAR.filter(g => n >= g[0]).map(g => g[1]);
 
 // ---------- 課表 ----------
 export const GOALS = { muscle: '增肌', strength: '變強壯', cut: '減脂留肌肉', health: '維持健康' };
@@ -222,13 +228,13 @@ export function town(st) {
   }
   return Object.values(out).map(b => ({ ...b, lv: Math.min(TOP, 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
 }
-// 新蓋的分到最近的空地；紀錄刪掉的，把地空出來
+// 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
 export function settle(st) {
   const t = st.town, list = town(st), here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
-  for (const k in t.at) here.has(k) ? used.add(t.at[k]) : delete t.at[k];
+  for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
   let n = 0;
-  for (const b of list) if (b.at == null) { while (used.has(n)) n++; used.add(n); t.at[b.k] = n; }
+  for (const b of list) if (t.at[b.k] == null) { while (used.has(n)) n++; used.add(n); t.at[b.k] = n; }
   return st;
 }
 export const twins = (list, b) => (b.lv < TOP ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
@@ -345,6 +351,19 @@ export function queues(list, now = Date.now()) {
   for (const r of list) if (EQUIP[r.equip] && now - r.at < 18e5 && r.at > (top[r.equip]?.at || 0)) top[r.equip] = r;
   return Object.values(top).filter(r => r.busy === true).sort((a, b) => b.at - a.at);
 }
+// 上線狀態、最近做的動作、穿搭：每隔幾分鐘更新，所以跟名片分開放。舉多重不寫進去
+const packWear = w => Object.entries(w).filter(([, v]) => v).map(([k, v]) => `${k}:${v}`).join().slice(0, 200);
+const readWear = s => Object.fromEntries(String(s ?? '').split(',').map(x => x.match(/^([a-z]{2,8}):([a-z0-9]{2,12}\.\d)$/)).filter(Boolean).map(m => [m[1], m[2]]));
+export function live(st) {
+  const s = all(st).at(-1), x = s?.sets.at(-1);
+  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear(st.wear.me), pet: packWear(st.wear.pet) };
+}
+// 三分半內有回報才算在線上（每兩分鐘回報一次）。seen 是伺服器時間，沒有就是他不想讓人看
+export function readLive(d, now = Date.now()) {
+  if (!d) return { on: 0, seen: 0, move: '', moveAt: 0, me: null, pet: {} };
+  const seen = d.seen?.toMillis?.() || 0;
+  return { on: now - seen < 21e4 ? Math.min(2, Math.max(0, d.on | 0)) : 0, seen, move: String(d.move ?? '').slice(0, 20), moveAt: Number(d.moveAt) || 0, me: readWear(d.me), pet: readWear(d.pet) };
+}
 export const ago = (t, now = Date.now()) => { const m = Math.floor((now - t) / 6e4); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : ymd(t).slice(5).replace('-', '/'); };
 
 // ---------- 人潮 ----------
@@ -458,22 +477,21 @@ export function combo(need) {
   return out;
 }
 
-// ---------- 問 AI：把資料整理成一段文字，貼到任何 AI 都能用 ----------
-export function aiPrompt(st, question, live) {
+// ---------- 問 AI：把近況整理成一段文字，貼到任何 AI 都能用 ----------
+export function aiFacts(st, live) {
   const wk = monday(Date.now()), gym = st.gyms[st.gym], w4 = [wk, ...before(wk, 3)].map(w => week(st, w));
   const show = s => { const by = {}; s.sets.forEach(x => EX[x.ex] && (by[EX[x.ex].name] ||= []).push(EX[x.ex].load === 'min' ? `${x.reps}分` : `${x.kg}kg×${x.reps}${x.rest ? `(休${x.rest}秒)` : ''}`)); return `${ymd(s.start)}：${Object.entries(by).map(([n, v]) => `${n} ${v.join('、')}`).join('；')}`; };
   const foods = Object.entries(st.food).sort().slice(-7).map(([d, f]) => { const e = intake(f.items); return `${d.slice(5)} 蛋白質 ${e.p}g${e.k ? `、${e.k} 大卡` : ''}`; });
   return [
-    '你是我的健身與飲食教練，請用繁體中文回答，具體、簡短。資料不夠就先問我，不要猜。如果提到疼痛、受傷或疾病，請建議我找醫師或物理治療師。',
     `目標：${GOALS[st.goal]}；每週練 ${st.days} 天，每次 ${st.minutes} 分鐘；${st.exp ? '有半年以上重訓經驗' : '重訓新手'}`,
     `健身房：${gym.name}，器材：${gym.equip.map(k => EQUIP[k]).join('、')}${live != null ? `；現在 ${live} 人` : ''}`,
     st.inbody.length ? `InBody：${st.inbody.slice(-3).map(i => `${i.date} 體重${i.kg}kg 骨骼肌${i.smm || '?'}kg 體脂${i.pbf || '?'}%`).join('；')}` : 'InBody：還沒量',
     `最近 4 週每部位平均組數／週：${Object.keys(MUSCLES).map(m => `${MUSCLES[m]}${(sum(w4.map(w => w.sets[m])) / 4).toFixed(1)}`).join('、')}`,
     `最近訓練：\n${all(st).slice(-3).map(show).join('\n') || '還沒有紀錄'}`,
     `蛋白質目標 ${proteinGoal(st) || '未設定'}g／天，最近：${foods.join('；') || '沒有紀錄'}`,
-    `我的問題：${question}`,
   ].join('\n\n');
 }
+export const aiPrompt = (st, question, live) => ['你是我的健身與飲食教練，請用繁體中文回答，具體、簡短。資料不夠就先問我，不要猜。如果提到疼痛、受傷或疾病，請建議我找醫師或物理治療師。', aiFacts(st, live), `我的問題：${question}`].join('\n\n');
 
 // ---------- 匯入備份：外來資料，逐欄檢查 ----------
 export function readBackup(text) {
@@ -499,10 +517,36 @@ export function readBackup(text) {
   const deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
   for (const [k, v] of Object.entries(d.town?.at || {})) if (deed(k) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
   for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
+  for (const id of Object.keys(d.own || {})) if (/^[a-z0-9]{2,12}$/.test(id)) st.own[id] = 1;
+  for (const who of ['me', 'pet']) st.wear[who] = { ...readWear(packWear(Object(d.wear?.[who]))), ...Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => v === '' && /^[a-z]{2,8}$/.test(k))) };
+  st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
   st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), kg: n(i.kg, 25, 300), smm: n(i.smm, 5, 100), pbf: n(i.pbf, 2, 70), bmr: n(i.bmr, 500, 5000), arm: n(i.arm, 40, 250), trunk: n(i.trunk, 40, 250), leg: n(i.leg, 40, 250) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
   for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(food) };
   for (const [id, v] of Object.entries(d.rest || {})) if (known.has(id) && n(v, 15, 600)) st.rest[id] = +v;
   for (const [id, v] of Object.entries(d.eased || {})) if (known.has(id) && n(v, 1, 9e12)) st.eased[id] = +v;
   return st;
+}
+
+// ---------- 雲端備份：兩台裝置都改過時怎麼合起來 ----------
+// 只留在這台的：正在練的這次、這台的提醒和同意
+const LOCAL = ['active', 'safe', 'backup', 'online', 'ai', 'chat', 'cloud'];
+export const portable = st => { const o = structuredClone(st); for (const k of LOCAL) delete o[k]; return o; };
+export const canon = x => JSON.stringify(x, (k, v) => (isMap(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));   // 欄位順序固定，內容一樣就會是同一段文字
+export const land = (st, far) => { const o = { ...far }; for (const k of LOCAL) if (k in st) o[k] = st[k]; return o; };
+const KEYS = { sessions: 'start', inbody: 'date', tpl: 'id', custom: 'id' }, isMap = x => !!x && typeof x === 'object' && !Array.isArray(x), json = JSON.stringify;
+// o 是上次同步時的樣子，a 是這台，b 是雲端。只有一邊改過就用改過的；兩邊都改過，清單合併、其他以這台為準
+export function merge3(o, a, b, key) {
+  if (json(a) === json(b) || json(b) === json(o)) return a;
+  if (json(a) === json(o)) return b;
+  const id = KEYS[key], list = x => Array.isArray(x) ? x : [];
+  if (id && (Array.isArray(a) || Array.isArray(b))) { const m = x => Object.fromEntries(list(x).map(y => [y[id], y])); return Object.values(merge3(m(o), m(a), m(b))).sort((x, y) => (x[id] > y[id] ? 1 : -1)); }
+  if (isMap(a) && isMap(b)) { const out = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const v = merge3(isMap(o) ? o[k] : undefined, a[k], b[k], k); if (v !== undefined) out[k] = v; } return out; }
+  if (Array.isArray(a) && Array.isArray(b)) {   // 同一天在兩台都記了吃的：雲端多的加進來，雲端刪掉的拿掉
+    const tag = x => { const n = {}; return new Map(list(x).map(y => { const k = json(y); n[k] = (n[k] || 0) + 1; return [`${k}#${n[k]}`, y]; })); }, was = tag(o), far = tag(b), out = tag(a);
+    for (const k of was.keys()) if (!far.has(k)) out.delete(k);
+    for (const [k, v] of far) if (!was.has(k)) out.set(k, v);
+    return [...out.values()];
+  }
+  return a === undefined || (b !== undefined && a === null) ? b : a;
 }

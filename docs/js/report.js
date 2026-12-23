@@ -3,13 +3,14 @@ import { html, useMemo, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
 import { picture as town } from './map.js';
+import { rewards } from './rewards.js';
 import { SetBars } from './ui.js';
 
 const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
-async function picture(st, r, title, g, gear, best) {
+async function picture(st, r, title, look, best) {
   const cv = canvas(1080, 1350), x = cv.getContext('2d'), px = canvas(1080, 590), y = px.getContext('2d'), logo = new Image();
-  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), n: 0, word: '健好就瘦', me: { g, gear, name: st.name || '松鼠' } }); x.drawImage(px, 0, 0);
+  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), marks: rewards(st).marks, n: 0, word: '健好就瘦', ...look }); x.drawImage(px, 0, 0);
   x.fillStyle = '#FFF0D6'; x.fillRect(0, 590, 1080, 760);
   const text = (t, X, Y, size, color = '#2A2140', align = 'left') => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, 1080 - 144); };
   await document.fonts.load('700 60px GoRound', title).catch(() => {});
@@ -23,11 +24,11 @@ async function picture(st, r, title, g, gear, best) {
   return new Promise(ok => cv.toBlob(ok, 'image/png'));
 }
 
-export function Report({ st, say, g, gear, setText }) {
+export function Report({ st, say, look, setText }) {
   const [kind, setKind] = useState(() => (C.report(st, 'week').total ? 'week' : 'last')), r = useMemo(() => C.report(st, kind), [st, kind]), [now, was] = C.PERIOD[kind], best = r.prs[0] && `${EX[r.prs[0].id].name} ${setText(r.prs[0].best)}`;
   const share = async () => {
     try {
-      const file = new File([await picture(st, r, `${now}的${st.name || '松鼠'}`, g, gear, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
+      const file = new File([await picture(st, r, `${now}的${st.name || '松鼠'}`, look, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
       const save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
       navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
     } catch { say('圖片做不出來，等一下再試'); }

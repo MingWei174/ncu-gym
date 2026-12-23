@@ -36,6 +36,33 @@ service cloud.firestore {
       allow delete: if me() == uid;
     }
 
+    // 上線狀態、最近做的動作、穿搭：更新很頻繁，所以跟名片分開。一樣只有自己和好友看得到，不含重量
+    match /live/{uid} {
+      function wear(s) { return s is string && s.size() <= 200 && s.matches('([a-z]{2,8}:[a-z0-9]{2,12}[.][0-9],?)*'); }
+      function fine() {
+        let d = next();
+        return d.keys().hasOnly(['on', 'seen', 'move', 'moveAt', 'me', 'pet']) && count(d.on, 2)
+          && (d.seen == null || d.seen == request.time) && d.move is string && d.move.size() <= 20
+          && d.moveAt is int && wear(d.me) && wear(d.pet);
+      }
+      allow get: if me() == uid || isFriend(uid);
+      allow create, update: if me() == uid && fine();
+      allow delete: if me() == uid;
+    }
+
+    // 雲端備份：壓縮過的整份紀錄，只有自己讀得到。n 是這一版的編號，was 是這台上次看到的編號（第一份是 0）：
+    // 別台先寫過，或整份被刪掉，was 就對不上，會被擋下來，要先讀再寫
+    match /saves/{uid} {
+      function fits(was) {
+        let d = next();
+        return d.keys().hasOnly(['z', 'n', 'was', 'at']) && d.z is bytes && d.z.size() <= 900000
+          && d.n is int && d.n > 0 && d.was == was && d.at == request.time;
+      }
+      allow get, delete: if me() == uid;
+      allow create: if me() == uid && fits(0);
+      allow update: if me() == uid && fits(old().n);
+    }
+
     // 好友代碼 → 帳號。要有完整代碼才查得到，不能列出來
     match /codes/{code} {
       allow get: if request.auth != null;

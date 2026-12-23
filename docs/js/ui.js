@@ -24,12 +24,20 @@ const ICONS = {
   book: 'M12 6.4C10 4.8 7.4 4.2 4 4.4v14c3.4-.2 6 .4 8 2 2-1.6 4.6-2.2 8-2v-14c-3.4-.2-6 .4-8 2zM12 6.4v14',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.2 8.6v6.8l5.4-3.4z',
   follow: 'M12.6 5.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8zM7 11l3.6-2.8 3.2 1.6 2 2.6h3M12.4 9.6l-1.6 5 3.4 2.6.6 4.6M10.6 15.2 8.8 19H5',
+  stats: 'M4 20.2h16.4M6.6 16.8v-5M11 16.8V6.4M15.4 16.8v-8M19.6 16.8V4',
+  shirt: 'M8.4 4 3.4 7l2 4.4 2.2-1V20h8.8v-9.6l2.2 1 2-4.4-5-3c-.8 1.5-2 2.3-3.6 2.3S9.2 5.5 8.4 4z',
+  cup: 'M7.4 4h9.2v5.6a4.6 4.6 0 0 1-9.2 0zM7.4 5.8H4.2c0 3 1.2 4.7 3.6 5M16.6 5.8h3.2c0 3-1.2 4.7-3.6 5M12 14.2v3.2M8.4 20.2h7.2M9.8 20.2c0-1.8.8-2.8 2.2-2.8s2.2 1 2.2 2.8',
+  gear: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM12 3.2v2.2M12 18.6v2.2M3.2 12h2.2M18.6 12h2.2M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M5.8 18.2l1.5-1.5M16.7 7.3l1.5-1.5',
+  send: 'M4 11.8 20.4 4 14 20.4l-3-6.8zM11 13.6 20.4 4',
+  left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7',
+  cloud: 'M7.2 18.6a4.3 4.3 0 0 1-.5-8.6 5.6 5.6 0 0 1 10.9 1.2 3.7 3.7 0 0 1-.4 7.4z',
   photo: 'M4.8 7.8h2.8L9 5.4h6l1.4 2.4h2.8A1.8 1.8 0 0 1 21 9.6v8a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.6v-8a1.8 1.8 0 0 1 1.8-1.8zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
 };
-const NUT = 'M118 290C124 366 172 414 228 428C243 432 249 442 256 462C263 442 269 432 284 428C340 414 388 366 394 290Z', CAP = 'M88 238C88 184 160 158 256 158C352 158 424 184 424 238C424 262 410 272 390 272H122C102 272 88 262 88 238Z', GRIP = 'M176 186C146 140 146 66 206 66H306C366 66 366 140 336 186';
-// 松果 = Logo 的壺鈴松果
-export const Icon = ({ n, size = 24 }) => n === 'cone' ? html`<svg width=${size} height=${size} viewBox="38 36 436 436" fill="currentColor" aria-hidden="true"><path d=${GRIP} fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" /><path d=${NUT} opacity=".72" /><path d=${CAP} /></svg>`
-  : html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
+export const Icon = ({ n, size = 24 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
+
+// 金幣中間是一支啞鈴，鑽石是切面
+export const Coin = ({ size = 20 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#D98A1C" /><circle cx="12" cy="11.4" r="10.2" fill="#F6B73C" /><circle cx="12" cy="11.4" r="7.7" fill="#FFD36B" /><path d="M8.2 8.8v5.2M15.8 8.8v5.2M6.4 10v2.8M17.6 10v2.8M8.2 11.4h7.6" stroke="#A8620E" stroke-width="1.9" stroke-linecap="round" /></svg>`;
+export const Gem = ({ size = 20 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 3.6h11.2L22.4 9.6 12 21.4 1.6 9.6z" fill="#4C9BE8" /><path d="M6.4 3.6 12 9.6l5.6-6zM1.6 9.6h20.8L12 21.4z" fill="#79BDF5" /><path d="M7.6 9.6h8.8L12 21.4z" fill="#B7DDFB" /><path d="M6.4 3.6h11.2L12 9.6z" fill="#D8EEFF" /></svg>`;
 
 // ---------- 聲音、震動、畫布 ----------
 export const vibrate = p => navigator.vibrate?.(p);
@@ -50,14 +58,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
   const ref = useRef();
   useEffect(() => {
-    const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true;
+    const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true, seen = true, wait = every;
     const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
-    const ro = new ResizeObserver(fit); ro.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; });
+    const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; });
     const still = () => calm.matches && !live;
-    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !cv.clientWidth || (still() ? !dirty : t - last < every)) return;   // 看不到就不畫，省電
-      last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); draw(ctx, w, h, still() ? .4 : t / 1000); };
+    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < wait))) return;   // 看不到就不畫，省電
+      last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); draw(ctx, w, h, still() ? .4 : t / 1000); wait = Math.max(every, (performance.now() - from) * 3); };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
   }, deps);
   return html`<canvas ref=${ref} style=${`aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
 }
@@ -134,4 +142,16 @@ export function SetBars({ rows, goal = 10, unit = '組', label = '這週組數' 
     ${rows.map((r, i) => html`<g><text x=${L - 8} y=${i * rh + 17} text-anchor="end">${r.name}</text>${r.n > 0 && html`<path d=${`M${L} ${i * rh + 5}H${X(r.n) - 4}q4 0 4 4v8q0 4-4 4H${L}z`} fill="var(--beam)" />`}<text class="v" x=${X(r.n) + 6} y=${i * rh + 18}>${r.n}</text></g>`)}
     <line x1=${X(goal)} x2=${X(goal)} y1="0" y2=${H - 18} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" /><text x=${X(goal)} y=${H - 5} text-anchor="middle">建議 ${goal} ${unit}</text>
   </svg>`;
+}
+
+// 直條圖：一天、一個月或一年一根，虛線是目標。按著看數字
+export function Bars({ rows, unit, goal, name, color = 'var(--beam)', onPick }) {
+  const W = 340, H = 148, L = 34, R = 6, T = 10, B = 20, [pick, setPick] = useState(null), top = Math.max(goal ? goal * 1.15 : 1, ...rows.map(r => r.v || 0)) * 1.06, gap = (W - L - R) / rows.length, w = Math.min(26, gap * .7), Y = v => T + (1 - v / top) * (H - T - B), every = Math.ceil(rows.length / 8);
+  const cur = pick ?? rows.findLastIndex(r => r.v), at = rows[cur], move = e => { const b = e.currentTarget.getBoundingClientRect(); setPick(Math.min(rows.length - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width * W - L) / gap)))); };
+  return html`<div><div class="row between wrap" style="gap:0 10px"><h3>${name}</h3><span class="num">${at ? html`${at.name} <b>${(at.v || 0).toLocaleString()}</b> ${unit}` : ''}</span></div>
+    <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`${name}：${rows.filter(r => r.v).map(r => `${r.name} ${r.v.toLocaleString()} ${unit}`).join('、') || '沒有紀錄'}${goal ? `，目標 ${goal} ${unit}` : ''}`} onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setPick(null)} onClick=${() => onPick?.(cur)}>
+      ${ticks(0, top).map(v => html`<g><line class="g" x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} /><text x=${L - 6} y=${Y(v) + 4} text-anchor="end">${v >= 1e4 ? `${v / 1e4}萬` : v.toLocaleString()}</text></g>`)}
+      ${rows.map((r, i) => { const x = L + i * gap + (gap - w) / 2, y = Y(r.v || 0), q = Math.min(4, w / 2, H - B - y); return html`<g>${r.v > 0 && html`<path d=${`M${x} ${H - B}V${y + q}q0 ${-q} ${q} ${-q}H${x + w - q}q${q} 0 ${q} ${q}V${H - B}z`} fill=${color} opacity=${pick == null || i === cur ? 1 : .45} />`}${i % every === 0 && html`<text x=${x + w / 2} y=${H - 5} text-anchor="middle">${r.label}</text>`}</g>`; })}
+      ${goal > 0 && html`<line x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" />`}
+    </svg>${goal > 0 && html`<p class="soft" style="font-size:13px">虛線是目標 ${goal} ${unit}。</p>`}</div>`;
 }

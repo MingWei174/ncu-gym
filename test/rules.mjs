@@ -7,11 +7,12 @@ export class Time { constructor(ms) { this.ms = ms; } }
 class Span extends Time {}
 class Bag { constructor(a) { this.a = a.filter((x, i) => a.findIndex(y => same(x, y)) === i); } }
 class Diff { constructor(now, was) { Object.assign(this, { now, was }); } }
-const kind = v => v === null ? 'null' : Array.isArray(v) ? 'list' : v instanceof Time ? 'timestamp' : v instanceof Bag ? 'set' : typeof v === 'object' ? 'map' : { boolean: 'bool', string: 'string' }[typeof v] || (Number.isInteger(v) ? 'int' : 'float');
+const kind = v => v === null ? 'null' : v instanceof Uint8Array ? 'bytes' : Array.isArray(v) ? 'list' : v instanceof Time ? 'timestamp' : v instanceof Bag ? 'set' : typeof v === 'object' ? 'map' : { boolean: 'bool', string: 'string' }[typeof v] || (Number.isInteger(v) ? 'int' : 'float');
 const same = (a, b) => { const k = kind(a); if (k !== kind(b)) return false; if (k === 'timestamp') return a.ms === b.ms; if (k === 'list') return a.length === b.length && a.every((x, i) => same(x, b[i])); if (k === 'set') return a.a.length === b.a.length && a.a.every(x => has(b.a, x)); if (k === 'map') { const p = Object.keys(a); return p.length === Object.keys(b).length && p.every(x => Object.hasOwn(b, x) && same(a[x], b[x])); } return a === b; };
 const has = (a, x) => a.some(y => same(x, y)), bad = m => { throw new Error(m); }, arr = v => (v instanceof Bag ? v.a : Array.isArray(v) ? v : bad('要清單'));
 const group = { size: v => arr(v).length, hasOnly: (v, w) => arr(v).every(x => has(arr(w), x)), hasAll: (v, w) => arr(w).every(x => has(arr(v), x)), hasAny: (v, w) => arr(w).some(x => has(arr(v), x)) };
 const METHOD = {
+  bytes: { size: v => v.length },
   string: { size: v => v.length, matches: (v, re) => new RegExp(`^(?:${re})$`).test(v) },
   list: { ...group, concat: (v, w) => [...v, ...arr(w)], removeAll: (v, w) => v.filter(x => !has(arr(w), x)), toSet: v => new Bag(v) },
   set: group,

@@ -1,7 +1,7 @@
 {
   "name": "健好就瘦 GYMNUT",
   "short_name": "健好就瘦",
-  "description": "看重訓室人潮、練一次蓋一棟松鼠鎮的房子、跟著松鼠練、記訓練和飲食。",
+  "description": "看重訓室人潮、練一次蓋一棟松鼠鎮的房子、幫松鼠和教練阿鐵換裝、記訓練和飲食、看長期圖表。",
   "lang": "zh-Hant-TW",
   "start_url": "./",
   "scope": "./",
@@ -62,6 +62,16 @@
           "sizes": "192x192"
         }
       ]
+    },
+    {
+      "name": "問阿鐵",
+      "url": "./#coach",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
   "screenshots": [
@@ -77,21 +87,35 @@
       "sizes": "824x1830",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "記一組：按數字就好"
+      "label": "衣櫃：幫松鼠和阿鐵換裝"
     },
     {
       "src": "icons/shot-3.webp",
       "sizes": "824x1830",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "重訓室現在幾個人、什麼時候最空"
+      "label": "問教練阿鐵：直接翻你的紀錄回答"
     },
     {
       "src": "icons/shot-4.webp",
       "sizes": "824x1830",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "松鼠示範每個動作"
+      "label": "記一組：按數字就好"
+    },
+    {
+      "src": "icons/shot-6.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "重訓室現在幾個人、什麼時候最空"
+    },
+    {
+      "src": "icons/shot-7.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "圖表：每個月、每一年練了多少"
     },
     {
       "src": "icons/shot-5.webp",

@@ -108,6 +108,9 @@ export function gym(word) {
   L(.57, 1.45, 1.92, 31, 56, '#5A2875', 2.6); L(.57, 1.45, 1.92, 31, 56, '#1D1633', .6); const [a, b] = P(.57, 1.92, 56); g.save(); g.transform(1, .5, 0, 1, a, b); g.fillStyle = '#FFC057'; g.font = '700 18px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, .44 * A, 13.5, .8 * A); g.restore();
 }
 
+// 給 marks.js 畫地標用
+export const kit = { P, A, poly, L, R, flat, box, oval, disc, cyl, dome, line, gable, wl, wr, glass, shade, bush, flag, star, pine, oak, col, lite, dark, SHADE, pen: () => g, night: () => tone === 'night', lit: () => tone !== 'day' };
+
 // ---------- 地面 ----------
 const rand = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export { rand };
@@ -117,7 +120,7 @@ export const road = {
   track: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, '#E89478', 1),
   dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col('#F9DACC'); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
 };
-// kind：lots 建地、gym 重訓室、plaza 擂台、park 公園、gate 鎮口
+// kind：lots 建地、gym 重訓室、plaza 擂台、park 公園、gate 鎮口、mark 地標、site 地標預定地
 export function lawn(kind, seed) {
   flat(0, 0, 2, 2, 0, '#F7F0E4', 2.4); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : '#97D187', 1);
   if (kind === 'plaza') {   // 擂台：格子地磚，中間一圈
@@ -125,6 +128,7 @@ export function lawn(kind, seed) {
     disc(1, 1, 0, .8, '#7A3B9A'); disc(1, 1, 0, .76, '#F6A034'); disc(1, 1, 0, .7, '#FFE9C7'); disc(1, 1, 0, .3, '#FFDCA3');
   }
   if (kind === 'park') { disc(1.02, 1, 0, .7, '#BDE5AC'); disc(1, 1, 0, .6, '#F7F0E4'); disc(1, 1, -1, .55, '#6FC3E4'); disc(.92, .92, -1, .38, '#8AD3EE'); for (const [x, y] of [[.72, 1.2], [1.3, 1.06], [1.1, .7]]) { const [a, b] = P(x, y); oval(a, b, 5.5, 2.8, '#4FA76A'); oval(a + 1, b - 1.6, 2, 1.6, '#F6A8C4'); } }
+  if (kind === 'site') { g.setLineDash([7, 7]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.2; g.beginPath(); [P(.2, .2), P(1.8, .2), P(1.8, 1.8), P(.2, 1.8)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); }
   if (kind === 'gate') for (let i = 0; i < 26; i++) { const [a, b] = P(.14 + rand(i) * 1.72, .14 + rand(i + 60) * 1.72); oval(a, b, 1.7, 1.3, ['#FFFFFF', '#F6A8C4', '#FFD36B', '#C9A6E4'][i % 4]); }
   if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, '#AADD99', 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], '#86C678', 1.2); } }
 }
@@ -134,6 +138,8 @@ export const meadow = tn => { setTone(tn); return col('#84C57C'); };   // 鎮外
 export const lamp = () => { const [a, b] = P(0, 0); oval(a + 3, b, 5, 2.4, SHADE, 2); line([[a, b], [a, b - 30]], '#5A2875', 2.6); oval(a, b - 33, 4.6, 4.6, tone === 'day' ? '#FFF6DC' : '#FFE08A', tone !== 'day'); line([[a - 4, b - 37], [a + 4, b - 37]], '#5A2875', 2.4); };
 // 招牌：直接用 Logo 的檔案
 export const sign = img => { const w = 118, h = 40, [a, b] = P(0, 0); oval(a + 8, b + 1, w * .5, 7, SHADE, 2); for (const s of [-1, 1]) line([[a + s * w * .34, b], [a + s * w * .34, b - 20]], '#8A5A3A', 5); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - w / 2 - 3, b - 20 - h - 3, w + 6, h + 6, 11); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - w / 2, b - 20 - h, w, h, 8); g.fill(); if (img) { g.globalAlpha = tone === 'night' ? .82 : 1; g.drawImage(img, a - w / 2 + 7, b - 20 - h + 6, w - 14, (w - 14) * 1420 / 5358); g.globalAlpha = 1; } };
+// 地標預定地的牌子：還沒解鎖的時候先放一塊問號
+export const board = () => { const [a, b] = P(0, 0); oval(a + 6, b + 1, 20, 6, SHADE, 2); for (const s of [-1, 1]) line([[a + s * 13, b], [a + s * 13, b - 16]], '#8A5A3A', 4); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - 24, b - 48, 48, 36, 7); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - 20.5, b - 44.5, 41, 29, 5); g.fill(); g.fillStyle = col('#7A3B9A'); g.font = '700 23px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', a, b - 29); };
 // 樹的樣子：高矮、深淺各有幾種
 export const tree = v => [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, '#2A8463'), () => pine(0, 0, .85, '#3B9C74'), () => { bush(-.06, .06, 8); bush(.12, .02, 5, '#6CBF78'); }][v]();
 

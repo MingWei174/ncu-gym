@@ -5,12 +5,17 @@
 手機和電腦都能用的網頁 app（PWA），不用自己的伺服器、不用安裝套件、不用打包。
 
 - **松鼠鎮**：一天練一個部位蓋一棟（胸是臥推館、手臂是打鐵舖），兩棟一樣的可以合成高一級，最高 5 級；蛋白質吃夠的日子長一棵樹；晚上會開燈
+- **地標**：解鎖中大路牌樓、松果大禮堂、鹿林天文台，練越多天環島走越遠，從台北 101 一路到金門，一共 22 個
+- **教練阿鐵**：立體的狗教練，會跟著手指轉頭；今天練什麼、哪裡練太少、上次多重，直接翻你的紀錄回答
+- **衣櫃**：68 件衣服配件、兩百多種顏色，用練出來的金幣和鑽石買，松鼠和阿鐵都能穿，朋友看得到
+- **圖表**：每個月、每一年、全部，組數、總重量、蛋白質、部位、體態
 - **記一組**：按右下角的 ＋，選部位、按數字、打勾，不用先開始訓練
 - **人潮**：即時人數、預測、配合課表找最空的空堂、現場回報哪台在排隊
 - **訓練**：照器材排課表、自己排課表、60 個動作由松鼠示範、松鼠出聲帶你數、用說的記組、跟上次的自己比、休息計時、卡關提醒、週報月報
 - **在家**：暖身、徒手、核心、伸展、瑜伽跟練
 - **飲食**：1,888 種食物、掃條碼、拍照算熱量（要另外開通）、熱量和三大營養素
-- **朋友**：好友圈、擊掌、組隊打魔王（比出席，不比重量）
+- **朋友**：好友圈、在不在線上、最近做的動作、看穿搭、擊掌、組隊打魔王（比出席，不比重量）
+- **雲端備份**：自己打開才會上傳，換手機、手機和電腦一起用都接得上
 
 ## 第一次上線
 
@@ -18,6 +23,15 @@
 2. repo 的 Settings → Pages → Branch 選 `main`、資料夾選 `/docs`。網址會是 `https://你的帳號.github.io/ncu-gym/`。
 3. Actions → 「收集重訓室人數」→ Run workflow。之後每天會自動收，資料在 `data` 分支。
 4. 手機打開網址，加到主畫面。
+
+## 規則有更新時（這次就要做）
+
+上線狀態、朋友的穿搭、雲端備份要新的安全規則才能用。只要改過 `firestore.rules` 就要重新發布，一分鐘就好：
+
+1. 打開 <https://console.firebase.google.com> → 選 `ncu-gym` → 左邊選單 Databases & Storage → Firestore → **Rules** 分頁。
+2. 把裡面的字全部刪掉，貼上 [`firestore.rules`](firestore.rules) 的全部內容 → **Publish**。
+
+還沒做的時候，好友圈照常能用，只是看不到上線狀態和穿搭，雲端備份會說沒有權限。
 
 ## 開通好友圈
 
@@ -42,9 +56,9 @@
 
 設定裡的 `apiKey` 是公開的識別碼，不是密碼，[官方說可以放進程式碼](https://firebase.google.com/docs/projects/api-keys)，所以 GitHub 或 Google 寄信提醒時不用緊張。真正保護資料的是第 5 步的規則，那步不能跳過。
 
-## 開通拍照算熱量
+## 開通 AI（拍照算熱量、跟阿鐵自由聊天）
 
-拍照辨識用 Firebase AI Logic 的免費 Gemini，不用信用卡。要先開通好友圈（使用者得登入才能拍）。沒做這段，拍照按鈕不會出現，其他功能不受影響。
+兩個功能都用 Firebase AI Logic 的免費 Gemini，不用信用卡，開通一次兩個一起有。要先開通好友圈（使用者得登入才能用）。沒做這段，拍照按鈕不會出現，阿鐵只回答翻紀錄就知道的問題，其他功能不受影響。
 
 1. **AI Logic**：Firebase 左邊選單 AI Services → AI Logic → Get started → 選 **Gemini Developer API**（另一個要綁帳單），照畫面按到完成。
 2. **reCAPTCHA 金鑰**：到 [Google Cloud 的 reCAPTCHA 頁](https://console.cloud.google.com/security/recaptcha)，左上角確認專案是 `ncu-gym` → 建立金鑰 → 類型選 Web → 網域填 `mingwei174.github.io` → 「Use checkbox challenge」不要勾 → 建立，複製那串金鑰。不要把 `localhost` 加進去。
@@ -52,13 +66,13 @@
 4. **只准登入的人用**：AI Services → AI Logic → Settings 分頁 → Authenticated-users mode 打開。免費額度是整個專案共用的，這樣才不會被陌生人用光。
 5. 打開 `docs/js/config.js`，把 `RECAPTCHA = ''` 改成 `RECAPTCHA = '你的金鑰'`，commit、push。
 
-Google 的條款有兩件事要知道：使用者要滿 18 歲，App 也不能主要給未成年人用；免費版收到的內容可能被拿去改進產品，所以這裡只送食物照片，不送 InBody 或訓練紀錄。模型被停用時，換 `docs/js/social.js` 裡的 `MODEL`。
+Google 的條款有兩件事要知道：使用者要滿 18 歲，App 也不能主要給未成年人用；免費版收到的內容可能被拿去改進產品，也可能有真人看到。拍照只送食物照片；跟阿鐵聊天會附上目標、最近的訓練和飲食、InBody 摘要，所以第一次會先把這些寫清楚，使用者同意才會送，之後也能關掉。常見的問題和提到受傷的問題都在手機裡回答，不會送出去。模型被停用時，換 `docs/js/social.js` 裡的 `MODEL`。
 
 ## 本機看畫面、跑測試
 
 ```
 python -m http.server 8000 -d docs     # 打開 http://localhost:8000
-node --test                            # 經驗值、課表、空堂、預測、營養、條碼、語音、備份、安全規則
+node --test                            # 經驗值、課表、空堂、預測、營養、條碼、語音、金幣、圖表、備份、安全規則
 python collect.py --test               # 收集器和行事曆
 ```
 
@@ -68,15 +82,20 @@ python collect.py --test               # 收集器和行事曆
 |---|---|
 | `docs/js/data.js` | 動作庫、器材、課表骨架、節次、常吃的食物。**想加動作或改課表改這裡** |
 | `docs/js/core.js` | 所有計算：經驗值、魔王、任務、課表、停滯、空堂、人潮預測、營養、條碼、語音、週報、好友名片、備份 |
+| `docs/js/rewards.js` | 金幣、鑽石、成就、地標的名單和介紹。**想加成就或改價錢看這裡和 `wear.js`** |
+| `docs/js/stats.js`、`coach.js` | 圖表的統計；阿鐵怎麼回答 |
+| `docs/js/figure.js`、`cast.js`、`wear.js`、`doll.js` | 立體公仔：引擎、松鼠和狗、68 件衣服、放進畫面。**想加衣服改 `wear.js`** |
+| `docs/js/marks.js` | 22 個地標的畫法 |
+| `docs/js/pages.js` | 圖表、衣櫃、成就、阿鐵這四頁 |
 | `docs/js/town.js` | 用程式畫的松鼠鎮：建築、樹、路、重訓室裡外。**想改房子長相改這裡** |
 | `docs/js/map.js`、`pad.js` | 地圖的拖曳縮放和點選、圖鑑；記一組的表單 |
-| `docs/js/sprite.js` | 用程式畫的主角和魔王 |
+| `docs/js/sprite.js` | 平面的松鼠（動作示範用）和魔王 |
 | `docs/js/demo.js` | 松鼠示範：每個動作的姿勢和要領。**想改示範或說明改這裡** |
 | `docs/js/guide.js` | 示範視窗、帶你數、跟練清單 |
 | `docs/js/food.js`、`docs/foods.json` | 飲食頁；食物營養資料 |
 | `docs/js/report.js` | 成果報告和分享圖 |
 | `docs/js/app.js`、`ui.js`、`docs/style.css` | 其他畫面 |
-| `docs/js/social.js`、`config.js` | 登入、好友、隊伍、現場回報、拍照辨識；Firebase 設定 |
+| `docs/js/social.js`、`config.js` | 登入、好友、隊伍、現場回報、雲端備份、AI；Firebase 設定 |
 | `firestore.rules` | 誰能讀寫什麼。**改了要重新貼到 Firebase 發布** |
 | `test/rules.mjs` | 小型規則檢查器，讓 `node --test` 不用裝模擬器也能測上面那個檔 |
 | `collect.py` | 抓即時人數、算平常曲線，寫成 `crowd.json` |
@@ -86,8 +105,9 @@ python collect.py --test               # 收集器和行事曆
 
 ## 資料怎麼流
 
-- **訓練紀錄、InBody、飲食、課表**只存在自己手機的瀏覽器（localStorage），不會上傳。換手機用「設定 → 匯出備份」。
-- **好友圈**只上傳 `core.js` 的 `card()` 算出來的名片：名字、等級、松鼠的樣子、這週練幾天、最近一次練什麼。沒有體重、InBody、重量、飲食。
+- **訓練紀錄、InBody、飲食、課表**平常只存在自己手機的瀏覽器（localStorage）。打開「設定 → 雲端備份」才會壓縮成一份上傳到 Firestore 的 `saves`，規則只准本人讀寫；專案管理者在 Firebase 主控台技術上打得開。沒打開就用「匯出備份」換手機。
+- **金幣、鑽石、成就、地標**都是從紀錄算出來的，不用存進資料庫；存檔只記買了什麼、穿了什麼。
+- **好友圈**只上傳 `core.js` 的 `card()` 算出來的名片：名字、等級、松鼠的樣子、這週練幾天、最近一次練什麼；還有 `live()` 的在不在線上、最近做的動作和時間、穿搭。沒有體重、InBody、重量、飲食。
 - **食物照片**只在按下拍照時傳給 Google 辨識，不會存。**條碼**在手機裡解，數字才送去 Open Food Facts 查。
 - **即時人數**由瀏覽器直接讀[體育室公開的試算表](https://pe.ncu.edu.tw/about/66.html)，該表大約每 5 分鐘更新。
 - **平常曲線**由 GitHub Actions 收集。放在獨立的 `data` 分支，所以自動存資料不會跟 `main` 的 commit 混在一起。
@@ -109,6 +129,6 @@ python collect.py --test               # 收集器和行事曆
 
 ## 還沒做
 
-推播、Apple Watch、LINE 機器人、InBody 拍照辨識、訓練紀錄雲端備份、上架 App Store／Google Play。前三項需要原生 App 或自己的伺服器。
+推播、Apple Watch、LINE 機器人、InBody 拍照辨識、上架 App Store／Google Play。前三項需要原生 App 或自己的伺服器。
 
 字型和 Logo 的字：[昭源環方 Chiron GoRound TC](https://github.com/chiron-fonts/chiron-go-round-tc)（SIL OFL 1.1，授權見 `docs/fonts/GoRound-OFL.txt`），只留 App 用得到的字，之後加了新字會自動改用手機內建字型。這不是中央大學官方的 app。

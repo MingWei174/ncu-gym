@@ -83,3 +83,18 @@ test('現場回報：一人一種一份，一分鐘一次', () => {
 });
 
 test('沒寫到的地方一律不能碰', () => { const s = world(); no(s.write('ann', ['other/x', { a: 1 }])); no(s.get('ann', 'other/x')); no(s.write('ann', ['users/ann/x/y', { a: 1 }])); });
+
+test('上線狀態：只有好友看得到，只能寫自己的，不能多塞東西', () => {
+  const s = world(), d = (more = {}) => ({ on: 1, seen: Store.NOW, move: '槓鈴臥推', moveAt: 1, me: 'hat:cap.1,top:tee.0', pet: '', ...more }), put = (who, uid, x) => s.write(who, [`live/${uid}`, x]);
+  yes(put('ann', 'ann', d())); yes(put('ann', 'ann', d({ on: 0, seen: null, me: '' })), '不顯示上線'); no(put('bob', 'ann', d()), '寫別人的'); no(put(null, 'ann', d()));
+  for (const more of [{ kg: 80 }, { on: 3 }, { on: true }, { seen: 5 }, { move: '一'.repeat(21) }, { move: 5 }, { moveAt: 'x' }, { me: 'hat:<b>.0' }, { me: 5 }, { pet: 'hat:cap.1;' }, { me: 'hat:cap.1,'.repeat(21) }]) no(put('ann', 'ann', d(more)), JSON.stringify(more));
+  const { pet, ...short } = d(); no(put('ann', 'ann', short), '少欄位'); no(s.get('bob', 'live/ann'), '還不是好友'); befriend(s, 'ann', 'bob'); yes(s.get('bob', 'live/ann')); no(s.get('cat', 'live/ann')); no(s.list('bob', 'live', () => true)); no(put('bob', 'ann', null)); yes(put('ann', 'ann', null));
+});
+
+test('雲端備份：好友也讀不到，別台先寫過就要先合併', () => {
+  const s = world(), d = (n, was, more = {}) => ({ z: new Uint8Array(100), n, was, at: Store.NOW, ...more }), put = (who, uid, x) => s.write(who, [`saves/${uid}`, x]); befriend(s, 'ann', 'bob');
+  no(put('ann', 'ann', d(50, 40)), '還沒有第一份，was 要是 0'); yes(put('ann', 'ann', d(50, 0))); no(put('ann', 'ann', d(60, 0)), '沒看過雲端那份就想蓋掉'); no(put('ann', 'ann', d(60, 40)), '看到的是舊的'); yes(put('ann', 'ann', d(60, 50)));
+  for (const x of [d(70, 60, { z: '文字' }), d(70, 60, { z: new Uint8Array(900001) }), d(70, 60, { at: 5 }), d(70, 60, { note: 1 }), d('70', 60), d(0, 60)]) no(put('ann', 'ann', x)); no(put('bob', 'ann', d(70, 60)));
+  yes(s.get('ann', 'saves/ann')); no(s.get('bob', 'saves/ann'), '好友不行'); no(s.get(null, 'saves/ann')); no(s.list('ann', 'saves', () => true)); no(put('bob', 'ann', null));
+  yes(put('ann', 'ann', null)); no(put('ann', 'ann', d(70, 60)), '別台刪掉之後，這台不會又把它寫回去'); yes(put('ann', 'ann', d(80, 0)), '重新打開'); no(put('ann', 'ann', d(90, 60)), '刪掉重來的跟舊的不會撞號');
+});
