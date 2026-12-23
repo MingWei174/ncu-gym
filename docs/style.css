@@ -28,7 +28,7 @@ canvas { display: block; width: 100%; image-rendering: pixelated; }
 main > section, .block { background: var(--panel); padding: 18px 16px; margin-bottom: 8px; }
 main > section > * + *, .block > * + * { margin-top: 12px; }
 .page { padding-bottom: calc(var(--nav) + 16px); }
-nav.tabs { position: fixed; z-index: 5; inset: auto 0 0; height: var(--nav); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--beam-d); }
+nav.tabs { position: fixed; z-index: 5; inset: auto 0 0; height: var(--nav); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(6, 1fr); background: var(--beam-d); }
 nav.tabs button { border: 0; background: none; color: #DCC8E8; font: 16.5px/1 var(--px); display: grid; place-content: center; justify-items: center; gap: 5px; position: relative; }
 nav.tabs button[aria-current] { background: var(--beam); color: #fff; }
 nav.tabs i { position: absolute; top: 8px; right: calc(50% - 18px); width: 8px; height: 8px; background: var(--yellow); }
@@ -80,6 +80,12 @@ nav.tabs i { position: absolute; top: 8px; right: calc(50% - 18px); width: 8px; 
 @keyframes shake { 0%, 100% { transform: none; } 33% { transform: translateX(5px); } 66% { transform: translateX(-5px); } }
 @keyframes pop { from { transform: translateY(16px); } 20% { transform: translateY(-4px); } 70% { opacity: 1; } to { transform: translateY(-18px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fight.hit canvas { animation: none; } .pop { animation-timing-function: step-end; } }
+
+/* 好友、課表格 */
+.pal { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); } .pal .row { min-height: 40px; }
+.cones i { color: var(--line); } .cones i.on { color: #9A5B2C; }
+.tt { display: grid; grid-template-columns: auto repeat(var(--n), 1fr); gap: 3px; align-items: center; } .tt b { text-align: center; } .tt span { padding-right: 8px; white-space: nowrap; } .tt button { height: 34px; border: 0; background: var(--wall); cursor: pointer; } .tt button[aria-pressed=true] { background: var(--beam); }
+.btn.alt[aria-pressed=true] { background: var(--beam); color: #fff; }
 
 /* 表單 */
 label.f { display: grid; gap: 4px; font-size: 13px; color: var(--soft); } .f input, .f select, .f textarea, .in { width: 100%; font-size: 16px; color: var(--ink); background: var(--panel); border: 2px solid var(--line); border-radius: 0; padding: 9px 10px; min-width: 0; } .f textarea { min-height: 84px; resize: vertical; }

@@ -104,5 +104,8 @@ const PPL = [
 // 一週練幾天 → 用哪種分法（每個部位每週至少練到 2 次）
 export const SPLIT = { 1: FULL.slice(0, 2), 2: FULL.slice(0, 2), 3: FULL, 4: UPLOW, 5: [...PPL, UPLOW[0], UPLOW[1]], 6: [...PPL, ...PPL] };
 
+// 中大節次，每節 50 分鐘：1 是 8:00，Z 是中午 12:00，A 是 18:00（課務組「課程時間表使用說明」）
+export const PERIODS = '1234Z56789ABC';
+
 // 約略值，實際以包裝營養標示為準
 export const FOODS = [['雞蛋 1 顆', 7], ['雞胸肉 100g', 23], ['無糖豆漿 400ml', 14], ['鮮乳 290ml', 9], ['乳清 1 份', 24], ['便當主菜一掌心', 21]];

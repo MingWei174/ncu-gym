@@ -60,15 +60,78 @@ test('課表：只用這間健身房有的器材，而且塞得進時間', () =>
   for (const days of [1, 2, 3, 4, 5, 6]) for (const goal of Object.keys(C.GOALS)) for (const minutes of [30, 45, 60, 90]) for (const busy of [false, true]) for (const exp of [0, 1]) {
     const s = st({ days, goal, minutes, exp });
     for (let i = 0; i < SPLIT[days].length; i++) {
-      const p = C.plan(s, i, busy);
+      const p = C.plan(s, i, { busy });
       assert.ok(p.items.length >= 2, `${days} ${goal} ${minutes}`);
       assert.ok(p.mins <= minutes, `${p.name} ${p.mins} > ${minutes}`);
       assert.ok(p.items.every(x => NCU_EQUIP.includes(EX[x.ex].equip) && x.sets >= 1 && x.lo <= x.hi));
       assert.equal(new Set(p.items.map(x => x.ex)).size, p.items.length, '同一天不重複');
     }
   }
-  assert.ok(C.plan(st({ exp: 1 }), 0, true).items.slice(0, 5).every(x => ['db', 'mat', 'bar'].includes(EX[x.ex].equip) || !LIST.some(e => e.pat === EX[x.ex].pat && ['db', 'mat', 'bar'].includes(e.equip))), '人多版先用不必排隊的器材');
+  assert.ok(C.plan(st({ exp: 1 }), 0, { busy: true }).items.slice(0, 5).every(x => ['db', 'mat', 'bar'].includes(EX[x.ex].equip) || !LIST.some(e => e.pat === EX[x.ex].pat && ['db', 'mat', 'bar'].includes(e.equip))), '人多版先用不必排隊的器材');
   assert.equal(C.plan(st({ focus: 'chest' }), 0).items.find(x => EX[x.ex].main === 'chest').sets, 4);
+});
+
+test('考試週模式：30 分鐘內、魔王血量減半', () => {
+  assert.ok(C.examOn(st(), '考試週') && !C.examOn(st(), '學期') && !C.examOn(st({ exam: 'off' }), '考試週') && C.examOn(st({ exam: 'on' })));
+  for (const days of [2, 3, 4, 5, 6]) for (let i = 0; i < days; i++) { const p = C.plan(st({ days }), i, { exam: true }); assert.ok(p.mins <= 30 && p.items.length >= 3, `${days}-${i} ${p.mins}`); }
+  const wk = C.monday(MON); assert.equal(C.boss(st({ easy: { [wk]: 1 } }), wk).hp, C.boss(st(), wk).hp / 2);
+});
+
+test('有人回報排隊的器材，課表會避開', () => {
+  const equips = o => C.plan(st(), 0, o).items.map(x => EX[x.ex].equip);
+  assert.ok(equips({}).includes('lat')); assert.ok(!equips({ avoid: ['lat'] }).includes('lat'));
+});
+
+test('停滯提醒：三週沒進步才算，有進步或剛開始不算', () => {
+  const now = MON + 35 * C.DAY, at = (...kgs) => st({ sessions: kgs.map((kg, i) => ses(i * 7, [set('bench', kg, 8)])) });
+  assert.deepEqual(C.stalls(at(50, 60, 60, 60, 57.5), now), ['bench']);
+  assert.deepEqual(C.stalls(at(50, 60, 60, 62.5, 60), now), []);
+  assert.deepEqual(C.stalls(at(50, 50), now), []);
+  assert.deepEqual(C.stalls({ ...at(50, 60, 60, 60, 57.5), eased: { bench: now - 7 * C.DAY } }, now), [], '剛處理過就先不吵');
+  const u = C.unstick(at(50, 60, 60, 60, 60), 'bench'); assert.equal(u.kg, 55); assert.equal(u.swap.main, 'chest');
+  assert.equal(C.unstick(st({ sessions: [ses(0, [set('asspull', 30)])] }), 'asspull').kg, 35, '輔助引體是加輔助');
+});
+
+test('課表：讀得懂中大節次，時間和教室不會誤判', () => {
+  assert.deepEqual(C.parseClasses('一234 三56'), { 1: '234', 3: '56' });
+  assert.deepEqual(C.parseClasses('二3,二4,四2 / E6-A204、五Z5a'), { 2: '34', 4: '2', 5: 'Z5A' });
+  assert.deepEqual(C.parseClasses('四 ２３４/S4-209'), { 4: '234' });
+  assert.deepEqual(C.parseClasses('星期一 9:00-12:00，第三節'), {});
+  assert.equal(C.CLASS_START['1'], 480); assert.equal(C.CLASS_START.Z, 720); assert.equal(C.CLASS_START.A, 1080);
+});
+
+test('空堂：避開上課、寒假整天都空、沒資料不亂猜', () => {
+  const curve = Array.from({ length: 73 }, (_, i) => [540 + i * 10, i < 36 ? 10 + i : 60 - i / 2]), now = +new Date('2027-03-01T08:00');
+  const days = [{ date: '2027-03-02', type: '學期', curve }, { date: '2027-03-03', type: '寒假', curve }, { date: '2027-03-04', type: '學期', curve: [] }, { date: '2027-03-05', type: '閉館', curve }];
+  const f = C.freeSlots(st({ classes: { 2: '1234', 3: '123456789ABC', 4: '9' } }), days, null, now), by = Object.fromEntries(f.map(x => [x.date, x]));
+  assert.equal(by['2027-03-02'].from >= 12 * 60, true, '上午有課，不會排在上午'); assert.equal(by['2027-03-03'].from, 540); assert.equal(by['2027-03-04'].avg, null); assert.ok(!by['2027-03-05']);
+  assert.equal(f[0].date, '2027-03-03'); assert.equal(f.at(-1).date, '2027-03-04');
+  assert.equal(C.freeSlots(st({ classes: { 2: '23456789ABC' } }), days.slice(0, 1), null, now).length, 0, '整天滿堂');
+});
+
+test('隊伍魔王：比出席，每人最多算 3 天，隔週看得到上週結果，一個人不算', () => {
+  const wk = '2026-12-14', m = (now, prev = 0, w = wk) => ({ name: 'a', level: 1, wk: w, now, prev });
+  assert.equal(C.lastWeek('2026-12-21'), wk);
+  assert.deepEqual(C.teamBoss({ a: m(1), b: m(7), c: m(0) }, wk), { kind: C.teamBoss({}, wk).kind, hp: 6, left: 2, win: false });
+  assert.ok(C.teamBoss({ a: m(3), b: m(1) }, wk).win); assert.ok(!C.teamBoss({ a: m(3) }, wk).win);
+  assert.ok(C.teamBoss({ a: m(0, 3, '2026-12-21'), b: m(1) }, wk).win, '隊友已經換到下一週，上週的出席還算');
+  assert.equal(C.teamBoss({ a: m(3, 3, '2026-11-30') }, wk).left, 2, '太久以前的不算');
+});
+
+test('名片：看不出體重、InBody、重量、飲食', () => {
+  const now = MON + 8 * C.DAY, base = { name: '小栗', sessions: [ses(0, times(3, () => set('bench', 87.5))), ses(7, times(10, () => set('bench', 92.5)), { name: '全身 A', end: MON + 7 * C.DAY + 50 * 6e4 })] };
+  const a = C.card(st(base), now), b = C.card(st({ ...base, inbody: [{ date: '2026-12-01', kg: 73, smm: 34, pbf: 21, arm: 120 }], food: { '2026-12-21': { goal: 100, items: [{ name: '雞胸', p: 23 }] } } }), now);
+  assert.deepEqual(a, b); assert.ok(!/87|92|kg|雞/.test(JSON.stringify({ ...a, didAt: 0 })));
+  assert.equal(a.days, 1); assert.equal(a.prev, 1); assert.equal(a.wk, '2026-12-21'); assert.equal(a.did, '全身 A，10 組，50 分鐘，胸、肩、手臂升級');
+  const r = C.readCard({ ...a, name: '小栗', cheers: ['x'] }); assert.equal(r.grow.chest, +a.grow.split(',')[0] / 100); assert.equal(C.card(st()).did, '');
+  const bad = C.readCard({ name: {}, grow: '1e9,-5,NaN', level: 'x', didAt: Infinity, cheers: 7 });
+  assert.ok(Object.values(bad.grow).every(v => v >= 0 && v <= 1)); assert.equal(bad.level, 0); assert.deepEqual(bad.cheers, []);
+});
+
+test('現場回報：看最新的一則，30 分鐘失效', () => {
+  const now = MON, r = (equip, m, busy = true) => ({ equip, busy, at: now - m * 6e4 });
+  assert.deepEqual(C.queues([r('rack', 10), r('lat', 5), r('lat', 2, false), r('cable', 31), r('nope', 1)], now).map(x => x.equip), ['rack']);
+  assert.equal(C.ago(now - 5 * 6e4, now), '5 分鐘前'); assert.equal(C.ago(now - 3 * C.DAY, now), '12/11');
 });
 
 test('換動作：同部位、這裡有的器材、不同器材排前面', () => {
@@ -125,4 +188,9 @@ test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
 test('給 AI 的文字包含問題與近況', () => {
   const t = C.aiPrompt(st({ sessions: [ses(0, [set('bench')])] }), '怎麼練？', 45);
   assert.match(t, /怎麼練/); assert.match(t, /現在 45 人/); assert.match(t, /槓鈴臥推 40kg×10/);
+});
+
+test('Firebase 設定：沒開通是 null，開通就要三個欄位都有', async () => {
+  const { FIREBASE } = await import('../docs/js/config.js');
+  if (FIREBASE) for (const k of ['apiKey', 'authDomain', 'projectId']) assert.ok(FIREBASE[k], `config.js 少了 ${k}`);
 });

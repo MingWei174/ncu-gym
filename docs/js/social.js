@@ -1,0 +1,82 @@
+// 登入、好友、隊伍、現場回報：網路讀寫都在這裡。誰能做什麼由 firestore.rules 決定。
+// 訓練紀錄不會上傳，上傳的只有 core.js 的 card()。
+import { FIREBASE } from './config.js';
+import { card, readCard } from './core.js';
+
+// 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
+let sdk, F;
+const load = () => sdk ||= Promise.all(['app', 'auth', 'firestore-lite'].map(k => import(`https://www.gstatic.com/firebasejs/13.5.1/firebase-${k}.js`)))
+  .then(([a, b, c]) => { const app = a.initializeApp(FIREBASE); F = { ...b, ...c, auth: b.getAuth(app), db: c.getFirestore(app) }; });
+export const watch = cb => load().then(() => F.onAuthStateChanged(F.auth, cb));
+export const login = () => F.signInWithPopup(F.auth, new F.GoogleAuthProvider());
+export const logout = () => F.signOut(F.auth);
+
+const stop = say => Object.assign(new Error(say), { say });   // 直接給使用者看的錯誤
+const me = () => F.auth.currentUser.uid, ref = (...p) => F.doc(F.db, ...p);
+const read = async (...p) => (await F.getDoc(ref(...p))).data() || null;
+const find = async (name, ...w) => (await F.getDocs(F.query(F.collection(F.db, name), F.where(...w)))).docs.map(d => ({ id: d.id, ...d.data() }));
+// 先讀再改，中間有人改過會自動重來，才不會蓋掉彼此。fn 回傳 null = 刪掉
+const change = (r, fn, none) => F.runTransaction(F.db, async t => { const d = (await t.get(r)).data(); if (!d) throw stop(none); const n = fn(d); n ? t.update(r, n) : t.delete(r); });
+
+const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(n => ABC[n % 32]).join('');
+// 整段分享訊息貼進來也讀得懂
+const tidy = text => { const c = text.toUpperCase().split(/[^A-Z0-9]+/).find(x => /^[2-9A-HJ-NP-Z]{6}$/.test(x)); if (!c) throw stop('代碼是 6 個英文或數字，沒有 0、1、I、O'); return c; };
+// 代碼有十億種。真的撞到別人的，規則會擋下來，換一個再試
+const withCode = async job => { try { await job(newCode()); } catch (e) { if (e.code !== 'permission-denied') throw e; await job(newCode()); } };
+
+export const signUp = (st, name) => withCode(code => { const { prev, ...c } = card(st), b = F.writeBatch(F.db); b.set(ref('codes', code), { uid: me() }); b.set(ref('users', me()), { ...c, name, code, cheers: [] }); return b.commit(); });
+
+const diff = (now, was) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
+const cell = (st, name) => { const { level, wk, days, prev } = card(st); return { name, level, wk, now: days, prev }; };
+// 更新自己的名片（有變才寫），再讀好友和隊伍。這台的紀錄比雲端舊就只更新名字，免得用電腦登入看好友時，把手機練的等級蓋掉
+// shortcut: 每位好友每次讀 2 筆（名片＋規則查關係）。免費額度一天 5 萬筆，10 位好友大約撐 1,500 次開啟；不夠時改成一份彙整文件
+export async function sync(st, name) {
+  const mine = await read('users', me());
+  if (!mine) return { mine, pairs: [], pals: [], team: null };
+  const { prev, ...c } = card(st), newer = c.didAt >= mine.didAt, edit = diff({ ...(newer && c), name: name || mine.name }, mine);
+  if (c.didAt > mine.didAt) edit.cheers = [];   // 新的一次訓練，擊掌重新算
+  if (Object.keys(edit).length) await F.updateDoc(ref('users', me()), edit);
+  Object.assign(mine, edit);
+  const [pairs, [team = null]] = await Promise.all(['friends', 'teams'].map(n => find(n, 'uids', 'array-contains', me()))), spot = team && (newer ? cell(st, mine.name) : { ...team.who[me()], name: mine.name });
+  if (team && Object.keys(diff(spot, team.who[me()])).length) { await F.updateDoc(ref('teams', team.id), { [`who.${me()}`]: spot }); team.who[me()] = spot; }
+  const pals = await Promise.all(pairs.filter(p => p.state === 'yes').map(async p => { const uid = p.uids.find(u => u !== me()), d = await read('users', uid).catch(() => null); return d && { ...readCard(d), uid, pair: p.id }; }));
+  return { mine: { ...readCard(mine), code: mine.code }, pairs, pals: pals.filter(Boolean).sort((a, b) => b.didAt - a.didAt), team };
+}
+
+export async function ask(input, { mine, pairs }) {
+  const code = tidy(input);
+  if (code === mine.code) throw stop('這是你自己的代碼');
+  const uid = (await read('codes', code))?.uid;
+  if (!uid) throw stop('找不到這個代碼，再檢查一次');
+  const uids = [me(), uid].sort(), id = uids.join('_'), old = pairs.find(p => p.id === id), byMe = old?.by === me();
+  if (old?.state === 'yes') throw stop('你們已經是好友了');
+  if (old?.state === 'ask') { if (byMe) throw stop('已經送過了，等對方同意'); return accept(id); }
+  if (old) { if (!byMe) throw stop('這個代碼目前不能加'); await cancel(id); }   // 之前是我移除的，重新邀請
+  await F.setDoc(ref('friends', id), { uids, by: me(), state: 'ask', name: mine.name, code });
+}
+export const accept = id => F.updateDoc(ref('friends', id), { state: 'yes', by: me() });
+export const refuse = id => F.updateDoc(ref('friends', id), { state: 'no', by: me(), name: '', code: '' });
+export const cancel = id => F.deleteDoc(ref('friends', id));
+export const clap = uid => change(ref('users', uid), d => ({ cheers: d.cheers.includes(me()) ? d.cheers.filter(u => u !== me()) : [...d.cheers, me()] }), '找不到這位好友');
+
+export const newTeam = (st, name) => withCode(code => F.setDoc(ref('teams', code), { uids: [me()], who: { [me()]: cell(st, name) } }));
+export const joinTeam = async (st, name, input) => change(ref('teams', tidy(input)), d => { if (d.uids.length > 5) throw stop('這隊已經滿 6 人'); return { uids: [...d.uids, me()], who: { ...d.who, [me()]: cell(st, name) } }; }, '找不到這個隊伍代碼');
+export const leaveTeam = (id, uid = me()) => change(ref('teams', id), d => { const uids = d.uids.filter(u => u !== uid), { [uid]: gone, ...who } = d.who; return uids.length ? { uids, who } : null; }, '這隊已經解散了');
+
+// shortcut: 只有中大重訓室有回報，要開放其他健身房時在 reports 加上健身房欄位
+export const reports = async () => (await find('reports', 'at', '>', F.Timestamp.fromMillis(Date.now() - 18e5))).map(r => ({ ...r, at: r.at.toMillis() }));
+export const report = (equip, busy) => F.setDoc(ref('reports', `${equip}_${me()}`), { equip, uid: me(), busy, at: F.serverTimestamp() }).catch(e => { throw e.code === 'permission-denied' ? stop('同一種器材一分鐘只能回報一次') : e; });
+
+// 刪除帳號：雲端上跟自己有關的都刪掉，手機裡的訓練紀錄不動
+export async function erase() {
+  const user = F.auth.currentUser, uid = user.uid;
+  await F.reauthenticateWithPopup(user, new F.GoogleAuthProvider());   // 刪帳號前 Google 會要求重新登入一次
+  const [mine, pairs, teams, mineReports] = await Promise.all([read('users', uid), find('friends', 'uids', 'array-contains', uid), find('teams', 'uids', 'array-contains', uid), find('reports', 'uid', '==', uid)]);
+  for (const t of teams) await leaveTeam(t.id);
+  const b = F.writeBatch(F.db);
+  for (const p of pairs) if (p.state !== 'no' || p.by === uid) b.delete(ref('friends', p.id));
+  for (const r of mineReports) b.delete(ref('reports', r.id));
+  if (mine) { b.delete(ref('codes', mine.code)); b.delete(ref('users', uid)); }
+  await b.commit();
+  await F.deleteUser(user);
+}

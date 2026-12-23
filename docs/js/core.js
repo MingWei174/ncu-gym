@@ -1,5 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { EX, LIST, MUSCLES, SPLIT, FOODS, EQUIP, NCU_EQUIP } from './data.js';
+import { EX, LIST, MUSCLES, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS } from './data.js';
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
@@ -14,6 +14,7 @@ export const fresh = () => ({
   v: 1, name: '', goal: 'muscle', days: 2, minutes: 60, exp: 0, focus: '', perKg: 1.6, gym: 'ncu', since: Date.now(),
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
+  classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false,
 });
 
 // ---------- 訓練量 ----------
@@ -82,7 +83,7 @@ export function week(st, wk) {
 const before = (wk, n) => Array.from({ length: n }, (_, i) => monday(wk - (i + .5) * 7 * DAY));
 export function boss(st, wk) {
   const past = before(wk, 8).map(w => week(st, w).volume).filter(v => v > 0).slice(0, 4);   // 最近 4 個有練的週，停練不會被懲罰
-  const hp = past.length ? Math.max(1500, round(sum(past) / past.length * 1.05, 100)) : 3000, hit = week(st, wk).volume;
+  const full = past.length ? Math.max(1500, round(sum(past) / past.length * 1.05, 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, hit = week(st, wk).volume;
   return { kind: Math.floor(wk / (7 * DAY)) % 4, hp, left: Math.max(0, hp - hit), hit, first: !past.length };
 }
 export function quests(st, wk) {
@@ -97,7 +98,7 @@ export function quests(st, wk) {
 export const GEAR = [[3, 'band', '頭帶'], [8, 'wrist', '護腕'], [15, 'belt', '舉重腰帶'], [25, 'cape', '披風']];
 export function cones(st, now = Date.now()) {
   const first = Math.min(monday(now), ...all(st).map(s => monday(s.start)), ...Object.keys(st.food).map(d => monday(d + 'T12:00')));
-  let n = 0;
+  let n = Object.keys(st.wins).length * 2;   // 隊伍打贏的週
   for (let w = first; w <= monday(now); w = monday(w + 7.5 * DAY)) n += quests(st, w).filter(q => q.done).length + (boss(st, w).left ? 0 : 2);
   return n;
 }
@@ -120,22 +121,27 @@ const FEW_QUEUES = ['db', 'mat', 'bar'];   // 人多時優先：不太需要排�
 const TOO_EASY = ['pushup', 'bwsquat', 'bridge'], TOO_HARD = ['pullup', 'dip'];
 export const planMinutes = items => 5 + sum(items.map(i => EX[i.ex].kind === 't' ? i.lo + 1 : 1.5 + i.sets * (40 + i.rest) / 60));
 
-export function plan(st, index, busy = false) {
+// 考試週模式：課表縮成 30 分鐘、魔王血量減半，習慣不會斷
+export const examOn = (st, type) => st.exam === 'on' || (st.exam === 'auto' && type === '考試週');
+
+// busy：現場人多；exam：考試週；avoid：有人回報在排隊的器材
+export function plan(st, index, { busy = false, exam = false, avoid = [] } = {}) {
+  const minutes = exam ? Math.min(30, st.minutes) : st.minutes;
   const split = SPLIT[st.days], n = ((index % split.length) + split.length) % split.length, day = split[n], gym = st.gyms[st.gym], used = new Set();
-  const cost = e => (busy && !FEW_QUEUES.includes(e.equip) ? 100 : 0) + LIST.indexOf(e) / 1000;
+  const cost = e => (avoid.includes(e.equip) ? 200 : 0) + (busy && !FEW_QUEUES.includes(e.equip) ? 100 : 0) + LIST.indexOf(e) / 1000;
   const skip = e => TOO_EASY.includes(e.id) || (!st.exp && (e.equip === 'rack' || TOO_HARD.includes(e.id)));   // 有別的選擇就不排
-  const run = LIST.find(e => e.kind === 't' && has(gym, e)), cardio = st.goal === 'cut' && st.minutes >= 50 && run ? 10 : 0;
+  const run = LIST.find(e => e.kind === 't' && has(gym, e)), cardio = st.goal === 'cut' && minutes >= 50 && run ? 10 : 0;
   const items = [];
   for (const slot of day.slots) {
     const every = LIST.filter(e => e.pat === slot && has(gym, e) && !used.has(e.id)), good = every.filter(e => !skip(e));
     const c = (good.length ? good : every).sort((a, b) => cost(a) - cost(b));
     if (!c.length) continue;
     // 同一種動作在不同天輪流換；人多時只取不用排隊的；練力量固定做最重的那個
-    const e = c[busy || st.goal === 'strength' ? 0 : n % Math.min(2, c.length)];
+    const e = c[busy || avoid.length || st.goal === 'strength' ? 0 : n % Math.min(2, c.length)];
     used.add(e.id);
     items.push({ ex: e.id, sets: 3 + (e.main === st.focus ? 1 : 0), ...target(st, e.id) });
   }
-  while (planMinutes(items) > st.minutes - (cardio && cardio + 1) && items.length > 1) {
+  while (planMinutes(items) > minutes - (cardio && cardio + 1) && items.length > 1) {
     const cut = items.findLast(i => i.sets > 2 && EX[i.ex].main !== st.focus) || items.findLast(i => i.sets > 2);   // 想加強的部位最後才砍
     cut ? cut.sets-- : items.pop();
   }
@@ -161,6 +167,81 @@ export function suggest(st, id) {
   const step = e.load === 'as' ? -5 : e.load === 'db' ? 1 : 2.5;
   return { kg: Math.max(0, kg + step), reps: lo, last, why: e.load === 'as' ? '上次每組都到頂，輔助減 5 kg' : `上次每組都到頂，加 ${step} kg` };
 }
+
+// 停滯：三週前就做過、最近三週又練了至少 3 次，最好成績卻沒超過以前。處理過（eased）的四週內不再提醒
+export function stalls(st, now = Date.now()) {
+  const cut = ymd(now - 21 * DAY);
+  return lifts(st).filter(id => {
+    const h = EX[id].kind === 't' || now - (st.eased[id] || 0) < 28 * DAY ? [] : history(st, id), old = h.filter(x => x.d < cut), late = h.filter(x => x.d >= cut);
+    return old.length > 0 && late.length >= 3 && Math.max(...late.map(x => x.v)) <= Math.max(...old.map(x => x.v));
+  });
+}
+// 停滯時的兩條路：換動作，或把重量降一成重新往上加
+export function unstick(st, id) {
+  const kg = setsOf(st, id).at(-1).kg, step = { db: 1, as: 5 }[EX[id].load] || 2.5;
+  return { swap: swaps(st, id)[0], kg: kg && (EX[id].load === 'as' ? kg + 5 : Math.max(step, round(kg * .9, step))) };
+}
+
+// ---------- 課表空堂 ----------
+const DAYS = '日一二三四五六', startOf = p => (8 + PERIODS.indexOf(p)) * 60;
+export const CLASS_START = Object.fromEntries([...PERIODS].map(p => [p, startOf(p)]));
+// 讀「一234 三56」「二3,二4,四2 / S4-209」這種寫法；9:00 這種時間不會被當成節次
+export function parseClasses(text) {
+  const out = {};
+  for (const [, d, codes] of text.normalize('NFKC').toUpperCase().matchAll(/([日一二三四五六])\s*((?:[1-9ZABC][,、]?)+)(?![1-9ZABC,、]*:)/g)) {
+    const k = DAYS.indexOf(d), has = new Set([...(out[k] || ''), ...codes]);
+    out[k] = [...PERIODS].filter(p => has.has(p)).join('');
+  }
+  return out;
+}
+// 未來幾天的空堂裡，哪段最空。上課前後各留 10 分鐘走路；還沒有人潮資料的日子 avg 是 null
+export function freeSlots(st, days, live, now = Date.now()) {
+  const out = [];
+  for (const d of days) {
+    const today = d.date === ymd(now), nowM = minuteOf(now), len = examOn(st, d.type) ? Math.min(30, st.minutes) : st.minutes;
+    const classes = ['學期', '考試週'].includes(d.type) ? st.classes[new Date(d.date + 'T12:00').getDay()] || '' : '';
+    if (['閉館', '放假'].includes(d.type) || d.date < ymd(now)) continue;
+    const gaps = [];
+    let from = Math.max(540, today ? nowM + 10 : 0);
+    for (const m of [...[...classes].map(startOf), 1260]) { if (m - 10 - from >= len) gaps.push([from, m - 10]); from = Math.max(from, m + 60); }
+    const best = gaps.map(([a, z]) => { const q = quietest(d.curve, today ? live : null, nowM, a, z, len); return { date: d.date, from: q ? q.from : a, to: q ? q.to : z, avg: q ? q.avg : null }; })
+      .sort((a, b) => (a.avg ?? 1e3) - (b.avg ?? 1e3))[0];
+    if (best) out.push(best);
+  }
+  return out.sort((a, b) => (a.avg ?? 1e3) - (b.avg ?? 1e3) || a.date.localeCompare(b.date));
+}
+
+// ---------- 好友圈 ----------
+const PARTS = ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'];
+// 朋友看得到的名片：刻意不含體重、InBody、舉的重量、飲食，松鼠的樣子也只算訓練的部分
+export function card(st, now = Date.now()) {
+  const open = { ...st, inbody: [], active: null }, p = progress(open), last = all(open).at(-1), wk = monday(now);
+  const was = last && progress({ ...open, sessions: st.sessions.filter(s => s.start !== last.start) }), ups = last ? Object.keys(MUSCLES).filter(m => level(p.xp[m]) > level(was.xp[m])) : [];
+  return {
+    level: p.level, cones: cones(st, now), grow: PARTS.map(m => Math.round(body(open, p)[m] * 100)).join(), wk: ymd(wk), days: week(open, wk).visits, prev: week(open, before(wk, 1)[0]).visits,
+    did: last ? [last.name, `${last.sets.length} 組`, last.end && `${Math.round((last.end - last.start) / 6e4)} 分鐘`, ups.length && `${ups.map(m => MUSCLES[m]).join('、')}升級`].filter(Boolean).join('，').slice(0, 60) : '',
+    didAt: last ? last.end || last.start : 0,
+  };
+}
+// 別人的資料一律重新檢查才拿來畫，免得一個壞掉的數字讓畫面卡死
+export function readCard(d) {
+  const n = (x, hi) => Math.min(hi, Math.max(0, Math.round(+x) || 0)), g = String(d.grow).split(',');
+  return { name: String(d.name).slice(0, 12), level: n(d.level, 999), cones: n(d.cones, 99999), grow: Object.fromEntries(PARTS.map((m, i) => [m, n(g[i], 100) / 100])), wk: String(d.wk), days: n(d.days, 7), did: String(d.did).slice(0, 60), didAt: n(d.didAt, 9e12), cheers: Array.isArray(d.cheers) ? d.cheers : [] };
+}
+// 組隊打魔王：比出席，不比重量。每人每週最多算 3 天，血量是人數 × 2，兩個人以上才開打
+export const lastWeek = wk => ymd(before(+new Date(wk + 'T12:00'), 1)[0]);
+export const cameIn = (m, wk) => (m.wk === wk ? m.now : lastWeek(m.wk) === wk ? m.prev : 0);
+export function teamBoss(who, wk) {
+  const days = Object.values(who).map(m => Math.min(3, cameIn(m, wk))), hp = days.length * 2, left = Math.max(0, hp - sum(days));
+  return { kind: Math.floor(new Date(wk + 'T12:00') / (7 * DAY)) % 4, hp, left, win: days.length > 1 && !left };
+}
+// 現場回報：每種器材看最新的一則，30 分鐘後失效
+export function queues(list, now = Date.now()) {
+  const top = {};
+  for (const r of list) if (EQUIP[r.equip] && now - r.at < 18e5 && r.at > (top[r.equip]?.at || 0)) top[r.equip] = r;
+  return Object.values(top).filter(r => r.busy === true).sort((a, b) => b.at - a.at);
+}
+export const ago = (t, now = Date.now()) => { const m = Math.floor((now - t) / 6e4); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : ymd(t).slice(5).replace('-', '/'); };
 
 // ---------- 人潮 ----------
 export const typical = (curve, m) => {
@@ -237,6 +318,10 @@ export function readBackup(text) {
   for (const [id, g] of Object.entries(d.gyms || {})) if (/^\w{1,24}$/.test(id)) st.gyms[id] = { name: s(g.name, 20) || '健身房', equip: (g.equip || []).filter(k => EQUIP[k]), crowd: id === 'ncu', limit: n(g.limit, 0, 300) || 0, ok: !!g.ok };
   st.gym = st.gyms[d.gym] ? d.gym : 'ncu';
   st.custom = (d.custom || []).filter(c => /^c\w{1,24}$/.test(c.id) && MUSCLES[c.main] && ['kg', 'db', 'bw', 'sec', 'min'].includes(c.load)).map(c => ({ id: c.id, name: s(c.name, 20), main: c.main, load: c.load }));
+  st.exam = ['auto', 'on', 'off'].includes(d.exam) ? d.exam : 'auto';
+  for (const [k, v] of Object.entries(d.classes || {})) if (/^[0-6]$/.test(k)) st.classes[k] = [...PERIODS].filter(p => String(v).includes(p)).join('');
+  for (const w of Object.keys(d.easy || {})) if (/^\d{12,13}$/.test(w)) st.easy[w] = 1;
+  for (const w of Object.keys(d.wins || {})) if (/^\d{4}-\d\d-\d\d$/.test(w)) st.wins[w] = 1;
   const known = new Set([...LIST.map(e => e.id), ...st.custom.map(c => c.id)]);
   const session = x => ({
     start: n(x.start, 1, 9e12), end: n(x.end, 0, 9e12) || null, gym: st.gyms[x.gym] ? x.gym : 'ncu', plan: n(x.plan, 0, 9), name: s(x.name, 20), crowd: n(x.crowd, 0, 999), quiet: !!x.quiet,
@@ -246,5 +331,6 @@ export function readBackup(text) {
   st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), kg: n(i.kg, 25, 300), smm: n(i.smm, 5, 100), pbf: n(i.pbf, 2, 70), bmr: n(i.bmr, 500, 5000), arm: n(i.arm, 40, 250), trunk: n(i.trunk, 40, 250), leg: n(i.leg, 40, 250) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
   for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(i => ({ name: s(i.name, 20), p: +i.p })) };
   for (const [id, v] of Object.entries(d.rest || {})) if (known.has(id) && n(v, 15, 600)) st.rest[id] = +v;
+  for (const [id, v] of Object.entries(d.eased || {})) if (known.has(id) && n(v, 1, 9e12)) st.eased[id] = +v;
   return st;
 }

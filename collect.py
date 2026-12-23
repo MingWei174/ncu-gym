@@ -43,9 +43,8 @@ def load_calendar(path=HERE / "calendar.csv"):
 
 
 def kind(d, cal):
-    """這天是哪種日子：學期／考試週／寒假／暑假／閉館。閉館優先，沒寫就是學期"""
-    ks = [k for a, b, k in cal if a <= d <= b]
-    return "閉館" if "閉館" in ks else (ks or ["學期"])[0]
+    """這天是哪種日子：學期／考試週／放假／寒假／暑假／閉館。同一天符合多種時取 calendar.csv 最上面那列，沒寫就是學期"""
+    return next((k for a, b, k in cal if a <= d <= b), "學期")
 
 
 def curve(days):
@@ -125,7 +124,10 @@ def self_test():
     assert out["today"] == [[540, 7]] and out["collected"] == 3 and out["levels"] is None
     assert out["days"][5]["n"] == 0 and out["days"][5]["curve"] == []        # 週六還沒資料，不亂猜
     assert build([], cal, datetime(2027, 1, 1, 9))["days"][0]["type"] == "閉館"
-    load_calendar()
+    real = load_calendar()      # 照 115 學年度行事曆抽查
+    for day, want in {"2026-10-28": "考試週", "2026-12-23": "考試週", "2026-12-25": "閉館", "2027-01-01": "放假", "2027-01-20": "寒假", "2027-02-08": "放假",
+                      "2027-02-15": "學期", "2027-04-07": "放假", "2027-04-09": "考試週", "2027-04-15": "學期", "2027-06-02": "考試週", "2027-06-09": "放假", "2027-07-01": "暑假"}.items():
+        assert kind(date.fromisoformat(day), real) == want, (day, kind(date.fromisoformat(day), real))
     print("OK")
 
 
