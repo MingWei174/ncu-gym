@@ -14,7 +14,7 @@ export const fresh = () => ({
   v: 1, name: '', goal: 'muscle', days: 2, minutes: 60, exp: 0, focus: '', perKg: 1.6, gym: 'ncu', since: Date.now(),
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
-  classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false,
+  classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
 });
 
 // ---------- 訓練量 ----------
@@ -71,13 +71,14 @@ export function body(st, p = progress(st)) {
 }
 
 // ---------- 每週：任務、魔王、松果 ----------
-export function week(st, wk) {
-  const end = monday(wk + 7.5 * DAY), ss = all(st).filter(s => s.start >= wk && s.start < end), bw = weightOf(st);
+export const week = (st, wk) => span(st, wk, monday(wk + 7.5 * DAY));
+function span(st, from, end) {
+  const ss = all(st).filter(s => s.start >= from && s.start < end), bw = weightOf(st);
   const sets = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0]));
   for (const s of ss) for (const x of s.sets) if (EX[x.ex]) sets[EX[x.ex].main]++;
   return {
     sets, visits: new Set(ss.map(s => ymd(s.start))).size, volume: sum(ss.flatMap(s => s.sets.map(x => damage(x, bw)))),
-    protein: Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= wk && t < end && f.goal && sum(f.items.map(i => i.p)) >= f.goal; }).length,
+    protein: Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end && f.goal && sum(f.items.map(i => i.p)) >= f.goal; }).length,
   };
 }
 const before = (wk, n) => Array.from({ length: n }, (_, i) => monday(wk - (i + .5) * 7 * DAY));
@@ -180,6 +181,65 @@ export function stalls(st, now = Date.now()) {
 export function unstick(st, id) {
   const kg = setsOf(st, id).at(-1).kg, step = { db: 1, as: 5 }[EX[id].load] || 2.5;
   return { swap: swaps(st, id)[0], kg: kg && (EX[id].load === 'as' ? kg + 5 : Math.max(step, round(kg * .9, step))) };
+}
+
+// ---------- 自訂課表 ----------
+export const fromTpl = (st, t) => t.items.filter(i => EX[i.ex]).map(i => ({ ex: i.ex, sets: i.sets, ...target(st, i.ex) }));
+
+// ---------- 跟上次的自己比：同一份課表、同一個時間點，誰搬得多 ----------
+export function ghost(st, now = Date.now()) {
+  const a = st.active, old = a && !a.past && a.name !== '自由訓練' && all({ ...st, active: null }).findLast(s => s.name === a.name && s.sets.every(x => x.t));
+  if (!old) return null;
+  const vol = list => sum(list.map(x => damage(x, weightOf(st))));
+  return { date: ymd(old.start), mine: vol(a.sets), his: vol(old.sets.filter(x => x.t - old.start <= now - a.start)), total: vol(old.sets) };
+}
+
+// ---------- 用說的記一組 ----------
+const NUM = '零一二三四五六七八九';
+function chinese(s) {   // 六十二點五、兩百、一百二、六零
+  const [a, b = ''] = s.split('點'), dec = [...b].map(c => NUM.indexOf(c)).join('');
+  if (/^[零一二三四五六七八九]{2,}$/.test(a)) return +`${[...a].map(c => NUM.indexOf(c)).join('')}.${dec || 0}`;
+  let n = 0, d = 0, unit = 1;
+  for (const c of a) { if (c === '百' || c === '十') { unit = c === '百' ? 100 : 10; n += (d || 1) * unit; d = 0; } else d = NUM.indexOf(c); }
+  return +`${n + (unit === 100 && !a.includes('零') ? d * 10 : d)}.${dec || 0}`;
+}
+// 「六十公斤八下」「22.5公斤半…」「100磅10下」「30秒」→ { kg, reps }；聽不懂就是 null
+export function parseSet(text) {
+  const t = text.normalize('NFKC').toLowerCase().replace(/\s|左右|大概/g, '').replace(/兩/g, '二').replace(/〇/g, '零').replace(/[零一二三四五六七八九十百]+(點[零一二三四五六七八九]+)?/g, chinese)
+    .replace(/(\d+)(公斤|kg|k)半/g, (_, n) => `${+n + .5}公斤`).replace(/(\d+(?:\.\d+)?)(磅|lb)/g, (_, n) => `${round(n * .4536, .5)}公斤`);
+  const kg = t.match(/(\d+(?:\.\d+)?)(公斤|kg|k)/), reps = t.replace(kg?.[0] || '', ' ').match(/(\d+)(下|次|個|遍|秒|分)/), bare = kg || reps ? null : t.match(/^(\d+(?:\.\d+)?)[x*乘,、](\d+)$/);
+  const out = { kg: kg ? +kg[1] : bare ? +bare[1] : null, reps: reps ? +reps[1] : bare ? +bare[2] : null };
+  return (out.kg == null && out.reps == null) || out.kg > 600 || out.reps > 999 || out.reps === 0 ? null : out;
+}
+
+// ---------- 跟練時間軸：從開始算第幾秒，現在該做什麼 ----------
+export function guideAt(steps, sec) {
+  let t = sec;
+  for (let i = 0; i < steps.length; i++) for (const [mode, len] of [['ready', steps[i].ready], ['go', steps[i].len]]) { if (t < len) return { i, mode, t, left: len - t }; t -= len; }
+  return { i: steps.length, mode: 'done', t: 0, left: 0 };
+}
+
+// ---------- 週報、月報 ----------
+export const PERIOD = { week: ['這週', '上週'], last: ['上週', '前一週'], month: ['這個月', '上個月'] };
+const months = (now, k) => { const d = new Date(now); return +new Date(d.getFullYear(), d.getMonth() + k, 1); };
+export function report(st, kind, now = Date.now()) {
+  const wk = monday(now), w = k => (k ? before(wk, k).at(-1) : wk);
+  const [from, end, prev] = kind === 'month' ? [months(now, 0), months(now, 1), months(now, -1)] : kind === 'last' ? [w(1), wk, w(2)] : [wk, monday(wk + 7.5 * DAY), w(1)];
+  const list = all(st), bw = weightOf(st), cur = span(st, from, end), old = span(st, prev, from), ss = list.filter(s => s.start >= from && s.start < end), total = x => sum(Object.values(x.sets));
+  const top = (arr, id) => arr.flatMap(s => s.sets.filter(x => x.ex === id)).reduce((a, x) => (strength(x, bw) > (a ? strength(a, bw) : 0) ? x : a), null);
+  const prs = [...new Set(ss.flatMap(s => s.sets.map(x => x.ex)))].filter(id => EX[id]).map(id => { const was = top(list.filter(s => s.start < from), id), best = top(ss, id); return { id, best, up: was && best ? strength(best, bw) / strength(was, bw) - 1 : 0 }; }).filter(x => x.up > .001).sort((a, b) => b.up - a.up);
+  const eats = Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end && f.items.some(i => i.k); }).map(([, f]) => intake(f.items).k);
+  return { ...cur, from, total: total(cur), minutes: Math.round(sum(ss.map(s => (s.end ? s.end - s.start : 0))) / 6e4), prs, kcal: eats.length ? round(sum(eats) / eats.length, 10) : null, old: { ...old, total: total(old) } };
+}
+// 看完數字，接下來該做什麼：最多三句
+export function advice(st, r, kind) {
+  if (!r.total) return ['還沒有紀錄。先排一次 30 分鐘的，有開始就好。'];
+  const parts = ['legs', 'back', 'chest', 'shoulder'], weeks = kind === 'month' ? Math.max(1, Math.round((Math.min(Date.now(), months(r.from, 1)) - r.from) / (7 * DAY))) : 1, weak = parts.reduce((a, b) => (r.sets[b] < r.sets[a] ? b : a)), out = [];
+  if (r.prs.length) out.push(`${EX[r.prs[0].id].name}比以前的最好成績強 ${Math.max(1, Math.round(r.prs[0].up * 100))}%，目前的練法有效，繼續。`);
+  if (r.sets[weak] < 10 * weeks) out.push(`${MUSCLES[weak]}只有 ${r.sets[weak]} 組，是最少的，下次先練${MUSCLES[weak]}。`);
+  if (kind !== 'month' && r.old.volume > 3000 && r.volume > r.old.volume * 1.4) out.push(`總量比前一週多 ${Math.round((r.volume / r.old.volume - 1) * 100)}%，加得有點快，睡不好或痠很久就先維持這個量。`);
+  if (proteinGoal(st) && r.protein < 3 * weeks) out.push(`蛋白質達標 ${r.protein} 天，每週先抓 3 天。`);
+  return out.slice(0, 3);
 }
 
 // ---------- 課表空堂 ----------
@@ -285,10 +345,72 @@ export function energy(st) {
   const range = st.goal === 'cut' ? [Math.max(bmr, keep - 500), Math.max(bmr, keep - 300)] : st.goal === 'muscle' ? [keep + 150, keep + 300] : [keep - 100, keep + 100];
   return { keep, range: range.map(x => round(x, 50)) };
 }
-// 還差幾克 → 用常見食物湊
+// 每日目標。脂肪抓熱量的 25%（國健署建議 20–30%），剩下的給碳水
+export function macros(st) {
+  const en = energy(st), p = proteinGoal(st);
+  if (!en || !p) return null;
+  const k = round((en.range[0] + en.range[1]) / 2, 50), f = round(k * .25 / 9, 5);
+  return { k, p, f, c: round(Math.max(0, k - p * 4 - f * 9) / 4, 5) };
+}
+// 一天吃了多少；舊紀錄只有蛋白質，其他當作沒記
+export const intake = items => Object.fromEntries(['k', 'p', 'f', 'c'].map(x => [x, Math.round(sum(items.map(i => i[x] || 0)))]));
+// 資料庫每列：[名稱, 俗名, 生熟, 大卡, 蛋白質, 脂肪, 碳水]，都是每 100 克
+export function findFood(list, q, n = 12) {
+  const k = q.trim().toLowerCase();
+  if (!k) return [];
+  const rank = f => { const a = f[0].toLowerCase(), b = f[1].split('、'); return a === k || b.includes(k) ? 0 : a.startsWith(k) ? 1 : a.includes(k) ? 2 : f[1].includes(k) ? 3 : 9; };
+  return list.map(f => [rank(f), f]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1][0].length - b[1][0].length).slice(0, n).map(x => x[1]);
+}
+// 吃過的東西，常吃的排前面；掃過的條碼也從這裡認，超商標示只要輸入一次
+export function eaten(st, code) {
+  const by = {};
+  for (const [d, f] of Object.entries(st.food).sort()) for (const i of f.items) if (i.k != null || i.code) { const x = by[i.name] ||= { n: 0 }; Object.assign(x, i, { n: x.n + 1, d }); }
+  const list = Object.values(by).sort((a, b) => b.n - a.n || b.d.localeCompare(a.d));
+  return code ? list.find(i => i.code === code) : list;
+}
+
+// 外面來的營養資料（條碼資料庫、AI），逐欄檢查；沒有熱量或蛋白質就當作查不到
+const amount = (x, hi) => (x === null || x === '' || !Number.isFinite(+x) || +x < 0 || +x > hi ? null : Math.round(+x * 10) / 10);
+export function readProduct(d) {
+  const p = d?.product, u = p?.nutriments, per = u && [amount(u['energy-kcal_100g'], 950), amount(u.proteins_100g, 100), amount(u.fat_100g, 100) ?? 0, amount(u.carbohydrates_100g, 100) ?? 0];
+  return per && per[0] != null && per[1] != null ? { name: String(p.product_name_zh || p.product_name || '這個商品').slice(0, 16), per } : null;
+}
+export function readMeal(text) {
+  return JSON.parse(text).slice(0, 12).map(x => ({ name: String(x.name || '').slice(0, 16), g: amount(x.grams, 3000), k: amount(x.kcal, 5000), p: amount(x.protein, 300), f: amount(x.fat, 500) ?? 0, c: amount(x.carbs, 1000) ?? 0 })).filter(x => x.name && x.k != null && x.p != null);
+}
+
+// ---------- 條碼（EAN-13）：從一條橫線的亮度讀出 13 碼 ----------
+const BARS = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(s => [...s].map(Number)), LEAD = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+export const eanOk = c => /^\d{13}$/.test(c) && [...c].reduce((a, d, i) => a + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
+export function ean(line) {
+  // 先找亮暗交替的高點和低點（起伏太小的當雜訊），邊界取相鄰兩點的中間值，窄條模糊了也量得準
+  const gap = (Math.max(...line) - Math.min(...line)) * .14, turn = [], edge = [];
+  let top = 0, low = 0, up = null;
+  for (let i = 1; i < line.length; i++) {
+    if (line[i] > line[top]) top = i;
+    if (line[i] < line[low]) low = i;
+    if (up !== false && line[i] < line[top] - gap) { turn.push(top); up = false; low = i; } else if (up !== true && line[i] > line[low] + gap) { turn.push(low); up = true; top = i; }
+  }
+  turn.push(up ? top : low);
+  for (let k = 1; k < turn.length; k++) { const [a, z] = [turn[k - 1], turn[k]], m = (line[a] + line[z]) / 2, dark = line[z] < line[a]; let i = a + 1; while (i < z && line[i] < m !== dark) i++; edge.push([i - 1 + (m - line[i - 1]) / (line[i] - line[i - 1] || 1), dark]); }
+  const run = edge.slice(1).map((e, i) => e[0] - edge[i][0]);
+  const digit = (i, unit, both) => { let best = [9, 0, 'L']; const r = [0, 1, 2, 3].map(k => run[i + k] / unit), s = 7 / sum(r); BARS.forEach((p, v) => { for (const t of both ? 'LG' : 'L') { const err = sum(p.map((w, k) => Math.abs((t === 'G' ? p[3 - k] : w) - r[k] * s))); if (err < best[0]) best = [err, v, t]; } }); return best; };
+  for (let i = 0; i + 59 <= run.length; i++) {
+    if (!edge[i][1]) continue;   // 從黑條開始
+    const unit = sum(run.slice(i, i + 59)) / 95;
+    if ([0, 1, 2, 27, 28, 29, 30, 31, 56, 57, 58].some(k => Math.abs(run[i + k] / unit - 1) > .75)) continue;
+    const got = Array.from({ length: 12 }, (_, k) => digit(i + 3 + k * 4 + (k > 5 ? 5 : 0), unit, k < 6));
+    if (got.some(g => g[0] > 1.7) || sum(got.map(g => g[0])) / 12 > 1) continue;   // 每個數字 7 格，平均差不到 1 格才算
+    const lead = LEAD.indexOf(got.slice(0, 6).map(g => g[2]).join('')), code = lead + got.map(g => g[1]).join('');
+    if (lead >= 0 && eanOk(code)) return code;
+  }
+  return null;
+}
+
+// 還差幾克 → 用常見食物湊（只挑蛋白質佔比夠高的）
 export function combo(need) {
   const out = [];
-  for (const [name, p] of [...FOODS].sort((a, b) => b[1] - a[1])) if (need >= p - 3 && out.length < 3) { out.push(name); need -= p; }
+  for (const [name, p] of FOODS.filter(f => f[1] * 4 > f[2] * .18).sort((a, b) => b[1] - a[1])) if (need >= p - 3 && out.length < 3) { out.push(name); need -= p; }
   return out;
 }
 
@@ -296,7 +418,7 @@ export function combo(need) {
 export function aiPrompt(st, question, live) {
   const wk = monday(Date.now()), gym = st.gyms[st.gym], w4 = [wk, ...before(wk, 3)].map(w => week(st, w));
   const show = s => { const by = {}; s.sets.forEach(x => EX[x.ex] && (by[EX[x.ex].name] ||= []).push(EX[x.ex].load === 'min' ? `${x.reps}分` : `${x.kg}kg×${x.reps}${x.rest ? `(休${x.rest}秒)` : ''}`)); return `${ymd(s.start)}：${Object.entries(by).map(([n, v]) => `${n} ${v.join('、')}`).join('；')}`; };
-  const foods = Object.entries(st.food).sort().slice(-7).map(([d, f]) => `${d.slice(5)} ${sum(f.items.map(i => i.p))}g`);
+  const foods = Object.entries(st.food).sort().slice(-7).map(([d, f]) => { const e = intake(f.items); return `${d.slice(5)} 蛋白質 ${e.p}g${e.k ? `、${e.k} 大卡` : ''}`; });
   return [
     '你是我的健身與飲食教練，請用繁體中文回答，具體、簡短。資料不夠就先問我，不要猜。如果提到疼痛、受傷或疾病，請建議我找醫師或物理治療師。',
     `目標：${GOALS[st.goal]}；每週練 ${st.days} 天，每次 ${st.minutes} 分鐘；${st.exp ? '有半年以上重訓經驗' : '重訓新手'}`,
@@ -304,7 +426,7 @@ export function aiPrompt(st, question, live) {
     st.inbody.length ? `InBody：${st.inbody.slice(-3).map(i => `${i.date} 體重${i.kg}kg 骨骼肌${i.smm || '?'}kg 體脂${i.pbf || '?'}%`).join('；')}` : 'InBody：還沒量',
     `最近 4 週每部位平均組數／週：${Object.keys(MUSCLES).map(m => `${MUSCLES[m]}${(sum(w4.map(w => w.sets[m])) / 4).toFixed(1)}`).join('、')}`,
     `最近訓練：\n${all(st).slice(-3).map(show).join('\n') || '還沒有紀錄'}`,
-    `蛋白質目標 ${proteinGoal(st) || '未設定'}g／天，最近：${foods.join('、') || '沒有紀錄'}`,
+    `蛋白質目標 ${proteinGoal(st) || '未設定'}g／天，最近：${foods.join('；') || '沒有紀錄'}`,
     `我的問題：${question}`,
   ].join('\n\n');
 }
@@ -322,14 +444,17 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.classes || {})) if (/^[0-6]$/.test(k)) st.classes[k] = [...PERIODS].filter(p => String(v).includes(p)).join('');
   for (const w of Object.keys(d.easy || {})) if (/^\d{12,13}$/.test(w)) st.easy[w] = 1;
   for (const w of Object.keys(d.wins || {})) if (/^\d{4}-\d\d-\d\d$/.test(w)) st.wins[w] = 1;
+  const food = i => ({ name: s(i.name, 24), p: +i.p, ...Object.fromEntries([['k', 5000], ['f', 500], ['c', 1000]].filter(([k, hi]) => i[k] != null && n(i[k], 0, hi) != null).map(([k]) => [k, +i[k]])), ...(/^\d{8,14}$/.test(i.code) ? { code: String(i.code) } : {}) });
   const known = new Set([...LIST.map(e => e.id), ...st.custom.map(c => c.id)]);
   const session = x => ({
     start: n(x.start, 1, 9e12), end: n(x.end, 0, 9e12) || null, gym: st.gyms[x.gym] ? x.gym : 'ncu', plan: n(x.plan, 0, 9), name: s(x.name, 20), crowd: n(x.crowd, 0, 999), quiet: !!x.quiet,
     sets: (x.sets || []).filter(y => known.has(y.ex) && n(y.reps, 1, 999) != null).map(y => ({ ex: y.ex, kg: n(y.kg, 0, 600) || 0, reps: n(y.reps, 1, 999), rest: n(y.rest, 0, 3600), t: n(y.t, 0, 9e12) })),
   });
+  st.tpl = (Array.isArray(d.tpl) ? d.tpl : []).slice(0, 50).map(t => ({ id: /^t\w{1,24}$/.test(t.id) ? t.id : 't0', name: s(t.name, 20) || '我的課表', items: (t.items || []).filter(i => known.has(i.ex)).map(i => ({ ex: i.ex, sets: n(i.sets, 1, 20) || 3 })) })).filter(t => t.items.length);
+  st.hush = !!d.hush;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
   st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), kg: n(i.kg, 25, 300), smm: n(i.smm, 5, 100), pbf: n(i.pbf, 2, 70), bmr: n(i.bmr, 500, 5000), arm: n(i.arm, 40, 250), trunk: n(i.trunk, 40, 250), leg: n(i.leg, 40, 250) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
-  for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(i => ({ name: s(i.name, 20), p: +i.p })) };
+  for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(food) };
   for (const [id, v] of Object.entries(d.rest || {})) if (known.has(id) && n(v, 15, 600)) st.rest[id] = +v;
   for (const [id, v] of Object.entries(d.eased || {})) if (known.has(id) && n(v, 1, 9e12)) st.eased[id] = +v;
   return st;

@@ -1,0 +1,103 @@
+// 飲食：找食物、掃條碼、拍照，記熱量和三大營養素
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
+import { FIREBASE, RECAPTCHA } from './config.js';
+import * as C from './core.js';
+import { FOODS } from './data.js';
+import { photo } from './social.js';
+import { Icon, SetBars, Sheet, Step } from './ui.js';
+
+const one = x => Math.round(x * 10) / 10;
+const brief = i => `${i.k == null ? '' : `${Math.round(i.k)} 大卡，`}蛋白質 ${one(i.p)} g`;
+let table;
+const foods = () => table ||= fetch('foods.json').then(r => { if (!r.ok) throw r; return r.json(); }).catch(e => { table = null; throw e; });
+const NUTRI = [['k', '熱量 大卡', 3000], ['p', '蛋白質 g', 200], ['f', '脂肪 g', 200], ['c', '碳水 g', 500]];
+
+// 選好食物之後，吃了幾克
+function Amount({ food, onAdd, onClose }) {
+  const [g, setG] = useState(100), [k, p, f, c] = food.per.map(x => one(x * g / 100));
+  return html`<${Sheet} title=${food.name} onClose=${onClose}>${food.note && html`<p class="soft">${food.note}</p>`}
+    <${Step} label="公克" value=${g} onChange=${setG} step=${10} min=${1} max=${2000} />
+    <div class="chips">${[50, 100, 150, 200, 300].map(n => html`<button class="chip" aria-pressed=${g === n} onClick=${() => setG(n)}>${n} g</button>`)}</div>
+    <p class="num"><b>${Math.round(k)} 大卡</b>，蛋白質 ${p} g、脂肪 ${f} g、碳水 ${c} g</p>
+    <button class="btn big" onClick=${() => onAdd({ name: `${food.name} ${g}g`.slice(0, 24), k: Math.round(k), p, f, c, ...(food.code && { code: food.code }) })}>加入</button><//>`;
+}
+
+// 自己照包裝上的標示輸入。有條碼就一起記，下次掃得到
+function Own({ code, onAdd, onClose }) {
+  const save = ev => { ev.preventDefault(); const f = new FormData(ev.target), n = k => (f.get(k) === '' ? null : +f.get(k)); onAdd({ name: f.get('name').trim() || '其他', p: n('p') ?? 0, ...Object.fromEntries(['k', 'f', 'c'].filter(k => n(k) != null).map(k => [k, n(k)])), ...(code && { code }) }); };
+  return html`<${Sheet} title=${code ? '照包裝輸入' : '自己輸入'} onClose=${onClose}>${code && html`<p>資料庫還沒有這個商品。照營養標示輸入一次，下次掃 <span class="num">${code}</span> 就會認得。</p>`}
+    <form class="grid2" onSubmit=${save}><label class="f full">名稱<input name="name" maxlength="20" required=${!!code} placeholder="例如：鮪魚御飯糰" autocomplete="off" /></label>
+      ${NUTRI.map(([k, t, hi]) => html`<label class="f">${t}<input type="number" name=${k} min="0" max=${hi} step="0.1" inputmode="decimal" required=${k === 'p' || (code && k === 'k')} /></label>`)}<button class="btn full">加入</button></form><p class="soft">填你吃掉的那份的量。只知道蛋白質也可以。</p><//>`;
+}
+
+// 掃條碼：每次從畫面中間取 7 條橫線解，連續兩次一樣才算
+function Scan({ onCode, onClose }) {
+  const ref = useRef(), [bad, setBad] = useState(false);
+  useEffect(() => {
+    let on = true, stream, last = '', timer;
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+    const look = () => {
+      const v = ref.current, W = v?.videoWidth, H = v?.videoHeight;
+      if (W) for (const y of [.5, .45, .55, .4, .6, .34, .66]) {
+        if (cv.width !== W) { cv.width = W; cv.height = 4; }
+        ctx.drawImage(v, 0, H * y - 2, W, 4, 0, 0, W, 4);
+        const d = ctx.getImageData(0, 0, W, 4).data, line = Array.from({ length: W }, (_, x) => { let s = 0; for (let r = 0; r < 4; r++) { const i = (r * W + x) * 4; s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; } return s; });
+        const c = C.ean(line) || C.ean(line.reverse());
+        if (c && c === last) return onCode(c);
+        if (c) { last = c; break; }
+      }
+      timer = setTimeout(look, 90);
+    };
+    Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } })).then(s => { stream = s; if (!on) return s.getTracks().forEach(t => t.stop()); ref.current.srcObject = s; ref.current.play().catch(() => {}); look(); }).catch(() => on && setBad(true));
+    return () => { on = false; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); };
+  }, []);
+  const typed = ev => { ev.preventDefault(); const c = new FormData(ev.target).get('c').replace(/\D/g, ''); onCode(c.padStart(13, '0')); };
+  return html`<${Sheet} title="掃條碼" onClose=${onClose}>${bad ? html`<p>相機打不開，可能是沒有允許使用相機。直接輸入條碼下面的數字也可以。</p>` : html`<div class="cam"><video ref=${ref} muted playsinline aria-label="相機畫面"></video><i></i></div><p class="soft">把條碼橫著對準中間的線，離遠一點讓它清楚。</p>`}
+    <form class="row" onSubmit=${typed}><input class="in grow num" name="c" required inputmode="numeric" pattern="[0-9 ]{8,16}" placeholder="或輸入條碼數字" aria-label="條碼數字" /><button class="btn alt">查</button></form><//>`;
+}
+
+// 拍照：要登入，也要先同意照片會怎麼被使用
+function Shot({ st, up, soc, say, onAdd, onClose, go }) {
+  const [busy, setBusy] = useState(false), [items, setItems] = useState(null);
+  const send = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; setBusy(true); try { const got = await photo(f); got.length ? setItems(got) : say('照片裡沒看到食物，再拍一次'); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
+  const body = !soc.user ? html`<p>拍照辨識用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
+    : !st.ai ? html`<p>照片會傳給 Google 的 AI（Gemini 免費版）辨識，App 不會存下來。</p><p><b>Google 可能用這些照片改進產品，也可能有真人看到。</b>所以只拍食物，不要拍到人、證件或文件。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
+    : items ? html`<div>${items.map((x, i) => html`<div class="item" style="cursor:default"><b>${x.name}${x.g ? ` ${Math.round(x.g)}g` : ''}</b><button class="link" style="padding:0" onClick=${() => setItems(items.filter((_, k) => k !== i))}>刪掉</button><small>${brief(x)}、脂肪 ${x.f} g、碳水 ${x.c} g</small></div>`)}</div>
+      <p class="note">AI 用看的估，份量可能差很多。看起來不對就刪掉，改用搜尋。</p><button class="btn big" disabled=${!items.length} onClick=${() => onAdd(...items.map(({ g, name, ...x }) => ({ name: `${name}${g ? ` ${Math.round(g)}g` : ''}`, ...x })))}>加入 ${items.length} 樣，共 ${C.intake(items).k} 大卡</button>`
+    : html`<p>整盤都拍進去，旁邊放筷子或湯匙，份量會比較準。</p><label class=${`btn big ${busy ? 'wait' : ''}`} tabindex="0">${busy ? '辨識中' : '拍照或選照片'}<input type="file" accept="image/*" disabled=${busy} onChange=${send} class="hide" /></label>`;
+  return html`<${Sheet} title="拍照算熱量" onClose=${onClose}>${body}<//>`;
+}
+
+export function Food({ st, up, say, soc, go }) {
+  const today = C.ymd(), [day, setDay] = useState(today), [q, setQ] = useState(''), [list, setList] = useState([]), [pick, setPick] = useState(null), [sheet, setSheet] = useState(null);
+  const log = st.food[day]?.items || [], e = C.intake(log), goal = C.proteinGoal(st), m = C.macros(st), en = C.energy(st), past = useMemo(() => C.eaten(st).slice(0, 6), [st.food]), shut = () => { setSheet(null); setPick(null); };
+  const add = (...items) => { up(s => { const f = (s.food[day] ||= { items: [] }); f.goal = C.proteinGoal(s); f.items.push(...items); }); shut(); setQ(''); say(items.length > 1 ? `加了 ${items.length} 樣` : `加了${items[0].name}`); };
+  useEffect(() => { if (q.trim()) foods().then(setList).catch(() => say('食物資料載不到，先按「自己輸入」')); }, [!!q.trim()]);
+  const found = useMemo(() => C.findFood(list, q), [list, q]);
+  const code = async c => {
+    if (!C.eanOk(c)) return say('這不是完整的 13 碼條碼，再檢查一次');
+    const mine = C.eaten(st, c);
+    if (mine) { const { n, d, ...x } = mine; return add(x); }
+    setSheet('wait');
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,product_name_zh,nutriments`).then(x => (x.ok ? x.json() : null)).then(C.readProduct).catch(() => null);
+    if (r) { setSheet(null); setPick({ ...r, code: c, note: '資料來自 Open Food Facts，是大家一起填的，跟包裝標示對一下。' }); } else setSheet({ own: c });
+  };
+  const bar = (k, name, unit) => { const max = k === 'p' ? goal : m?.[k]; return html`<div class="eat"><span>${name}</span><div class="meter"><i style=${`width:${max ? Math.min(100, e[k] / max * 100) : 0}%`}></i></div><span class="num">${e[k].toLocaleString()}${max ? html`<small> / ${max.toLocaleString()} ${unit}</small>` : html`<small> ${unit}</small>`}</span></div>`; };
+  const week = goal ? Array.from({ length: 7 }, (_, i) => C.ymd(Date.now() - (6 - i) * C.DAY)).map(d => ({ name: d.slice(5).replace('-', '/'), n: C.intake(st.food[d]?.items || []).p })) : [];
+  return html`<section><div class="row between"><h1>${day === today ? '今天吃的' : '昨天吃的'}</h1><button class="btn alt" onClick=${() => setDay(day === today ? C.ymd(Date.now() - C.DAY) : today)}>${day === today ? '補記昨天' : '回到今天'}</button></div>
+      <div>${bar('k', '熱量', '大卡')}${bar('p', '蛋白質', 'g')}${bar('c', '碳水', 'g')}${bar('f', '脂肪', 'g')}</div>
+      ${!goal ? html`<p class="soft">先在下面登錄體重，就會算出每天要吃幾克蛋白質。</p>` : e.p >= goal ? html`<p>蛋白質達標，松鼠的腮幫子塞滿了。</p>` : html`<p>蛋白質還差 ${goal - e.p} g${C.combo(goal - e.p).length ? `，可以補：${C.combo(goal - e.p).join('、')}` : ''}。</p>`}
+      <div class="row"><input class="in grow" type="search" value=${q} onInput=${ev => setQ(ev.target.value)} placeholder="找食物，例如雞胸、豆漿" aria-label="找食物" /><button class="btn alt icon" aria-label="掃條碼" onClick=${() => setSheet('scan')}><${Icon} n="code" size=${22} /></button>${FIREBASE && RECAPTCHA && html`<button class="btn alt icon" aria-label="拍照算熱量" onClick=${() => setSheet('photo')}><${Icon} n="photo" size=${22} /></button>`}</div>
+      ${q.trim() ? html`<div>${found.map(f => html`<button class="item" onClick=${() => setPick({ name: f[0], per: f.slice(3), note: [f[2] === '生' ? '以生重計算' : f[2] === '熟' ? '以熟重計算' : '', f[1] && `又叫${f[1].split('、').slice(0, 4).join('、')}`].filter(Boolean).join('。') })}><b>${f[0]}</b><span class="num">${f[3]} 大卡</span><small>每 100 g，蛋白質 ${f[4]} g${f[2] ? `，${f[2]}的` : ''}</small></button>`)}</div>${list.length > 0 && !found.length && html`<p class="soft">找不到「${q}」，換個說法，或按「自己輸入」。</p>`}`
+        : html`<div class="chips">${past.map(({ n, d, ...i }) => html`<button class="chip" onClick=${() => add(i)}>${i.name}</button>`)}${FOODS.filter(f => !past.some(i => i.name === f[0])).map(([name, p, k, f, c]) => html`<button class="chip" onClick=${() => add({ name, p, k, f, c })}>${name}</button>`)}</div>`}
+      <button class="btn alt" onClick=${() => setSheet('own')}>自己輸入</button>
+      ${log.length > 0 && html`<div>${log.map((i, k) => html`<div class="item" style="cursor:default"><b>${i.name}</b><button class="link" style="padding:0" aria-label=${`刪除${i.name}`} onClick=${() => up(s => { s.food[day].items.splice(k, 1); })}>刪除</button><small>${brief(i)}</small></div>`)}</div>`}
+      ${week.some(d => d.n) && html`<details><summary>最近 7 天的蛋白質</summary><${SetBars} rows=${week} goal=${goal} unit="g" label="每天蛋白質" /></details>`}
+      <details><summary>目標怎麼算的</summary>${goal && html`<p>蛋白質：體重 ${C.weightOf(st)} kg × 每公斤 ${st.perKg} g，分成 4 餐大約一餐 ${Math.round(goal / 4)} g。研究整理發現超過 1.6 g 之後，對增肌沒有更多幫助（Morton 2018）。倍數可以在「設定」改。</p>`}
+        ${en ? html`<p>熱量：用 InBody 的基礎代謝和每週練 ${st.days} 天估算，維持體重約 ${en.keep.toLocaleString()} 大卡；你的目標「${C.GOALS[st.goal]}」大約吃 ${en.range.map(x => x.toLocaleString()).join('～')} 大卡。這是估計值，看兩三週的體重變化再調整。</p><p>脂肪抓熱量的 25%，在國健署建議的 20 到 30% 之間，剩下的給碳水。</p>` : html`<p>InBody 有填基礎代謝率，這裡就會估每天的熱量、脂肪和碳水。</p>`}
+        <p>食物數字來自食藥署「食品營養成分資料集」（2014 年版，政府資料開放授權條款第 1 版），條碼來自 <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>（ODbL 授權）。都是約略值，有包裝就看包裝。</p><p>有腎臟病、懷孕、未成年或正在看診的人，請先問醫師或營養師。</p></details></section>
+    ${pick && html`<${Amount} food=${pick} onAdd=${add} onClose=${shut} />`}
+    ${(sheet === 'own' || sheet?.own) && html`<${Own} code=${sheet.own} onAdd=${add} onClose=${shut} />`}
+    ${sheet === 'scan' && html`<${Scan} onCode=${code} onClose=${shut} />`}${sheet === 'wait' && html`<${Sheet} title="查詢中" onClose=${shut}><p class="soft">正在問 Open Food Facts。</p><//>`}
+    ${sheet === 'photo' && html`<${Shot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}`;
+}

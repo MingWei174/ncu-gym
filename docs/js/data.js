@@ -72,7 +72,9 @@ tread,跑步機,cardio,cardio,,tread,t,min
 bike,健身車,cardio,cardio,,bike,t,min
 ellip,橢圓機,cardio,cardio,,ellip,t,min
 rower,划船機,cardio,cardio,,rower,t,min
-stair,登階機,cardio,cardio,,stair,t,min`;
+stair,登階機,cardio,cardio,,stair,t,min
+lunge,弓箭步,,legs,core,mat,c,bw
+climber,登山者,,core,legs,mat,i,sec`;
 
 export const LIST = ROWS.trim().split('\n').map(r => {
   const [id, name, pat, main, also, equip, kind, load] = r.split(',');
@@ -107,5 +109,5 @@ export const SPLIT = { 1: FULL.slice(0, 2), 2: FULL.slice(0, 2), 3: FULL, 4: UPL
 // 中大節次，每節 50 分鐘：1 是 8:00，Z 是中午 12:00，A 是 18:00（課務組「課程時間表使用說明」）
 export const PERIODS = '1234Z56789ABC';
 
-// 約略值，實際以包裝營養標示為準
-export const FOODS = [['雞蛋 1 顆', 7], ['雞胸肉 100g', 23], ['無糖豆漿 400ml', 14], ['鮮乳 290ml', 9], ['乳清 1 份', 24], ['便當主菜一掌心', 21]];
+// 一鍵加入：名稱、蛋白質、大卡、脂肪、碳水。約略值，實際以包裝營養標示為準
+export const FOODS = [['雞蛋 1 顆', 7, 74, 5, 1], ['雞胸肉 100g', 23, 117, 2, 1], ['無糖豆漿 400ml', 14, 140, 7, 3], ['鮮乳 290ml', 9, 188, 10, 15], ['乳清 1 份', 24, 120, 2, 3], ['便當主菜一掌心', 21, 200, 12, 3], ['白飯 1 碗', 8, 280, 0, 60], ['香蕉 1 根', 2, 90, 0, 22]];

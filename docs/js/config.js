@@ -8,3 +8,6 @@ export const FIREBASE = {
   messagingSenderId: "662686447074",
   appId: "1:662686447074:web:7c21efca1fba2d4ca4f5bb",
 };
+
+// 拍照算熱量用的 reCAPTCHA 網站金鑰（也是公開的）。空的 = 還沒開通，拍照按鈕不會出現。步驟在 README「開通拍照算熱量」。
+export const RECAPTCHA = '';

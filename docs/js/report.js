@@ -1,0 +1,43 @@
+// 週報、月報：跟前一段時間比、下次該練什麼、存成一張可以分享的圖
+import { html, useMemo, useState } from '../vendor/preact-htm.js';
+import * as C from './core.js';
+import { EX, MUSCLES } from './data.js';
+import { HERO, room, scene } from './sprite.js';
+import { SetBars } from './ui.js';
+
+const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
+const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
+async function picture(st, r, title, g, gear, best) {
+  const cv = canvas(1080, 1350), x = cv.getContext('2d'), w = 216, h = 118, px = canvas(w, h), logo = new Image();
+  scene(px.getContext('2d', { willReadFrequently: true }), room(w, h, 10), w, h, 0, { x: Math.round(w / 2 - HERO.w / 2 + 4), g, gear }, .4);
+  x.imageSmoothingEnabled = false; x.drawImage(px, 0, 0, 1080, 590); x.imageSmoothingEnabled = true;
+  x.fillStyle = '#FFF0D6'; x.fillRect(0, 590, 1080, 760);
+  const text = (t, X, Y, size, color = '#2A2140', align = 'left') => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, 1080 - 144); };
+  await document.fonts.load('700 60px GoRound', title).catch(() => {});
+  text(title, 72, 700, 60);
+  [[r.visits, '天'], [r.total, '組'], [r.minutes, '分鐘']].forEach(([n, unit], i) => { const X = 72 + i * 320; text(String(n), X, 860, 132, '#7A3B9A'); const W = x.measureText(String(n)).width; text(unit, X + W + 12, 860, 44); });
+  text(`搬了 ${r.volume.toLocaleString()} 公斤，大約 ${Math.max(1, Math.round(r.volume / SCOOTER)).toLocaleString()} 台機車`, 72, 970, 46);
+  if (best) text(`新紀錄：${best}`, 72, 1046, 46);
+  logo.src = 'icons/logo.svg';
+  try { await logo.decode(); x.drawImage(logo, 72, 1170, 110 * logo.width / logo.height, 110); } catch { text('健好就瘦', 72, 1250, 64, '#7A3B9A'); }
+  text(location.host + location.pathname.replace(/\/$/, ''), 1008, 1250, 28, '#675D7E', 'right');
+  return new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
+
+export function Report({ st, say, g, gear, setText }) {
+  const [kind, setKind] = useState(() => (C.report(st, 'week').total ? 'week' : 'last')), r = useMemo(() => C.report(st, kind), [st, kind]), [now, was] = C.PERIOD[kind], best = r.prs[0] && `${EX[r.prs[0].id].name} ${setText(r.prs[0].best)}`;
+  const share = async () => {
+    try {
+      const file = new File([await picture(st, r, `${now}的${st.name || '松鼠'}`, g, gear, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
+      const save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
+      navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
+    } catch { say('圖片做不出來，等一下再試'); }
+  };
+  const row = (name, a, b, unit) => html`<tr><th scope="row">${name}</th><td class="num"><b>${a.toLocaleString()}</b> ${unit}</td><td class="num soft">${was} ${b.toLocaleString()}</td></tr>`;
+  return html`<section><div class="row between"><h2>成果報告</h2><div class="chips">${Object.entries(C.PERIOD).map(([k, [t]]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => setKind(k)}>${t}</button>`)}</div></div>
+    ${C.advice(st, r, kind).map(t => html`<p>${t}</p>`)}
+    ${r.total > 0 && html`<table>${row('練了', r.visits, r.old.visits, '天')}${row('做了', r.total, r.old.total, '組')}${row('搬了', r.volume, r.old.volume, 'kg')}${r.minutes > 0 && html`<tr><th scope="row">花了</th><td class="num" colspan="2"><b>${r.minutes}</b> 分鐘</td></tr>`}${r.kcal && html`<tr><th scope="row">平均吃</th><td class="num" colspan="2"><b>${r.kcal.toLocaleString()}</b> 大卡（有記的日子）</td></tr>`}</table>
+      ${r.prs.length > 0 && html`<p><b>新紀錄：</b>${r.prs.slice(0, 4).map(x => `${EX[x.id].name} ${setText(x.best)}`).join('、')}</p>`}
+      ${kind !== 'month' && html`<${SetBars} rows=${Object.keys(MUSCLES).filter(m => m !== 'cardio').map(m => ({ name: MUSCLES[m], n: r.sets[m] }))} label=${`${now}組數`} />`}
+      <button class="btn alt" onClick=${share}>做成圖片分享</button>`}</section>`;
+}

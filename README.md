@@ -4,6 +4,12 @@
 
 手機和電腦都能用的網頁 app（PWA），不用自己的伺服器、不用安裝套件、不用打包。
 
+- **人潮**：即時人數、預測、配合課表找最空的空堂、現場回報哪台在排隊
+- **訓練**：照器材排課表、自己排課表、60 個動作由松鼠示範、松鼠出聲帶你數、用說的記組、跟上次的自己比、休息計時、卡關提醒、週報月報
+- **在家**：暖身、徒手、核心、伸展、瑜伽跟練
+- **飲食**：1,888 種食物、掃條碼、拍照算熱量（要另外開通）、熱量和三大營養素
+- **朋友**：好友圈、擊掌、組隊打魔王（比出席，不比重量）
+
 ## 第一次上線
 
 1. 在 GitHub 開一個 **public** repo（例如 `ncu-gym`），把這個資料夾推上去。
@@ -34,11 +40,23 @@
 
 設定裡的 `apiKey` 是公開的識別碼，不是密碼，[官方說可以放進程式碼](https://firebase.google.com/docs/projects/api-keys)，所以 GitHub 或 Google 寄信提醒時不用緊張。真正保護資料的是第 5 步的規則，那步不能跳過。
 
+## 開通拍照算熱量
+
+拍照辨識用 Firebase AI Logic 的免費 Gemini，不用信用卡。要先開通好友圈（使用者得登入才能拍）。沒做這段，拍照按鈕不會出現，其他功能不受影響。
+
+1. **AI Logic**：Firebase 左邊選單 AI Services → AI Logic → Get started → 選 **Gemini Developer API**（另一個要綁帳單），照畫面按到完成。
+2. **reCAPTCHA 金鑰**：到 [Google Cloud 的 reCAPTCHA 頁](https://console.cloud.google.com/security/recaptcha)，左上角確認專案是 `ncu-gym` → 建立金鑰 → 類型選 Web → 網域填 `mingwei174.github.io` → 「Use checkbox challenge」不要勾 → 建立，複製那串金鑰。不要把 `localhost` 加進去。
+3. **App Check**：Firebase 左邊選單 Security → App Check → Apps 分頁 → 選你的網頁 App → reCAPTCHA Enterprise → 貼上金鑰 → Save。這是用來確認請求真的來自你的網站，Google 規定 AI Logic 一定要開。
+4. **只准登入的人用**：AI Services → AI Logic → Settings 分頁 → Authenticated-users mode 打開。免費額度是整個專案共用的，這樣才不會被陌生人用光。
+5. 打開 `docs/js/config.js`，把 `RECAPTCHA = ''` 改成 `RECAPTCHA = '你的金鑰'`，commit、push。
+
+Google 的條款有兩件事要知道：使用者要滿 18 歲，App 也不能主要給未成年人用；免費版收到的內容可能被拿去改進產品，所以這裡只送食物照片，不送 InBody 或訓練紀錄。模型被停用時，換 `docs/js/social.js` 裡的 `MODEL`。
+
 ## 本機看畫面、跑測試
 
 ```
 python -m http.server 8000 -d docs     # 打開 http://localhost:8000
-node --test                            # 經驗值、課表、空堂、預測、備份、安全規則
+node --test                            # 經驗值、課表、空堂、預測、營養、條碼、語音、備份、安全規則
 python collect.py --test               # 收集器和行事曆
 ```
 
@@ -46,22 +64,27 @@ python collect.py --test               # 收集器和行事曆
 
 | 檔案 | 做什麼 |
 |---|---|
-| `docs/js/data.js` | 動作庫、器材、課表骨架、節次、食物。**想加動作或改課表改這裡** |
-| `docs/js/core.js` | 所有計算：經驗值、魔王、任務、課表、停滯、空堂、人潮預測、蛋白質、好友名片、備份 |
+| `docs/js/data.js` | 動作庫、器材、課表骨架、節次、常吃的食物。**想加動作或改課表改這裡** |
+| `docs/js/core.js` | 所有計算：經驗值、魔王、任務、課表、停滯、空堂、人潮預測、營養、條碼、語音、週報、好友名片、備份 |
 | `docs/js/sprite.js` | 用程式畫的像素角色、健身房、魔王 |
-| `docs/js/app.js`、`ui.js`、`docs/style.css` | 畫面 |
-| `docs/js/social.js`、`config.js` | 登入、好友、隊伍、現場回報；Firebase 設定 |
+| `docs/js/demo.js` | 松鼠示範：每個動作的姿勢和要領。**想改示範或說明改這裡** |
+| `docs/js/guide.js` | 示範視窗、帶你數、跟練清單 |
+| `docs/js/food.js`、`docs/foods.json` | 飲食頁；食物營養資料 |
+| `docs/js/report.js` | 成果報告和分享圖 |
+| `docs/js/app.js`、`ui.js`、`docs/style.css` | 其他畫面 |
+| `docs/js/social.js`、`config.js` | 登入、好友、隊伍、現場回報、拍照辨識；Firebase 設定 |
 | `firestore.rules` | 誰能讀寫什麼。**改了要重新貼到 Firebase 發布** |
 | `test/rules.mjs` | 小型規則檢查器，讓 `node --test` 不用裝模擬器也能測上面那個檔 |
 | `collect.py` | 抓即時人數、算平常曲線，寫成 `crowd.json` |
 | `calendar.csv` | 考試週、寒暑假、放假、閉館日，照學校行事曆。同一天有兩種時，寫在上面的優先。**每學期要更新** |
 | `.github/workflows/collect.yml` | 開館時間每 5 分鐘跑一次收集器 |
-| `logo/` | Logo 原始檔、1024 圖示、兩個備選 |
+| `logo/` | Logo：橫式、直式、英文版，各有彩色、深色底、單色；1024 圖示 |
 
 ## 資料怎麼流
 
 - **訓練紀錄、InBody、飲食、課表**只存在自己手機的瀏覽器（localStorage），不會上傳。換手機用「設定 → 匯出備份」。
 - **好友圈**只上傳 `core.js` 的 `card()` 算出來的名片：名字、等級、松鼠的樣子、這週練幾天、最近一次練什麼。沒有體重、InBody、重量、飲食。
+- **食物照片**只在按下拍照時傳給 Google 辨識，不會存。**條碼**在手機裡解，數字才送去 Open Food Facts 查。
 - **即時人數**由瀏覽器直接讀[體育室公開的試算表](https://pe.ncu.edu.tw/about/66.html)，該表大約每 5 分鐘更新。
 - **平常曲線**由 GitHub Actions 收集。放在獨立的 `data` 分支，所以自動存資料不會跟 `main` 的 commit 混在一起。
 
@@ -76,9 +99,12 @@ python collect.py --test               # 收集器和行事曆
 - 每部位每週 10 組以上增肌較好、器材種類差別不大：[ACSM 2026](https://doi.org/10.1249/MSS.0000000000003897)
 - 組間休息超過 60 秒略好、超過 90 秒差別不大：[Singer 2024](https://doi.org/10.3389/fspor.2024.1429789)
 - 蛋白質每公斤 1.6 g 以上沒有額外增肌效果：[Morton 2018](https://doi.org/10.1136/bjsports-2017-097608)
+- 脂肪抓總熱量的 25%：國健署建議 20–30%（[每日飲食指南](https://fae.moa.gov.tw/files/topics/4154/A02_1.pdf)）
+- 食物營養：衛福部食藥署[食品營養成分資料集](https://data.gov.tw/dataset/8543)，2014 年版，政府資料開放授權條款第 1 版，每 100 克可食部分
+- 條碼：[Open Food Facts](https://world.openfoodfacts.org)，ODbL 授權，大家一起填的，台灣商品不多；查不到時輸入一次，之後掃就認得
 
 ## 還沒做
 
-推播、app 內 AI 對話、InBody 拍照辨識、訓練紀錄雲端備份、上架 App Store／Google Play。
+推播、Apple Watch、LINE 機器人、InBody 拍照辨識、訓練紀錄雲端備份、上架 App Store／Google Play。前三項需要原生 App 或自己的伺服器。
 
-字型：[俐方體11號](https://github.com/ACh-K/Cubic-11)（授權見 `docs/fonts/OFL.txt`）；Logo 的字改自思源黑體（SIL OFL 1.1）。這不是中央大學官方的 app。
+字型和 Logo 的字：[昭源環方 Chiron GoRound TC](https://github.com/chiron-fonts/chiron-go-round-tc)（SIL OFL 1.1，授權見 `docs/fonts/GoRound-OFL.txt`），只留 App 用得到的字，之後加了新字會自動改用手機內建字型。這不是中央大學官方的 app。

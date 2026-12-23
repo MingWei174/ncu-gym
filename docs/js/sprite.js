@@ -1,10 +1,10 @@
 // 像素繪圖：角色、健身房場景、魔王。全部用程式畫，沒有圖檔。
 
 const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
 // ---------- 小畫布：每一格記「顏色」和「屬於哪個部位」，最後統一加陰影和描邊 ----------
-class Pix {
+export class Pix {
   constructor(w, h) { this.w = w; this.h = h; this.c = new Array(w * h); this.p = new Uint8Array(w * h); this.part = 0; }
   set(x, y, col) {
     x |= 0; y |= 0;
@@ -103,8 +103,8 @@ export function hero(g, gear = [], t = 0) {
     P.ell(X + s * 8.6, hy - 8.6, 4.4, 5.2, C.fur); P.ell(X + s * 8.6, hy - 8, 2, 3, C.blush);
   }
   P.ell(X, hy, 13, 10, C.fur);
-  P.part++; const f = P.part;
-  for (const s of [-1, 1]) { P.part = f; P.ell(X + s * 5.4, hy + 4.2, 6.6, 5.2, C.cream); }
+  P.part++; const f = P.part, full = g.cheek || 0;   // 今天蛋白質吃得越夠，腮幫子越鼓
+  for (const s of [-1, 1]) { P.part = f; P.ell(X + s * (5.4 + 2.6 * full), hy + 4.2 + .8 * full, 6.6 + 1.6 * full, 5.2 + 1.8 * full, C.cream); }
   if (gear.includes('band')) { P.shape(X - 13, hy - 8, X + 13, hy - 4, (x, y) => ((x - X) / 13) ** 2 + ((y - hy) / 10) ** 2 <= 1 && y > hy - 7.4 && y < hy - 3.6, C.red); P.rect(X + 11, hy - 6, 3, 2, C.red); P.rect(X + 13, hy - 5, 2, 4, C.red); }
   const blink = t % 3.4 > 3.25;
   for (const s of [-1, 1]) {
@@ -201,4 +201,4 @@ export function drawBoss(ctx, x, y, kind, t, hurt = false) {
   if (hurt) P.c = P.c.map(c => c && mix(c, C.white, .55));
   P.paint(ctx, x, y, C.ink);
 }
-export { C };   // 產生圖示時用
+export { C };

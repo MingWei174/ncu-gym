@@ -1,12 +1,13 @@
 // 登入、好友、隊伍、現場回報：網路讀寫都在這裡。誰能做什麼由 firestore.rules 決定。
 // 訓練紀錄不會上傳，上傳的只有 core.js 的 card()。
-import { FIREBASE } from './config.js';
-import { card, readCard } from './core.js';
+import { FIREBASE, RECAPTCHA } from './config.js';
+import { card, readCard, readMeal } from './core.js';
 
 // 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
-let sdk, F;
-const load = () => sdk ||= Promise.all(['app', 'auth', 'firestore-lite'].map(k => import(`https://www.gstatic.com/firebasejs/13.5.1/firebase-${k}.js`)))
-  .then(([a, b, c]) => { const app = a.initializeApp(FIREBASE); F = { ...b, ...c, auth: b.getAuth(app), db: c.getFirestore(app) }; });
+let sdk, F, eye;
+const get = (...names) => Promise.all(names.map(k => import(`https://www.gstatic.com/firebasejs/13.5.1/firebase-${k}.js`)));
+const load = () => sdk ||= get('app', 'auth', 'firestore-lite')
+  .then(([a, b, c]) => { const app = a.initializeApp(FIREBASE); F = { ...b, ...c, app, auth: b.getAuth(app), db: c.getFirestore(app) }; });
 export const watch = cb => load().then(() => F.onAuthStateChanged(F.auth, cb));
 export const login = () => F.signInWithPopup(F.auth, new F.GoogleAuthProvider());
 export const logout = () => F.signOut(F.auth);
@@ -79,4 +80,26 @@ export async function erase() {
   if (mine) { b.delete(ref('codes', mine.code)); b.delete(ref('users', uid)); }
   await b.commit();
   await F.deleteUser(user);
+}
+
+// ---------- 拍照算營養：Firebase AI Logic 的免費 Gemini ----------
+// Google 會汰換模型，不能用時到 firebase.google.com/docs/ai-logic/models 挑一個不用綁帳單的
+const MODEL = 'gemini-4-hydrogen';
+const PROMPT = '這是一餐的照片。列出看得到的每樣食物，用台灣習慣的中文名稱，估計可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。照片裡沒有食物就回傳空陣列。';
+const lens = () => eye ||= load().then(() => get('ai', 'app-check')).then(([a, c]) => {
+  c.initializeAppCheck(F.app, { provider: new c.ReCaptchaEnterpriseProvider(RECAPTCHA), isTokenAutoRefreshEnabled: true });
+  const n = a.Schema.number();
+  return a.getGenerativeModel(a.getAI(F.app, { backend: new a.GoogleAIBackend() }), { model: MODEL, generationConfig: { responseMimeType: 'application/json', responseSchema: a.Schema.array({ items: a.Schema.object({ properties: { name: a.Schema.string(), grams: n, kcal: n, protein: n, fat: n, carbs: n } }) }) } });
+}).catch(e => { eye = null; throw e; });
+// 縮到 1024 再重新存成 JPEG：傳得快，也順便拿掉照片裡的拍攝地點
+async function small(file) {
+  const img = await createImageBitmap(file).catch(() => { throw stop('這個檔案打不開，換一張照片'); }), k = Math.min(1, 1024 / Math.max(img.width, img.height)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', .82).split(',')[1];
+}
+const WHY = { 401: '登入過期了，到「好友」重新登入', 403: 'App Check 沒過：檢查 reCAPTCHA 金鑰的網域，還有 App Check 有沒有註冊這個 App', 404: '這個 AI 模型停用了，要換 social.js 裡的 MODEL', 429: '免費額度用完了，等一下或明天再試，先用搜尋加入', 503: 'Google 那邊太忙，等一下再試' };
+export async function photo(file) {
+  const data = await small(file);
+  try { return readMeal((await (await lens()).generateContent([PROMPT, { inlineData: { data, mimeType: 'image/jpeg' } }])).response.text()); }
+  catch (e) { throw stop(e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (e instanceof SyntaxError ? 'AI 回的內容看不懂，再拍一次' : navigator.onLine ? '辨識失敗，等一下再試' : '現在沒有網路')); }
 }

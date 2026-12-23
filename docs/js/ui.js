@@ -2,17 +2,51 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { hm } from './core.js';
 
+// 圓頭線條，跟 Logo 同一套粗細
 const ICONS = {
-  home: ['.....##.....', '....####..##', '...######.##', '..##########', '.##########.', '############', '..########..', '..########..', '..###..###..', '..###..###..', '..###..###..', '............'],
-  train: ['............', '..##....##..', '..##....##..', '.###....###.', '.###....###.', '############', '############', '.###....###.', '.###....###.', '..##....##..', '..##....##..', '............'],
-  crowd: ['............', '..##....##..', '.####..####.', '.####..####.', '..##....##..', '............', '.####..####.', '############', '############', '############', '##.##..##.##', '............'],
-  body: ['............', '.###....###.', '#####..#####', '############', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....', '............'],
-  friends: ['............', '....#.#.....', '..#.#.#.#...', '..#.#.#.#...', '..#.#.#.#...', '..#######.##', '..##########', '..#########.', '..########..', '...#######..', '....#####...', '............'],
-  more: ['............', '.##########.', '.##########.', '............', '............', '.##########.', '.##########.', '............', '............', '.##########.', '.##########.', '............'],
-  cone: ['.....##.....', '....####....', '...+#++#+...', '..##+##+##..', '..+#++##++..', '.##+##+##+#.', '.+##++##++#.', '.##+##+##+#.', '..+##++##+..', '..##+##+##..', '...+#++#+...', '....####....'],
+  home: 'M4 11.2 12 4l8 7.2V18.6a1.9 1.9 0 0 1-1.9 1.9H5.9A1.9 1.9 0 0 1 4 18.6zM12 20.5v-5.5',
+  train: 'M3 10v4M7 6.5v11M17 6.5v11M21 10v4M7 12h10',
+  crowd: 'M9 10.8a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8zM3 20c0-3.6 2.6-5.6 6-5.6s6 2 6 5.6M16.2 4.4a3.4 3.4 0 0 1 0 6M18 14.8c2 .7 3 2.5 3 5.2',
+  body: 'M12 7.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8zM4.5 10.6c4.8 1.3 10.2 1.3 15 0M12 11.6v4M8.4 21.4 12 15.6l3.6 5.8',
+  friends: 'M7.2 12.4V7a1.6 1.6 0 0 1 3.2 0v4.6V4.9a1.6 1.6 0 0 1 3.2 0v6.7V6.3a1.6 1.6 0 0 1 3.2 0v6.5V9.6a1.6 1.6 0 0 1 3.2 0v4.6c0 4.2-2.8 7.2-6.8 7.2-3 0-4.8-1.3-6.2-3.7L4 13.8a1.6 1.6 0 0 1 2.7-1.7l.5.7',
+  more: 'M4 6.5h8M18 6.5h2M4 12h2M12 12h8M4 17.5h9M19 17.5h1M15 8.7a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM9 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM16 19.7a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
+  mic: 'M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3',
+  sound: 'M4 9.5v5h3.4l4.6 4v-13l-4.6 4zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8',
+  mute: 'M4 9.5v5h3.4l4.6 4v-13l-4.6 4zM16 9.6l4.8 4.8M20.8 9.6 16 14.4',
+  code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.6 6v12M20.4 6v12',
+  photo: 'M4.8 7.8h2.8L9 5.4h6l1.4 2.4h2.8A1.8 1.8 0 0 1 21 9.6v8a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.6v-8a1.8 1.8 0 0 1 1.8-1.8zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
 };
-const dots = (n, ch) => ICONS[n].flatMap((r, y) => [...r].map((c, x) => (c === ch ? `M${x} ${y}h1v1h-1z` : ''))).join('');
-export const Icon = ({ n, size = 24 }) => html`<svg width=${size} height=${size} viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d=${dots(n, '#')} /><path fill="currentColor" opacity=".5" d=${dots(n, '+')} /></svg>`;
+const NUT = 'M118 290C124 366 172 414 228 428C243 432 249 442 256 462C263 442 269 432 284 428C340 414 388 366 394 290Z', CAP = 'M88 238C88 184 160 158 256 158C352 158 424 184 424 238C424 262 410 272 390 272H122C102 272 88 262 88 238Z', GRIP = 'M176 186C146 140 146 66 206 66H306C366 66 366 140 336 186';
+// 松果 = Logo 的壺鈴松果
+export const Icon = ({ n, size = 24 }) => n === 'cone' ? html`<svg width=${size} height=${size} viewBox="38 36 436 436" fill="currentColor" aria-hidden="true"><path d=${GRIP} fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" /><path d=${NUT} opacity=".72" /><path d=${CAP} /></svg>`
+  : html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
+
+// ---------- 聲音、震動、畫布 ----------
+export const vibrate = p => navigator.vibrate?.(p);
+let audio;
+// iPhone 要在按下按鈕的當下叫一次，之後才出得了聲音。說話會把音樂壓小聲，所以要出聲數的時候才開 voice
+export const unlock = voice => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); if (voice) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(' ')); };
+export const beep = (times = 2, pitch = 880) => { if (!audio) return; for (let k = 0; k < times; k++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + k * .25; o.frequency.value = pitch; g.gain.value = .12; o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .15); } };
+export const speak = text => { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW'; u.rate = 1.15; speechSynthesis.speak(u); };
+export const quiet = () => window.speechSynthesis?.cancel();
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// 用 canvas 跑低幀率像素動畫；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
+export function Pixels({ h, scale, minW, maxW, draw, deps, label, live, every = 120 }) {
+  const ref = useRef();
+  useEffect(() => {
+    const cv = ref.current, ctx = cv.getContext('2d', { willReadFrequently: true });
+    let raf, last = -1e9, dirty = true;
+    const fit = () => { if (!cv.clientWidth) return; const w = Math.max(minW, Math.min(maxW, Math.round(cv.clientWidth / scale))); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } dirty = true; };
+    const ro = new ResizeObserver(fit); ro.observe(cv); fit();
+    const still = () => calm.matches && !live;
+    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !cv.clientWidth || (still() ? !dirty : t - last < every)) return;   // 看不到就不畫，省電
+      last = t; dirty = false; draw(ctx, cv.width, h, still() ? .4 : t / 1000); };
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, deps);
+  return html`<canvas ref=${ref} role="img" aria-label=${label}></canvas>`;
+}
 
 // 每 10% 套一片槓片，由重到輕：紅、藍、黃、綠、白
 const PLATES = [['--red', 30], ['--red', 30], ['--red', 30], ['--blue', 28], ['--blue', 28], ['--yellow', 24], ['--yellow', 24], ['--green', 20], ['--green', 20], ['--panel', 15]];
@@ -23,7 +57,7 @@ export function Step({ label, value, onChange, step = 1, min = 0, max = 600 }) {
   const fix = v => Math.min(max, Math.max(min, Math.round(v * 100) / 100));
   return html`<div class="step"><div>
     <button type="button" aria-label=${`${label}減 ${step}`} onClick=${() => onChange(fix(value - step))}>−</button>
-    <input type="number" inputmode="decimal" aria-label=${label} value=${draft ?? value} onFocus=${e => e.target.select()} onInput=${e => { setDraft(e.target.value); if (e.target.value !== '') onChange(fix(+e.target.value)); }} onBlur=${() => setDraft(null)} />
+    <input type="number" inputmode="decimal" aria-label=${label} style=${String(draft ?? value).length > 4 ? 'font-size:21px' : ''} value=${draft ?? value} onFocus=${e => e.target.select()} onInput=${e => { setDraft(e.target.value); if (e.target.value !== '') onChange(fix(+e.target.value)); }} onBlur=${() => setDraft(null)} />
     <button type="button" aria-label=${`${label}加 ${step}`} onClick=${() => onChange(fix(value + step))}>＋</button>
   </div><small>${label}</small></div>`;
 }
@@ -79,11 +113,11 @@ export function CrowdChart({ today, usual, ahead, nowM, live }) {
   </div>`;
 }
 
-// 每個部位這週幾組，虛線是建議的 10 組
-export function SetBars({ rows, goal = 10 }) {
+// 橫條圖，虛線是建議值：每部位幾組、每天幾克蛋白質都用這個
+export function SetBars({ rows, goal = 10, unit = '組', label = '這週組數' }) {
   const W = 340, L = 44, R = 34, rh = 26, H = rows.length * rh + 22, max = Math.max(goal * 1.4, ...rows.map(r => r.n)), X = v => L + v / max * (W - L - R);
-  return html`<svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`這週組數：${rows.map(r => `${r.name} ${r.n} 組`).join('、')}，建議每部位 ${goal} 組`}>
+  return html`<svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`${label}：${rows.map(r => `${r.name} ${r.n} ${unit}`).join('、')}，建議 ${goal} ${unit}`}>
     ${rows.map((r, i) => html`<g><text x=${L - 8} y=${i * rh + 17} text-anchor="end">${r.name}</text>${r.n > 0 && html`<path d=${`M${L} ${i * rh + 5}H${X(r.n) - 4}q4 0 4 4v8q0 4-4 4H${L}z`} fill="var(--beam)" />`}<text class="v" x=${X(r.n) + 6} y=${i * rh + 18}>${r.n}</text></g>`)}
-    <line x1=${X(goal)} x2=${X(goal)} y1="0" y2=${H - 18} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" /><text x=${X(goal)} y=${H - 5} text-anchor="middle">建議 ${goal} 組</text>
+    <line x1=${X(goal)} x2=${X(goal)} y1="0" y2=${H - 18} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" /><text x=${X(goal)} y=${H - 5} text-anchor="middle">建議 ${goal} ${unit}</text>
   </svg>`;
 }

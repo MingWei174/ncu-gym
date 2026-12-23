@@ -16,6 +16,11 @@ test('動作庫完整：欄位都對得上', () => {
   for (const d of Object.values(SPLIT).flat()) for (const s of d.slots) assert.ok(LIST.some(e => e.pat === s), s);
 });
 
+test('每個動作都有松鼠示範和三句要領', async () => {
+  const D = await import('../docs/js/demo.js');
+  for (const e of LIST) assert.equal(D.CUES[D.demoOf(e.id)]?.length, 3, `${e.name} 在 demo.js 沒有示範或要領`);
+});
+
 test('傷害：啞鈴算兩支、輔助引體扣掉輔助重量', () => {
   assert.equal(C.damage(set('bench', 60, 8)), 480);
   assert.equal(C.damage(set('dbbench', 20, 10)), 400);
@@ -174,6 +179,78 @@ test('飲食：蛋白質目標、熱量不低於基礎代謝', () => {
   assert.equal(C.proteinGoal(s), 110); assert.equal(C.proteinGoal(st()), null);
   assert.ok(C.energy(s).range[0] >= 1600); assert.equal(C.energy(st()), null);
   assert.ok(C.combo(45).length && !C.combo(2).length);
+});
+
+test('自訂課表：刪掉的動作會略過，次數照目標', () => {
+  assert.deepEqual(C.fromTpl(st(), { items: [{ ex: 'bench', sets: 4 }, { ex: 'c_gone', sets: 3 }] }), [{ ex: 'bench', sets: 4, lo: 8, hi: 12, rest: 90 }]);
+});
+
+test('跟上次的自己比：同一份課表、同一個時間點', () => {
+  const at = (min, kg) => ({ ...set('bench', kg, 10), t: MON + min * 6e4 }), old = ses(0, [at(5, 40), at(10, 40), at(40, 40)], { name: '全身 A', end: MON + 36e5 });
+  const go = MON + 7 * C.DAY, active = { start: go, name: '全身 A', sets: [{ ...set('bench', 50, 10), t: go + 5 * 6e4 }], items: [] };
+  const g = C.ghost(st({ sessions: [old], active }), go + 12 * 6e4);
+  assert.equal(g.mine, 500); assert.equal(g.his, 800, '12 分鐘時上次做了兩組'); assert.equal(g.total, 1200);
+  assert.equal(C.ghost(st({ sessions: [old], active: { ...active, name: '全身 B' } }), go), null, '不同課表不比');
+  assert.equal(C.ghost(st({ sessions: [ses(0, [{ ...set('bench'), t: null }], { name: '全身 A' })], active }), go), null, '補記的沒有時間，不比');
+});
+
+test('用說的記一組：國字、阿拉伯數字、磅、聽不懂', () => {
+  const say = (t, kg, reps) => assert.deepEqual(C.parseSet(t), { kg, reps }, t);
+  say('60公斤8下', 60, 8); say('六十公斤八下', 60, 8); say('二十二點五公斤 十下', 22.5, 10); say('兩百公斤五下', 200, 5); say('一百二十公斤三下', 120, 3); say('一百二公斤三下', 120, 3); say('一百零五公斤三下', 105, 3);
+  say('22公斤半12下', 22.5, 12); say('8下 60公斤', 60, 8); say('十二下', null, 12); say('45秒', null, 45); say('100磅十下', 45.5, 10); say('60x8', 60, 8); say('80kg 5次', 80, 5); say('六零公斤八下', 60, 8);
+  for (const t of ['今天天氣很好', '', '零下', '9999公斤1下']) assert.equal(C.parseSet(t), null, t);
+});
+
+test('跟練時間軸：準備、開始、換下一個、結束', () => {
+  const s = [{ ready: 5, len: 30 }, { ready: 20, len: 34 }], at = t => { const x = C.guideAt(s, t); return [x.i, x.mode, x.t]; };
+  assert.deepEqual(at(0), [0, 'ready', 0]); assert.deepEqual(at(5), [0, 'go', 0]); assert.deepEqual(at(35), [1, 'ready', 0]); assert.deepEqual(at(60), [1, 'go', 5]); assert.equal(at(89)[1], 'done');
+});
+
+test('週報：跟上週比、抓出新紀錄、建議從最少的部位開始', () => {
+  const now = MON + 10 * C.DAY, s = st({ sessions: [ses(0, times(6, () => set('bench', 50, 10)), { end: MON + 36e5 }), ses(7, times(12, () => set('bench', 60, 10)), { end: MON + 7 * C.DAY + 27e5 })], inbody: [{ date: '2026-12-01', kg: 65 }] });
+  s.food = { '2026-12-22': { goal: 105, items: [{ name: 'a', p: 110, k: 1800 }] }, '2026-12-23': { goal: 105, items: [{ name: '舊紀錄', p: 50 }] } };
+  const r = C.report(s, 'week', now);
+  assert.deepEqual([r.total, r.old.total, r.visits, r.minutes, r.volume, r.kcal, r.protein], [12, 6, 1, 45, 7200, 1800, 1]);
+  assert.equal(r.prs[0].id, 'bench'); assert.ok(Math.abs(r.prs[0].up - .2) < .001);
+  const say = C.advice(s, r, 'week').join('');
+  assert.match(say, /20%/); assert.match(say, /腿只有 0 組/);
+  assert.equal(C.report(s, 'last', now).total, 6); assert.equal(C.report(s, 'month', now).total, 18);
+  assert.match(C.advice(st(), C.report(st(), 'week', now), 'week')[0], /還沒有紀錄/);
+});
+
+test('營養：目標加起來等於總熱量、舊紀錄照樣能算', () => {
+  const s = st({ goal: 'cut', inbody: [{ date: '2026-12-01', kg: 70, bmr: 1600 }] }), m = C.macros(s);
+  assert.ok(m.k >= 1600, '不會建議低於基礎代謝'); assert.ok(Math.abs(m.p * 4 + m.f * 9 + m.c * 4 - m.k) < 30); assert.ok(m.f * 9 / m.k > .2 && m.f * 9 / m.k < .3);
+  assert.equal(C.macros(st()), null, '沒量 InBody 就不猜');
+  assert.deepEqual(C.intake([{ p: 7 }, { p: 3.6, k: 100.4, f: 1, c: 2 }]), { k: 100, p: 11, f: 1, c: 2 });
+});
+
+test('找食物：俗名也找得到，完全一樣的排前面', async () => {
+  const { readFileSync } = await import('node:fs'), F = JSON.parse(readFileSync(new URL('../docs/foods.json', import.meta.url)));
+  assert.ok(F.length > 1500 && F.every(f => f.length === 7 && f.slice(3).every(x => x >= 0 && x <= 1000)));
+  assert.equal(C.findFood(F, '豆漿')[0][0], '豆漿'); assert.match(C.findFood(F, '香蕉')[0][1], /香蕉/); assert.equal(C.findFood(F, '吐司')[0][0], '土司'); assert.match(C.findFood(F, '雞胸')[0].join(), /雞胸/);
+  assert.deepEqual(C.findFood(F, '  '), []); assert.deepEqual(C.findFood(F, '沒有這種東西'), []);
+  const s = st({ food: { '2026-12-20': { items: [{ name: '御飯糰', p: 6, k: 210, code: '4710088412345' }, { name: '蛋', p: 7, k: 74 }] }, '2026-12-21': { items: [{ name: '蛋', p: 7, k: 74 }, { name: '舊的', p: 5 }] } } });
+  assert.deepEqual(C.eaten(s).map(i => i.name), ['蛋', '御飯糰']); assert.equal(C.eaten(s, '4710088412345').name, '御飯糰');
+});
+
+test('外面來的營養資料：缺欄位、亂填、太大都擋掉', () => {
+  assert.deepEqual(C.readProduct({ product: { product_name: '豆漿', nutriments: { 'energy-kcal_100g': 35, proteins_100g: '3.6', fat_100g: 1.9 } } }), { name: '豆漿', per: [35, 3.6, 1.9, 0] });
+  for (const d of [null, {}, { product: { nutriments: {} } }, { product: { product_name: 'x', nutriments: { 'energy-kcal_100g': 99999, proteins_100g: 1 } } }]) assert.equal(C.readProduct(d), null);
+  assert.deepEqual(C.readMeal('[{"name":"滷雞腿","grams":120,"kcal":240,"protein":25,"fat":15,"carbs":2},{"name":"","kcal":1,"protein":1},{"name":"壞的","kcal":"abc","protein":1},{"name":"負的","kcal":-5,"protein":1}]'), [{ name: '滷雞腿', g: 120, k: 240, p: 25, f: 15, c: 2 }]);
+  assert.throws(() => C.readMeal('不是 JSON'));
+});
+
+test('條碼：模糊、雜訊、陰影都讀得出來，亂的不會讀出假號碼', () => {
+  const A = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  const flip = s => [...s].map(b => 1 - b).join(''), back = s => [...s].reverse().join('');
+  const bits = c => '101' + [...c.slice(1, 7)].map((d, i) => (P[c[0]][i] === 'L' ? A[d] : back(flip(A[d])))).join('') + '01010' + [...c.slice(7)].map(d => flip(A[d])).join('') + '101';
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const shot = (c, unit, blur, noise, left = 40) => { const b = bits(c), W = Math.round(left * 2 + 95 * unit), raw = times(W * 4, (_, i) => { const k = Math.floor((i / 4 - left) / unit); return b[k] === '1' ? 40 : 205; }); return times(W, (_, i) => { let s = 0, n = 0; for (let k = -Math.ceil(blur * 8); k <= blur * 8; k++) { const w = Math.exp(-(k * k) / (2 * (blur * 4) ** 2)); s += (raw[Math.min(raw.length - 1, Math.max(0, i * 4 + k))]) * w; n += w; } return s / n * (.6 + .5 * i / W) + (rnd() - .5) * noise; }); };
+  const codes = ['4710088412348', '4902430735063', '9789573317241', '0012345678905', '8801043012348'].map(c => { const s = [...c.slice(0, 12)].reduce((a, d, i) => a + d * (i % 2 ? 3 : 1), 0); return c.slice(0, 12) + (10 - s % 10) % 10; });
+  for (const c of codes) for (const [u, b, n] of [[4, .5, 10], [3, .8, 16], [2.3, .7, 8], [6.4, 1.6, 20]]) { assert.ok(C.eanOk(c)); assert.equal(C.ean(shot(c, u, b, n)), c, `${c} 每格 ${u}px`); }
+  assert.equal(times(400, () => C.ean(times(640, () => rnd() * 255))).filter(Boolean).length, 0);
+  assert.equal(C.eanOk('4710088412340'), false);
 });
 
 test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
