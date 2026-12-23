@@ -100,16 +100,18 @@ export async function erase() {
 }
 
 // ---------- AI：Firebase AI Logic 的免費 Gemini。拍照算營養、跟阿鐵聊天 ----------
-// Google 會汰換模型，不能用時到 firebase.google.com/docs/ai-logic/models 挑一個不用綁帳單的
-const MODEL = 'gemini-4-hydrogen';
+// 免費額度是整個專案一起用，每個模型分開算：輕量的一天大約 500 次，聰明的大約 20 次。其中一個用完、太忙或停用，就換另一個。
+// 兩個都停用時，到 firebase.google.com/docs/ai-logic/models 挑寫著 billing not required 的
+const LITE = 'gemini-3.5-flash-lite', SMART = 'gemini-4-hydrogen';
+const either = async (job, a, b) => { try { return await job(a); } catch (e) { if (![404, 429, 503].includes(e.customErrorData?.status)) throw e; return job(b); } };
 const PROMPT = '這是一餐的照片。列出看得到的每樣食物，用台灣習慣的中文名稱，估計可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。照片裡沒有食物就回傳空陣列。';
 const gate = () => eye ||= load().then(() => get('ai', 'app-check')).then(([a, c]) => {
   c.initializeAppCheck(F.app, { provider: new c.ReCaptchaEnterpriseProvider(RECAPTCHA), isTokenAutoRefreshEnabled: true });
   return [a, a.getAI(F.app, { backend: new a.GoogleAIBackend() })];
 }).catch(e => { eye = null; throw e; });
-const lens = () => gate().then(([a, ai]) => {
+const lens = model => gate().then(([a, ai]) => {
   const n = a.Schema.number();
-  return a.getGenerativeModel(ai, { model: MODEL, generationConfig: { responseMimeType: 'application/json', responseSchema: a.Schema.array({ items: a.Schema.object({ properties: { name: a.Schema.string(), grams: n, kcal: n, protein: n, fat: n, carbs: n } }) }) } });
+  return a.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema: a.Schema.array({ items: a.Schema.object({ properties: { name: a.Schema.string(), grams: n, kcal: n, protein: n, fat: n, carbs: n } }) }) } });
 });
 // 縮到 1024 再重新存成 JPEG：傳得快，也順便拿掉照片裡的拍攝地點
 async function small(file) {
@@ -117,19 +119,20 @@ async function small(file) {
   cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
   return cv.toDataURL('image/jpeg', .82).split(',')[1];
 }
-const WHY = { 401: '登入過期了，到「好友」重新登入', 403: 'App Check 沒過：檢查 reCAPTCHA 金鑰的網域，還有 App Check 有沒有註冊這個 App', 404: '這個 AI 模型停用了，要換 social.js 裡的 MODEL', 429: '免費額度用完了，等一下或明天再試', 503: 'Google 那邊太忙，等一下再試' };
+const WHY = { 401: '登入過期了，到「好友」重新登入', 403: 'App Check 沒過：檢查 reCAPTCHA 金鑰的網域，還有 App Check 有沒有註冊這個 App', 404: 'AI 模型停用了，要換 social.js 裡的 LITE 和 SMART', 429: '免費額度用完了。等一分鐘再試，還是不行就要等下午四點重新計算', 503: 'Google 那邊太忙，等一下再試' };
 export async function photo(file) {
   const data = await small(file);
-  try { return readMeal((await (await lens()).generateContent([PROMPT, { inlineData: { data, mimeType: 'image/jpeg' } }])).response.text()); }
+  try { return readMeal((await either(async m => (await lens(m)).generateContent([PROMPT, { inlineData: { data, mimeType: 'image/jpeg' } }]), SMART, LITE)).response.text()); }
   catch (e) { throw why(e, e instanceof SyntaxError ? 'AI 回的內容看不懂，再拍一次' : '辨識失敗，等一下再試'); }
 }
 const why = (e, say) => stop(e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (navigator.onLine ? say : '現在沒有網路'));
 // 聊天：past 是前幾句，facts 是使用者的近況。這次的問題放最後
 export async function chat(q, past, facts) {
   try {
-    const [a, ai] = await gate(), model = a.getGenerativeModel(ai, { model: MODEL, systemInstruction: SYSTEM, generationConfig: { maxOutputTokens: 2048 } });
+    const [a, ai] = await gate();
     // 對話要從使用者開始、一人一句輪流，剛才那句還沒回答的先拿掉
     const turns = []; for (const m of past) { const role = m.me ? 'user' : 'model'; if (role !== (turns.at(-1)?.role || 'model')) turns.push({ role, parts: [{ text: m.text }] }); } if (turns.at(-1)?.role === 'user') turns.pop();
-    const text = (await model.startChat({ history: turns }).sendMessage(`使用者的近況（給你參考，不用重複）：\n${facts}\n\n他現在問：${q}`)).response.text().trim(); if (!text) throw 0; return text.slice(0, 900);
+    const say = m => a.getGenerativeModel(ai, { model: m, systemInstruction: SYSTEM, generationConfig: { maxOutputTokens: 2048 } }).startChat({ history: turns }).sendMessage(`使用者的近況（給你參考，不用重複）：\n${facts}\n\n他現在問：${q}`);
+    const text = (await either(say, LITE, SMART)).response.text().trim(); if (!text) throw 0; return text.slice(0, 900);
   } catch (e) { throw why(e, '現在連不上 AI，等一下再問'); }
 }

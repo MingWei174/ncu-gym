@@ -301,6 +301,8 @@ test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
 test('給 AI 的文字包含問題與近況', () => {
   const t = C.aiPrompt(st({ sessions: [ses(0, [set('bench')])] }), '怎麼練？', 45);
   assert.match(t, /怎麼練/); assert.match(t, /現在 45 人/); assert.match(t, /槓鈴臥推 40kg×10/);
+  const me = st({ inbody: [{ date: '2026-12-01', kg: 71.3, smm: 33, pbf: 18 }] }), out = C.aiFacts(me, 45, false);
+  assert.match(C.aiPrompt(me, '？', 45), /71\.3/); assert.doesNotMatch(out, /InBody|71\.3/); assert.match(out, /目標/);   // 直接送 Gemini 的不能有 InBody
 });
 
 test('Firebase 設定：沒開通是 null，開通就要三個欄位都有', async () => {

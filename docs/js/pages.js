@@ -109,7 +109,7 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, go, open, talk, log,
     if (got) { add({ dog: 1, ...got }); if (aloud) speak(got.text); return; }
     if (!ai || !st.chat) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
     setBusy(true);
-    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8), C.aiFacts(st, ncu ? crowd.n : null)); add({ dog: 1, text, ai: 1 }); if (aloud) speak(text); }
+    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8), C.aiFacts(st, ncu ? crowd.n : null, false)); add({ dog: 1, text, ai: 1 }); if (aloud) speak(text); }
     catch (e) { add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
@@ -120,7 +120,7 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, go, open, talk, log,
   const hear = async () => { setEar(true); try { ask((await listen())[0], true); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const send = e => { e.preventDefault(); const f = e.target; ask(f.q.value); f.reset(); };
   return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是阿鐵，你的健身教練。問我今天練什麼、哪裡練太少，或直接打動作名稱。</p></div>
-      ${log.map((m, i) => { const now = i === log.length - 1; return m.me ? html`<p class="mine">${m.text}</p>` : m.consent ? html`<div class="dog"><p>沒看過的問題，我會問 Google 的 AI（Gemini 免費版）。會傳出去的有：你的問題、目標、最近的訓練和飲食、InBody 的體重、肌肉和體脂。照 Google 的條款，免費版收到的內容可能用來改進產品，也可能有真人看到。要滿 18 歲才能用。</p><div class="row wrap"><button class="btn" onClick=${() => { up(s => { s.chat = true; }); setLog(l => l.filter(x => x !== m)); say('好了，再問一次就會問 AI'); }}>我滿 18 歲，同意</button><button class="btn alt" onClick=${() => setLog(l => l.filter(x => x !== m))}>不要</button></div></div>`
+      ${log.map((m, i) => { const now = i === log.length - 1; return m.me ? html`<p class="mine">${m.text}</p>` : m.consent ? html`<div class="dog"><p>沒看過的問題，我會問 Google 的 AI（Gemini 免費版）。會傳出去的有：你的問題、前幾句對話、目標、器材、最近的訓練和飲食，不含名字和 InBody。照 Google 的條款，免費版收到的內容可能用來改進產品，也可能有真人看到，所以不要打姓名、電話或病歷。要滿 18 歲才能用。</p><div class="row wrap"><button class="btn" onClick=${() => { up(s => { s.chat = true; }); setLog(l => l.filter(x => x !== m)); say('好了，再問一次就會問 AI'); }}>我滿 18 歲，同意</button><button class="btn alt" onClick=${() => setLog(l => l.filter(x => x !== m))}>不要</button></div></div>`
         : html`<div class="dog"><p>${now && typing ? m.text.slice(0, shown) : m.text}</p>${m.ai && !(now && typing) && html`<small>AI 回答的，可能會錯。</small>`}${m.acts?.filter(Boolean).length > 0 && !(now && typing) && html`<div class="row wrap">${m.acts.filter(Boolean).map(([t, a]) => html`<button class="btn alt" onClick=${() => act(a)}>${t}</button>`)}</div>`}</div>`; })}
       ${busy && html`<div class="dog"><p>想一下</p></div>`}<span ref=${end}></span></section>
     <section class="ask"><div class="chips one">${Object.values(ASK).map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>

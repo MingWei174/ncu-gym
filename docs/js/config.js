@@ -9,5 +9,5 @@ export const FIREBASE = {
   appId: "1:662686447074:web:7c21efca1fba2d4ca4f5bb",
 };
 
-// 拍照算熱量用的 reCAPTCHA 網站金鑰（也是公開的）。空的 = 還沒開通，拍照按鈕不會出現。步驟在 README「開通拍照算熱量」。
-export const RECAPTCHA = '';
+// 拍照算熱量、跟阿鐵聊天用的 reCAPTCHA 網站金鑰（也是公開的）。空的 = 還沒開通，拍照按鈕不會出現。步驟在 README「開通 AI」。
+export const RECAPTCHA = '6LdE-k4uAAAAAOj-JeZSpHZ6Ym41R4Z-59H3KgQB';

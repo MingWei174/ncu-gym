@@ -478,18 +478,19 @@ export function combo(need) {
 }
 
 // ---------- 問 AI：把近況整理成一段文字，貼到任何 AI 都能用 ----------
-export function aiFacts(st, live) {
+// body：附不附 InBody。複製給自己用的 AI 可以附；直接送 Gemini 免費版的不附，條款不准傳敏感個資
+export function aiFacts(st, live, body = true) {
   const wk = monday(Date.now()), gym = st.gyms[st.gym], w4 = [wk, ...before(wk, 3)].map(w => week(st, w));
   const show = s => { const by = {}; s.sets.forEach(x => EX[x.ex] && (by[EX[x.ex].name] ||= []).push(EX[x.ex].load === 'min' ? `${x.reps}分` : `${x.kg}kg×${x.reps}${x.rest ? `(休${x.rest}秒)` : ''}`)); return `${ymd(s.start)}：${Object.entries(by).map(([n, v]) => `${n} ${v.join('、')}`).join('；')}`; };
   const foods = Object.entries(st.food).sort().slice(-7).map(([d, f]) => { const e = intake(f.items); return `${d.slice(5)} 蛋白質 ${e.p}g${e.k ? `、${e.k} 大卡` : ''}`; });
   return [
     `目標：${GOALS[st.goal]}；每週練 ${st.days} 天，每次 ${st.minutes} 分鐘；${st.exp ? '有半年以上重訓經驗' : '重訓新手'}`,
     `健身房：${gym.name}，器材：${gym.equip.map(k => EQUIP[k]).join('、')}${live != null ? `；現在 ${live} 人` : ''}`,
-    st.inbody.length ? `InBody：${st.inbody.slice(-3).map(i => `${i.date} 體重${i.kg}kg 骨骼肌${i.smm || '?'}kg 體脂${i.pbf || '?'}%`).join('；')}` : 'InBody：還沒量',
+    body && (st.inbody.length ? `InBody：${st.inbody.slice(-3).map(i => `${i.date} 體重${i.kg}kg 骨骼肌${i.smm || '?'}kg 體脂${i.pbf || '?'}%`).join('；')}` : 'InBody：還沒量'),
     `最近 4 週每部位平均組數／週：${Object.keys(MUSCLES).map(m => `${MUSCLES[m]}${(sum(w4.map(w => w.sets[m])) / 4).toFixed(1)}`).join('、')}`,
     `最近訓練：\n${all(st).slice(-3).map(show).join('\n') || '還沒有紀錄'}`,
     `蛋白質目標 ${proteinGoal(st) || '未設定'}g／天，最近：${foods.join('；') || '沒有紀錄'}`,
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 export const aiPrompt = (st, question, live) => ['你是我的健身與飲食教練，請用繁體中文回答，具體、簡短。資料不夠就先問我，不要猜。如果提到疼痛、受傷或疾病，請建議我找醫師或物理治療師。', aiFacts(st, live), `我的問題：${question}`].join('\n\n');
 

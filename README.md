@@ -60,13 +60,18 @@
 
 兩個功能都用 Firebase AI Logic 的免費 Gemini，不用信用卡，開通一次兩個一起有。要先開通好友圈（使用者得登入才能用）。沒做這段，拍照按鈕不會出現，阿鐵只回答翻紀錄就知道的問題，其他功能不受影響。
 
-1. **AI Logic**：Firebase 左邊選單 AI Services → AI Logic → Get started → 選 **Gemini Developer API**（另一個要綁帳單），照畫面按到完成。
-2. **reCAPTCHA 金鑰**：到 [Google Cloud 的 reCAPTCHA 頁](https://console.cloud.google.com/security/recaptcha)，左上角確認專案是 `ncu-gym` → 建立金鑰 → 類型選 Web → 網域填 `mingwei174.github.io` → 「Use checkbox challenge」不要勾 → 建立，複製那串金鑰。不要把 `localhost` 加進去。
-3. **App Check**：Firebase 左邊選單 Security → App Check → Apps 分頁 → 選你的網頁 App → reCAPTCHA Enterprise → 貼上金鑰 → Save。這是用來確認請求真的來自你的網站，Google 規定 AI Logic 一定要開。
-4. **只准登入的人用**：AI Services → AI Logic → Settings 分頁 → Authenticated-users mode 打開。免費額度是整個專案共用的，這樣才不會被陌生人用光。
-5. 打開 `docs/js/config.js`，把 `RECAPTCHA = ''` 改成 `RECAPTCHA = '你的金鑰'`，commit、push。
+1. **AI Logic**：Firebase 左邊選單 AI Services → AI Logic → Get started → 選 **Gemini Developer API**（另一個要綁帳單），照畫面按到完成。過程會自動打開 App Check 的保護，所以下面兩步不能跳過。
+2. **reCAPTCHA 金鑰**：到 [Google Cloud 的 Fraud Defense 頁](https://console.cloud.google.com/security/recaptcha)，上方確認專案是 `ncu-gym`，要你啟用 reCAPTCHA Enterprise API 就按啟用。Keys 分頁 → Create key → Display name 隨便取 → Application type 選 **Web** → Add a domain 填 `mingwei174.github.io`（前面不加 `https://`，後面不加 `/ncu-gym`）→ Create key。challenge 的開關保持關閉，也不要加 `localhost`。建好後複製清單裡那串 `6L` 開頭的 ID。
+3. **App Check**：Firebase 左邊選單 Security → App Check → **Apps** 分頁 → 你的網頁 App → reCAPTCHA Enterprise → 貼上金鑰 → Save。再到 **APIs** 分頁確認 Firebase AI Logic 那列是 Enforced。**其他列（Cloud Firestore、Authentication）不要打開**，這個 App 只在用 AI 時才帶 App Check 憑證，打開的話好友圈會連不上。
+4. **只准登入的人用**：AI Services → AI Logic → **Settings** 分頁 → Enforce authenticated-users mode 切到 Enforced → Confirm。免費額度是整個專案共用的，這樣才不會被陌生人用光。
+5. 打開 `docs/js/config.js`，把最後一行的 `RECAPTCHA = ''` 改成 `RECAPTCHA = '你的金鑰'`，commit、push。這串也是公開的，可以放進 public repo；AI Logic 自己產生的 Gemini API key 不用管，不要貼進程式。
+6. **試試看**：等網站更新後，在正式網址登入（`localhost` 不行）→ 問阿鐵 → 問「增肌期要睡多久」→ 同意 → 再問一次，答案下面有「AI 回答的，可能會錯」就是通了。
 
-Google 的條款有兩件事要知道：使用者要滿 18 歲，App 也不能主要給未成年人用；免費版收到的內容可能被拿去改進產品，也可能有真人看到。拍照只送食物照片；跟阿鐵聊天會附上目標、最近的訓練和飲食、InBody 摘要，所以第一次會先把這些寫清楚，使用者同意才會送，之後也能關掉。常見的問題和提到受傷的問題都在手機裡回答，不會送出去。模型被停用時，換 `docs/js/social.js` 裡的 `MODEL`。
+出錯時看訊息：「還沒開啟 AI Logic」回第 1 步；「App Check 沒過」是第 2、3 步，先檢查網域有沒有打錯，網域改過最多等 30 分鐘；「登入過期」重新登入；「免費額度用完」就是用完了。
+
+**額度**：整個專案一起用，每個模型分開算。Google 沒有公布固定數字，2026 年 12 月有人實測 `gemini-3.5-flash-lite` 一天約 500 次、`gemini-4-hydrogen` 約 20 次，自己專案的數字看 [AI Studio 的 Rate limit 頁](https://aistudio.google.com/rate-limit)，每天台灣時間下午三、四點重算。聊天先用前者，拍照先用後者（比較準），用完、太忙或停用會自動換另一個。兩個都停用時，換 `docs/js/social.js` 裡的 `LITE` 和 `SMART`。
+
+**Google 的條款**：使用者要滿 18 歲，App 也不能主要給未成年人用；不能拿來提供醫療建議；免費版收到的內容可能被拿去改進產品，也可能有真人看到，所以不准傳敏感個資。因此拍照只送食物照片，跟阿鐵聊天只附目標、器材、最近的訓練和飲食，不附名字和 InBody。第一次會先把這些寫清楚，使用者同意才會送，之後也能關掉。常見的問題和提到受傷的問題都在手機裡回答，不會送出去。
 
 ## 本機看畫面、跑測試
 
