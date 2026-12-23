@@ -51,8 +51,8 @@ const Price = ({ i }) => i.gem ? html`<${Gem} size=${16} />${i.gem}` : html`<${C
 // fit：{ who: 誰, slot: 哪個部位, on: 正在試穿哪一件 }，上面的台子和下面的清單一起用
 export function ShopCap({ st, g, rw, fit, setFit }) {
   const w = { ...st.wear[fit.who] }; if (fit.on) w[ITEMS[fit.on.split('.')[0]].slot] = fit.on;
-  return html`<${Stage} dolls=${[{ who: fit.who, g, wear: w }]} h=${280} back=${lockers} label=${`${fit.who === 'me' ? st.name || '松鼠' : '阿鐵'}的穿搭`} /><${Money} rw=${rw} />
-    <div class="who">${[['me', st.name || '松鼠'], ['pet', '阿鐵']].map(([k, t]) => html`<button aria-pressed=${fit.who === k} onClick=${e => { e.stopPropagation(); setFit({ ...fit, who: k, on: '' }); }}>${t}</button>`)}</div>`;
+  return html`<${Stage} dolls=${[{ who: fit.who, g, wear: w }]} h=${280} back=${lockers} label=${`${fit.who === 'me' ? st.name || '果果' : '阿鐵'}的穿搭`} /><${Money} rw=${rw} />
+    <div class="who">${[['me', st.name || '果果'], ['pet', '阿鐵']].map(([k, t]) => html`<button aria-pressed=${fit.who === k} onClick=${e => { e.stopPropagation(); setFit({ ...fit, who: k, on: '' }); }}>${t}</button>`)}</div>`;
 }
 function Thumb({ d, slot }) {
   const face = slot === 'hat' || slot === 'face';
@@ -113,7 +113,7 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, go, open, talk, log,
     catch (e) { add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
-    if (a.go) return go(a.go); if (a.demo) return open(a.demo);
+    if (a.go) return go(a.go, a.id); if (a.demo) return open(a.demo);
     if (a.copy) { try { await navigator.clipboard.writeText(C.aiPrompt(st, a.copy, ncu ? crowd.n : null)); say('複製好了，貼到 ChatGPT、Gemini 或 Claude'); } catch { say('這個瀏覽器不能自動複製'); } }
     if (a.consent) add({ dog: 1, consent: a.consent, seen: 1 });
   };

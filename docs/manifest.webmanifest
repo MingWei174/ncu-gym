@@ -1,7 +1,7 @@
 {
-  "name": "健好就瘦 GYMNUT",
+  "name": "健好就瘦 Fit then Lean",
   "short_name": "健好就瘦",
-  "description": "看重訓室人潮、練一次蓋一棟松鼠鎮的房子、幫松鼠和教練阿鐵換裝、記訓練和飲食、看長期圖表。",
+  "description": "看重訓室人潮、練一次蓋一棟松鼠鎮的房子、幫果果和教練阿鐵換裝、記訓練和飲食、看長期圖表。",
   "lang": "zh-Hant-TW",
   "start_url": "./",
   "scope": "./",
@@ -87,7 +87,7 @@
       "sizes": "824x1830",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "衣櫃：幫松鼠和阿鐵換裝"
+      "label": "衣櫃：幫果果和阿鐵換裝"
     },
     {
       "src": "icons/shot-3.webp",

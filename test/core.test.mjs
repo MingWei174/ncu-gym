@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../docs/js/core.js';
-import { EX, LIST, SPLIT, EQUIP, NCU_EQUIP, MUSCLES } from '../docs/js/data.js';
+import { EX, LIST, MIX, SPLIT, EQUIP, NCU_EQUIP, MUSCLES } from '../docs/js/data.js';
 
 const MON = +new Date('2026-12-14T18:00'), set = (ex, kg = 40, reps = 10) => ({ ex, kg, reps, rest: 90, t: 0 });
 const ses = (day, sets, more = {}) => ({ start: MON + day * C.DAY, end: null, gym: 'ncu', plan: null, crowd: null, quiet: false, sets, ...more });
@@ -16,9 +16,31 @@ test('動作庫完整：欄位都對得上', () => {
   for (const d of Object.values(SPLIT).flat()) for (const s of d.slots) assert.ok(LIST.some(e => e.pat === s), s);
 });
 
-test('每個動作都有松鼠示範和三句要領', async () => {
+test('每個動作都有果果示範和三句要領', async () => {
   const D = await import('../docs/js/demo.js');
-  for (const e of LIST) assert.equal(D.CUES[D.demoOf(e.id)]?.length, 3, `${e.name} 在 demo.js 沒有示範或要領`);
+  for (const e of LIST) assert.equal(D.cuesOf(e.id)?.length, 3, `${e.name} 在 demo.js 沒有示範或要領`);
+});
+
+test('想練哪裡：每一份都排得出來，只用這間有的器材，時間不超過', () => {
+  for (const [k, m] of Object.entries(MIX)) for (const [ids] of m.slots) for (const id of ids.split(' ')) assert.ok(EX[id], `${k} 的 ${id}`);
+  for (const [equip, exp] of [[NCU_EQUIP, 0], [NCU_EQUIP, 1], [Object.keys(EQUIP), 1], [['db', 'mat'], 0]]) for (const k in MIX) {
+    const s = st({ exp, minutes: 60 }); s.gyms.ncu.equip = equip; const p = C.mix(s, k), ids = p.items.map(x => x.ex);
+    assert.ok(ids.length >= 2, `${k} 只排到 ${ids}`); assert.equal(new Set(ids).size, ids.length); assert.equal(p.index, null); assert.ok(p.mins <= 60, `${k} ${p.mins} 分`);
+    assert.ok(ids.every(id => (MIX[k].only || equip).includes(EX[id].equip)), `${k} 用到沒有的器材：${ids}`);
+  }
+  const s = st({ exp: 1, minutes: 60 }), first = (k, o) => C.mix(s, k, o).items[0].ex; s.gyms.ncu.equip = Object.keys(EQUIP);
+  assert.equal(first('chest'), 'incsmith'); assert.notEqual(first('chest', { avoid: ['smith'] }), 'incsmith', '有人在排隊就換下一個');
+  assert.ok(C.mix(s, 'legs', { exam: true }).mins <= 30, '考試週縮成 30 分鐘');
+});
+
+test('觀念：每則都有原片，課表和動作都找得到對應的那一則', async () => {
+  const { TIPS, TIP, TITLE, KINDS, OF, findTip, tipFor, today } = await import('../docs/js/tips.js');
+  assert.equal(new Set(TIPS.map(t => t.id)).size, TIPS.length);
+  for (const t of TIPS) { assert.ok(KINDS[t.kind] && t.lead && t.points.length > 1 && t.from.length, t.id); for (const v of t.from) assert.ok(TITLE[v], `${t.id} 的影片 ${v}`); }
+  assert.deepEqual(Object.keys(OF), Object.keys(MIX)); assert.ok(Object.values(OF).every(k => TIP[k]));
+  for (const e of LIST) if (e.pat !== 'calf') assert.ok(tipFor(e), e.name);
+  assert.equal(findTip('有氧會不會掉肌肉').id, 'cardio', '先講到的主題優先'); assert.equal(findTip('推薦一部電影'), undefined);
+  assert.notEqual(today(MON).id, today(MON + C.DAY).id);
 });
 
 test('傷害：啞鈴算兩支、輔助引體扣掉輔助重量', () => {
@@ -102,6 +124,11 @@ test('課表：讀得懂中大節次，時間和教室不會誤判', () => {
   assert.deepEqual(C.parseClasses('二3,二4,四2 / E6-A204、五Z5a'), { 2: '34', 4: '2', 5: 'Z5A' });
   assert.deepEqual(C.parseClasses('四 ２３４/S4-209'), { 4: '234' });
   assert.deepEqual(C.parseClasses('星期一 9:00-12:00，第三節'), {});
+  // 整張表格：有節次欄、只有時間、看不出是課表
+  assert.deepEqual(C.gridClasses([['節次', '時間', '星期一', '星期二', '星期三', '星期四', '星期五'], ['2', '09:00~09:50', '資料庫', '', '微積分', '\u00a0', ''], ['Z', '12:00~12:50', '', '', '微積分', '', ''], ['A', '18:00~18:50', '', '', '', '', '統計']]), { 1: '2', 3: '2Z', 5: 'A' });
+  assert.deepEqual(C.gridClasses([['課表'], ['Time', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'], ['08:00 - 08:50', 'PE', '', '', '', '']]), { 1: '1' });
+  assert.deepEqual(C.gridClasses([['', '一', '二', '三', '四', '五', '六', '日'], ['第 3 節', '', '', '', '', '', '', 'X']]), { 0: '3' });
+  assert.deepEqual(C.gridClasses([['課名', '時間'], ['微積分', '一234']]), {});
   assert.equal(C.CLASS_START['1'], 480); assert.equal(C.CLASS_START.Z, 720); assert.equal(C.CLASS_START.A, 1080);
 });
 

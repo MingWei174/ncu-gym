@@ -152,7 +152,7 @@ const HOME = [...P(RING - .72, RING - .72), Math.min(1.6, Math.max(1, Math.min(i
 export const nameOf = part => HALL[part][0];
 
 // 把鎮的一角畫成一張不會動的圖：各頁的橫幅、第一次打開的背景、分享圖。[x, y, 放大, 往上看多少]
-const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], feats: [1, -4, 1.05, 44], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
+const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], feats: [1, -4, 1.05, 44], learn: [RING + .1, RING - .1, 1.7, 40], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
 export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks), tone: spot === 'share' || spot === 'hello' ? 'day' : T.toneAt(hour()) }, 2.2); }
 export function Scene({ spot, data, w, h, label }) {
   const ref = useRef();
@@ -163,7 +163,7 @@ export function Scene({ spot, data, w, h, label }) {
 export function Inside({ n, word, open, note, me, pet }) {
   const W = 460, H = 224, some = Math.min(n || 0, 120), rows = Math.max(1, Math.min(6, Math.ceil(some / 15))), per = Math.ceil(some / rows), spot = [];
   for (let i = 0; i < some; i++) { const r = Math.floor(i / per), k = i % per, m = Math.min(per, some - r * per), far = rows === 1 ? .55 : r / (rows - 1); spot.push({ i, x: (k + .5 + (rand(i + 7) - .5) * .6) * W / m, y: 126 + far * 62 + rand(i + 3) * 4, s: .95 + far * .42 }); }
-  return html`<${Art} w=${W} h=${H} deps=${[n, word, open, note, JSON.stringify([me.g, me.wear, pet.wear])]} label=${`重訓室裡面，${word}。你的松鼠站在前面${some ? `，後面有 ${some} 隻松鼠` : ''}`} draw=${(x, w, h, t) => {
+  return html`<${Art} w=${W} h=${H} deps=${[n, word, open, note, JSON.stringify([me.g, me.wear, pet.wear])]} label=${`重訓室裡面，${word}。果果站在前面${some ? `，後面有 ${some} 隻松鼠` : ''}`} draw=${(x, w, h, t) => {
     const tn = T.toneAt(hour()); T.put(x, T.sprite(`room-${tn}`, w, h, 0, 0, 2, 'day', () => T.room(w, h, tn)), 0, 0);
     for (const o of spot) { const beat = Math.floor(t * (4 + rand(o.i) * 3) + o.i * 1.7) % 8, f = beat < 4 ? beat : 0; x.save(); x.translate(o.x, o.y); if (rand(o.i + 60) > .5) x.scale(-1, 1); T.put(x, T.sprite(`walk-${o.i % 24}-${f}-0`, 34, 34, 18, 28, 3, 'day', () => T.walker(o.i % 24, f, false)), 0, 0, o.s); x.restore(); }
     if (!open) { x.fillStyle = 'rgba(20,14,48,.58)'; x.fillRect(0, 0, w, h); }

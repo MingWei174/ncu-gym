@@ -11,7 +11,7 @@ export const HALL = {
 export const EQUIP = {
   rack: '槓鈴架（臥推／深蹲）', smith: '史密斯機', db: '啞鈴＋訓練椅', cable: 'Cable 滑輪機', mat: '墊上空間', bar: '單槓／雙槓',
   assist: '輔助引體向上機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',
-  legpress: '腿推機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機',
+  legpress: '腿推機', hack: '哈克深蹲機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', glute: '臀推機', calf: '提踵機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機',
   tread: '跑步機', bike: '健身車', ellip: '橢圓機', rower: '划船機（有氧）', stair: '登階機',
 };
 
@@ -28,9 +28,13 @@ chestpress,坐姿胸推,push,chest,shoulder arms,chest,c,kg
 smithbench,史密斯臥推,push,chest,shoulder arms,smith,c,kg
 dip,雙槓撐體,push,chest,shoulder arms,bar,c,bw
 pushup,伏地挺身,push,chest,shoulder arms,mat,c,bw
+incbb,上斜槓鈴臥推,push,chest,shoulder arms,rack,c,kg
+incsmith,史密斯上斜臥推,push,chest,shoulder arms,smith,c,kg
+incm,上斜胸推機,push,chest,shoulder arms,chest,c,kg
 flym,蝴蝶機夾胸,fly,chest,,fly,i,kg
 cablefly,Cable 夾胸,fly,chest,,cable,i,kg
 dbfly,啞鈴飛鳥,fly,chest,,db,i,db
+lowfly,Cable 由下往上夾胸,fly,chest,shoulder,cable,i,kg
 ohp,槓鈴肩推,press,shoulder,arms,rack,c,kg
 dbohp,坐姿啞鈴肩推,press,shoulder,arms,db,c,db
 shoulderm,機械肩推,press,shoulder,arms,shoulder,c,kg
@@ -39,41 +43,62 @@ lateral,啞鈴側平舉,side,shoulder,,db,i,db
 cablelat,Cable 側平舉,side,shoulder,,cable,i,kg
 facepull,Cable 面拉,rear,shoulder,back,cable,i,kg
 rearfly,俯身啞鈴飛鳥,rear,shoulder,back,db,i,db
+rearm,反向蝴蝶機,rear,shoulder,back,fly,i,kg
+cablerear,Cable 後三角,rear,shoulder,back,cable,i,kg
+shrug,啞鈴聳肩,trap,shoulder,back,db,i,db
+smithshrug,史密斯聳肩,trap,shoulder,back,smith,i,kg
 latpull,滑輪下拉,pulldown,back,arms,lat,c,kg
 asspull,輔助引體向上,pulldown,back,arms,assist,c,as
 pullup,引體向上,pulldown,back,arms,bar,c,bw
 cablepull,Cable 直臂下壓,pulldown,back,,cable,i,kg
+closepull,窄握下拉,pulldown,back,arms,lat,c,kg
 rowm,坐姿划船（機械）,row,back,arms,row,c,kg
 cablerow,Cable 坐姿划船,row,back,arms,cable,c,kg
 dbrow,單臂啞鈴划船,row,back,arms,db,c,kg
 bbrow,槓鈴划船,row,back,arms,rack,c,kg
+tbar,T 槓划船,row,back,arms,rack,c,kg
+invrow,反式划船,row,back,arms,bar,c,bw
 squat,槓鈴深蹲,squat,legs,core,rack,c,kg
 goblet,高腳杯深蹲,squat,legs,core,db,c,kg
 legpress,腿推,squat,legs,,legpress,c,kg
 bss,保加利亞分腿蹲,squat,legs,core,db,c,db
 smithsquat,史密斯深蹲,squat,legs,,smith,c,kg
 bwsquat,徒手深蹲,squat,legs,,mat,c,bw
+hack,哈克深蹲,squat,legs,,hack,c,kg
 deadlift,槓鈴硬舉,hinge,legs,back core,rack,c,kg
 dbrdl,啞鈴羅馬尼亞硬舉,hinge,legs,back,db,c,db
 bbrdl,槓鈴羅馬尼亞硬舉,hinge,legs,back,rack,c,kg
 backext,羅馬椅挺身,hinge,legs,back,back45,c,bw
 bridge,臀橋,hinge,legs,core,mat,c,bw
+hipthrust,槓鈴臀推,glute,legs,core,rack,c,kg
+glutem,機械臀推,glute,legs,,glute,c,kg
+kickback,Cable 後踢腿,glute,legs,,cable,i,kg
 legext,腿伸展,quad,legs,,legext,i,kg
 legcurl,腿彎舉,ham,legs,,legcurl,i,kg
 hipm,髖外展,ham,legs,,hip,i,kg
 calf,啞鈴提踵,calf,legs,,db,i,db
+calfm,機械提踵,calf,legs,,calf,i,kg
 dbcurl,啞鈴彎舉,curl,arms,,db,i,db
 cablecurl,Cable 彎舉,curl,arms,,cable,i,kg
 bbcurl,槓鈴彎舉,curl,arms,,rack,i,kg
 curlm,二頭彎舉機,curl,arms,,curl,i,kg
+incurl,上斜啞鈴彎舉,curl,arms,,db,i,db
+hammer,錘式彎舉,curl,arms,,db,i,db
+preacher,牧師椅彎舉,curl,arms,,curl,i,kg
 pushdown,Cable 三頭下壓,tri,arms,,cable,i,kg
 ohext,啞鈴過頭伸展,tri,arms,,db,i,kg
 trim,三頭訓練機,tri,arms,,tri,i,kg
+ohcable,Cable 過頭伸展,tri,arms,,cable,i,kg
+wrist,啞鈴腕彎舉,fore,arms,,db,i,db
+wristup,啞鈴反向腕彎舉,fore,arms,,db,i,db
 hangleg,懸吊抬腿,core,core,,bar,i,bw
 crunch,捲腹,core,core,,mat,i,bw
 plank,棒式,core,core,,mat,i,sec
 cablecrunch,Cable 捲腹,core,core,,cable,i,kg
 abm,腹部訓練機,core,core,,ab,i,kg
+kneeraise,懸吊抬膝,core,core,,bar,i,bw
+benchleg,坐姿抬腿,core,core,,db,i,bw
+vup,V 字捲腹,core,core,,mat,i,bw
 tread,跑步機,cardio,cardio,,tread,t,min
 bike,健身車,cardio,cardio,,bike,t,min
 ellip,橢圓機,cardio,cardio,,ellip,t,min
@@ -111,6 +136,25 @@ const PPL = [
 ];
 // 一週練幾天 → 用哪種分法（每個部位每週至少練到 2 次）
 export const SPLIT = { 1: FULL.slice(0, 2), 2: FULL.slice(0, 2), 3: FULL, 4: UPLOW, 5: [...PPL, UPLOW[0], UPLOW[1]], 6: [...PPL, ...PPL] };
+
+// 想練哪裡就點哪裡。why：為什麼這樣排；only：只用這些器材。每一格：動作候選（前面的優先，這間沒有的器材會自動換下一個）、組數
+// 順序和組數參考楷教練的影片，說明在 tips.js
+export const MIX = {
+  chest: { name: '胸', why: '先練上胸，再推平的，最後用夾的收尾。', slots: [['incsmith incbb incm incdb', 3], ['chestpress smithbench bench dbbench pushup', 3], ['lowfly flym cablefly dbfly', 2]] },
+  back: { name: '背', why: '先叫醒背，再從上往下拉、往後拉、往兩側打開。', slots: [['cablepull', 1], ['latpull closepull asspull pullup', 3], ['tbar rowm cablerow dbrow bbrow invrow', 3], ['rearm cablerear rearfly facepull', 2]] },
+  shoulder: { name: '肩', why: '一個推、一個側平舉，再補後面和斜方。', slots: [['dbohp shoulderm smithohp ohp', 3], ['lateral cablelat', 3], ['rearm cablerear rearfly facepull', 2], ['smithshrug shrug', 2]] },
+  arms: { name: '手臂', why: '二頭三頭輪流做，一個練的時候另一個休息，最後練前臂。', slots: [['preacher curlm cablecurl bbcurl dbcurl', 2], ['ohcable ohext', 2], ['incurl hammer dbcurl', 2], ['pushdown trim', 2], ['wrist', 2], ['wristup', 2]] },
+  quad: { name: '腿前側', why: '先徒手蹲和腿伸展，讓腿先累，之後不用扛很重。', slots: [['bwsquat', 1], ['legext', 3], ['hack smithsquat legpress squat goblet bss', 3], ['legpress goblet lunge', 2]] },
+  glute: { name: '臀和腿後', why: '先把腿後拉長，再推臀，最後練臀的側邊。', slots: [['bbrdl dbrdl', 3], ['glutem hipthrust bridge', 3], ['legcurl backext', 2], ['hipm kickback', 3]] },
+  core: { name: '核心', why: '往上捲、往下捲、撐住，各一種。', slots: [['cablecrunch abm crunch', 3], ['kneeraise hangleg benchleg', 3], ['vup', 2], ['plank', 2]] },
+  upper: { name: '上半身', why: '胸、背、肩都有。跟下半身輪流，一週各兩次。', slots: [['incsmith incbb incm incdb', 3], ['latpull asspull pullup', 3], ['dbohp shoulderm smithohp ohp', 2], ['rowm cablerow tbar dbrow bbrow', 3], ['lateral cablelat', 2]] },
+  lower: { name: '下半身', why: '腿前、腿後、臀、小腿都有。跟上半身輪流，一週各兩次。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['legext', 2], ['legcurl', 2], ['hipm', 2], ['calfm calf', 2]] },
+  push: { name: '推', why: '胸、肩、三頭，都是往外推的動作。', slots: [['incsmith incbb incm incdb', 3], ['chestpress smithbench bench dbbench', 2], ['dbohp shoulderm smithohp ohp', 2], ['lateral cablelat', 3], ['ohcable pushdown ohext trim', 2]] },
+  pull: { name: '拉', why: '背、後三角、二頭，都是往身體拉的動作。', slots: [['latpull asspull pullup', 3], ['tbar rowm cablerow dbrow bbrow', 3], ['rearm cablerear rearfly facepull', 2], ['preacher curlm cablecurl dbcurl bbcurl', 2], ['hammer incurl', 2]] },
+  legs: { name: '腿', why: '整條腿一次練完。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['legext', 2], ['legcurl backext', 2], ['glutem hipthrust hipm bridge', 2], ['calfm calf', 2]] },
+  two: { name: '全身（兩天版）', why: '一週只能來兩天，就每次都練全身。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['incsmith chestpress incdb bench dbbench', 3], ['dbohp shoulderm smithohp ohp', 2], ['latpull rowm asspull dbrow', 3], ['rearm cablerear rearfly facepull', 2]] },
+  home: { name: '在家啞鈴', only: ['db', 'mat'], why: '只要一對啞鈴和地板。放下去數 3 秒，輕的也會變難。', slots: [['goblet', 3], ['dbrdl', 3], ['dbbench', 2], ['pushup', 1], ['dbrow', 3], ['lateral', 2]] },
+};
 
 // 中大節次，每節 50 分鐘：1 是 8:00，Z 是中午 12:00，A 是 18:00（課務組「課程時間表使用說明」）
 export const PERIODS = '1234Z56789ABC';

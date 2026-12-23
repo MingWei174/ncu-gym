@@ -1,5 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { EX, LIST, MUSCLES, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS } from './data.js';
+import { EX, LIST, MIX, MUSCLES, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS } from './data.js';
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
@@ -132,30 +132,35 @@ export const planMinutes = items => 5 + sum(items.map(i => EX[i.ex].kind === 't'
 // 考試週模式：課表縮成 30 分鐘、魔王血量減半，習慣不會斷
 export const examOn = (st, type) => st.exam === 'on' || (st.exam === 'auto' && type === '考試週');
 
-// busy：現場人多；exam：考試週；avoid：有人回報在排隊的器材
-export function plan(st, index, { busy = false, exam = false, avoid = [] } = {}) {
-  const minutes = exam ? Math.min(30, st.minutes) : st.minutes;
-  const split = SPLIT[st.days], n = ((index % split.length) + split.length) % split.length, day = split[n], gym = st.gyms[st.gym], used = new Set();
+// 照格子填動作。格子可以是動作模式（squat），或 [候選動作, 組數]：候選前面的優先，這間沒有的器材就換下一個
+// busy：現場人多；exam：考試週；avoid：有人回報在排隊的器材；only、minutes：臨時改課表用
+function fill(st, slots, turn, { busy = false, exam = false, avoid = [], only = null, minutes: most } = {}) {
+  const minutes = most || (exam ? Math.min(30, st.minutes) : st.minutes);
+  const gym = only ? { equip: only } : st.gyms[st.gym], used = new Set();
   const cost = e => (avoid.includes(e.equip) ? 200 : 0) + (busy && !FEW_QUEUES.includes(e.equip) ? 100 : 0) + LIST.indexOf(e) / 1000;
-  const skip = e => TOO_EASY.includes(e.id) || (!st.exp && (e.equip === 'rack' || TOO_HARD.includes(e.id)));   // 有別的選擇就不排
+  const skip = (e, rank) => (TOO_EASY.includes(e.id) && (st.exp || !rank)) || (!st.exp && (e.equip === 'rack' || TOO_HARD.includes(e.id)));   // 有別的選擇就不排
   const run = LIST.find(e => e.kind === 't' && has(gym, e)), cardio = st.goal === 'cut' && minutes >= 50 && run ? 10 : 0;
   const items = [];
-  for (const slot of day.slots) {
-    const every = LIST.filter(e => e.pat === slot && has(gym, e) && !used.has(e.id)), good = every.filter(e => !skip(e));
-    const c = (good.length ? good : every).sort((a, b) => cost(a) - cost(b));
+  for (const slot of slots) {
+    const [ids, sets] = Array.isArray(slot) ? slot : [], rank = ids?.split(' '), every = (rank ? rank.map(id => EX[id]) : LIST.filter(e => e.pat === slot)).filter(e => has(gym, e) && !used.has(e.id)), good = every.filter(e => !skip(e, rank));
+    const c = (good.length ? good : every).sort((a, b) => (rank ? cost(a) - cost(b) + (rank.indexOf(a.id) - rank.indexOf(b.id)) + (LIST.indexOf(b) - LIST.indexOf(a)) / 1000 : cost(a) - cost(b)));
     if (!c.length) continue;
     // 同一種動作在不同天輪流換；人多時只取不用排隊的；練力量固定做最重的那個
-    const e = c[busy || avoid.length || st.goal === 'strength' ? 0 : n % Math.min(2, c.length)];
+    const e = c[rank || busy || avoid.length || st.goal === 'strength' ? 0 : turn % Math.min(2, c.length)];
     used.add(e.id);
-    items.push({ ex: e.id, sets: 3 + (e.main === st.focus ? 1 : 0), ...target(st, e.id) });
+    items.push({ ex: e.id, sets: sets || 3 + (e.main === st.focus ? 1 : 0), ...target(st, e.id) });
   }
   while (planMinutes(items) > minutes - (cardio && cardio + 1) && items.length > 1) {
     const cut = items.findLast(i => i.sets > 2 && EX[i.ex].main !== st.focus) || items.findLast(i => i.sets > 2);   // 想加強的部位最後才砍
     cut ? cut.sets-- : items.pop();
   }
   if (cardio) items.push({ ex: run.id, sets: 1, lo: cardio, hi: cardio, rest: 0 });
-  return { index: n, name: day.name, items, mins: Math.round(planMinutes(items)) };
+  return { items, mins: Math.round(planMinutes(items)) };
 }
+// 照每週天數輪流的課表
+export function plan(st, index, opts) { const split = SPLIT[st.days], n = ((index % split.length) + split.length) % split.length; return { index: n, name: split[n].name, ...fill(st, split[n].slots, n, opts) }; }
+// 想練哪裡就點哪裡（MIX）。index 是 null：不影響照順序輪的那份
+export const mix = (st, id, opts) => ({ index: null, name: MIX[id].name, ...fill(st, MIX[id].slots, 0, { ...opts, ...(MIX[id].only && { only: MIX[id].only }) }) });
 export const nextIndex = st => { const s = all(st).filter(x => x.plan != null).at(-1); return s ? s.plan + 1 : 0; };
 
 // 器材有人用時換什麼：先找同動作模式、不同器材，再找同部位
@@ -301,6 +306,18 @@ export function parseClasses(text) {
   for (const [, d, codes] of text.normalize('NFKC').toUpperCase().matchAll(/([日一二三四五六])\s*((?:[1-9ZABC][,、]?)+)(?![1-9ZABC,、]*:)/g)) {
     const k = DAYS.indexOf(d), has = new Set([...(out[k] || ''), ...codes]);
     out[k] = [...PERIODS].filter(p => has.has(p)).join('');
+  }
+  return out;
+}
+// 課表的表格（從選課系統複製的那張）：有星期的那列當標題，左邊找節次或上課時間，格子裡有字就是有課。rows：合併的格子要先攤開
+export function gridClasses(rows) {
+  const dayOf = t => { const m = t.normalize('NFKC').trim().match(/^(?:星期|週|周|禮拜)?([日天一二三四五六])$|^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?$/i); return !m ? -1 : m[1] ? DAYS.indexOf(m[1].replace('天', '日')) : ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(m[2].toLowerCase()); };
+  const top = rows.findIndex(r => new Set(r.map(dayOf).filter(d => d >= 0)).size > 4), out = {}; if (top < 0) return out;
+  const days = rows[top].map(dayOf), from = days.findIndex(d => d >= 0), last = rows[top].length;
+  for (const r of rows.slice(top + 1)) {
+    const head = r.slice(0, from).join(' ').normalize('NFKC').toUpperCase(), time = head.match(/(\d{1,2}):(\d{2})/), code = head.match(/(?:^|[^\d:A-Z])([1-9ZABC])(?![\d:A-Z])/)?.[1];
+    const p = time ? [...PERIODS].find(x => Math.abs(CLASS_START[x] - (time[1] * 60 + +time[2])) <= 15) : code; if (!p) continue;
+    for (let i = from; i < last; i++) if (days[i] >= 0 && /[\p{L}\p{N}]/u.test(r[i] || '')) out[days[i]] = [...PERIODS].filter(x => x === p || out[days[i]]?.includes(x)).join('');
   }
   return out;
 }

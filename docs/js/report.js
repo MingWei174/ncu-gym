@@ -28,7 +28,7 @@ export function Report({ st, say, look, setText }) {
   const [kind, setKind] = useState(() => (C.report(st, 'week').total ? 'week' : 'last')), r = useMemo(() => C.report(st, kind), [st, kind]), [now, was] = C.PERIOD[kind], best = r.prs[0] && `${EX[r.prs[0].id].name} ${setText(r.prs[0].best)}`;
   const share = async () => {
     try {
-      const file = new File([await picture(st, r, `${now}的${st.name || '松鼠'}`, look, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
+      const file = new File([await picture(st, r, `${now}的${st.name || '果果'}`, look, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
       const save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
       navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
     } catch { say('圖片做不出來，等一下再試'); }

@@ -2,7 +2,9 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { guideAt } from './core.js';
 import { EQUIP, EX } from './data.js';
-import { CUES, demoOf, drawDemo, repSec, SIZE } from './demo.js';
+import { cuesOf, demoOf, drawDemo, repSec, SIZE } from './demo.js';
+import { Tip } from './learn.js';
+import { tipFor } from './tips.js';
 import { Art, beep, Icon, quiet, Sheet, speak, unlock, vibrate } from './ui.js';
 
 const NAME = { jack: '開合跳', armcircle: '手臂繞圈', catcow: '貓牛式', birddog: '鳥狗式', child: '嬰兒式', downdog: '下犬式', cobra: '眼鏡蛇式', hipflex: '髖屈肌伸展', hamstring: '大腿後側伸展', quad: '大腿前側伸展', chestopen: '胸口伸展', sidebend: '體側伸展' };
@@ -19,13 +21,14 @@ const stepsOf = ([, , rounds, ready, text]) => Array.from({ length: rounds }, ()
 const mins = s => Math.round(s.reduce((a, x) => a + x.ready + x.len, 0) / 60);
 
 const Stage = ({ m, clock, g, deps, label }) => html`<div class="demo"><${Art} w=${SIZE.w} h=${SIZE.h} live deps=${deps} label=${label} draw=${(ctx, w, h, t) => drawDemo(ctx, m, clock ? clock() : t, g)} /></div>`;
-const Cues = ({ m }) => html`<ol class="cues">${CUES[m].map(x => html`<li>${x}</li>`)}</ol>`;
+const Cues = ({ m }) => html`<ol class="cues">${cuesOf(m).map(x => html`<li>${x}</li>`)}</ol>`;
 
 // 單一動作的示範。onCount：在訓練中打開時，可以請松鼠帶著數
 export function Demo({ id, g, onCount, onClose }) {
-  const e = EX[id], m = demoOf(id), from = useRef(performance.now());
-  return html`<${Sheet} title=${e.name} onClose=${onClose}><${Stage} m=${m} g=${g} clock=${() => (performance.now() - from.current) / 1000} deps=${[m]} label=${`松鼠示範${e.name}`} />
-    <${Cues} m=${m} />${onCount && html`<button class="btn big" onClick=${() => { unlock(true); onCount(); }}>松鼠帶我數</button>`}
+  const e = EX[id], m = demoOf(id), t = tipFor(e), from = useRef(performance.now());
+  return html`<${Sheet} title=${e.name} onClose=${onClose}><${Stage} m=${m} g=${g} clock=${() => (performance.now() - from.current) / 1000} deps=${[m]} label=${`果果示範${e.name}`} />
+    <${Cues} m=${id} />${onCount && html`<button class="btn big" onClick=${() => { unlock(true); onCount(); }}>果果帶我數</button>`}
+    ${t && html`<${Tip} t=${t} />`}
     <p class="soft">${EQUIP[e.equip] ? `器材：${EQUIP[e.equip]}。` : ''}圖是示意，第一次做最好請教練看一下。會痛就停。</p><//>`;
 }
 
@@ -49,7 +52,7 @@ export function Guide({ title, steps, g, st, up, onEnd, onClose }) {
   const tally = () => { const did = s.n ? reps : Math.floor(now.t); got.current[now.i] = go && did >= (s.n || s.len) / 2 ? did : 0; };   // 做不到一半不算一組
   const skip = () => { tally(); quiet(); jump(starts(now.i + 1)); }, stop = () => { tally(); Object.values(got.current).some(Boolean) ? onEnd(got.current) : onClose(); };   // 中途關掉，做完的照樣記
   return html`<${Sheet} title=${title} onClose=${stop}>
-    <${Stage} m=${s.m} g=${g} clock=${() => { const x = guideAt(steps, sec()); return x.t; }} deps=${[now.i]} label=${`松鼠示範${nameOf(s.m)}`} />
+    <${Stage} m=${s.m} g=${g} clock=${() => { const x = guideAt(steps, sec()); return x.t; }} deps=${[now.i]} label=${`果果示範${nameOf(s.m)}`} />
     <div class="row between top"><div><h2>${nameOf(s.m)}${s.side && `（${s.side}）`}</h2><p class="soft">${go ? (s.n ? `一共 ${s.n} 下` : '撐住') : now.i ? '休息，準備下一個' : '準備'}</p></div><b class="count num" aria-live="off">${go && s.n ? Math.min(reps + 1, s.n) : left}<small>${go && s.n ? '下' : '秒'}</small></b></div>
     <div class="meter"><i style=${`width:${Math.min(100, sec() / starts(steps.length) * 100)}%`}></i></div>
     <${Cues} m=${s.m} />
@@ -64,7 +67,7 @@ export function Follow({ st, up, say, g, onLog }) {
     const sets = run.steps.flatMap((x, i) => (EX[x.m] && got[i] > 0 ? [{ ex: x.m, kg: 0, reps: got[i], rest: null, t: null }] : [])), warm = run.name === '練前暖身';
     setRun(null); sets.length && !warm ? onLog(run.name, sets, run.start) : say(warm ? '暖身完成，開始練吧' : '完成了，今天辛苦了');
   };
-  return html`<section id="follow"><h2>跟著松鼠做</h2><p class="soft">松鼠示範、出聲數，不用一直看手機。</p>
+  return html`<section id="follow"><h2>跟著果果做</h2><p class="soft">果果示範、出聲數，不用一直看手機。</p>
     <div>${ROUTINES.map(r => { const steps = stepsOf(r); return html`<button class="item" onClick=${() => { unlock(true); setRun({ name: r[0], steps, start: Date.now() }); }}><b>${r[0]}</b><span class="num">${mins(steps)} 分鐘</span><small>${r[1]}</small></button>`; })}</div>
     ${run && html`<${Guide} title=${run.name} steps=${run.steps} g=${g} st=${st} up=${up} onEnd=${end} onClose=${() => setRun(null)} />`}</section>`;
 }

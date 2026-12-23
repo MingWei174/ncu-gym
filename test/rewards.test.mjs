@@ -108,5 +108,7 @@ test('阿鐵：先擋受傷、不舒服、極端節食；認得動作名稱；�
   assert.match(say('深蹲完頭暈'), /119/); assert.match(say('我想斷食減脂'), /不建議/);
   for (const q of Object.values(ASK)) assert.ok(say(q)?.length > 10 && !/undefined|NaN|null/.test(say(q)), `${q}：${say(q)}`);
   assert.equal(findMove(s, '臥推上次多重'), 'bench'); assert.equal(findMove(s, '引體向上怎麼做'), 'pullup'); assert.equal(findMove(s, '今天天氣好嗎'), ''); assert.match(say('臥推上次多重'), /60 kg × 8/); assert.match(say('引體向上怎麼做'), /重點：/);
-  assert.match(say('現在人多嗎？'), /12 人/); assert.equal(answer(s, '推薦一部電影', ctx), null); assert.match(answer(st(), ASK.grow, ctx).text, /還沒有紀錄/); assert.match(answer(st(), ASK.protein, ctx).text, /InBody/);
+  assert.match(say('現在人多嗎？'), /12 人/); assert.equal(answer(s, '推薦一部電影', ctx), null);
+  // 問道理就翻觀念；問自己的紀錄、會痛，都不能被觀念蓋掉
+  assert.match(say('練背沒感覺怎麼辦'), /練背/); assert.deepEqual(answer(s, '練背沒感覺怎麼辦', ctx).acts[0][1], { go: 'learn', id: 'tip-back' }); assert.match(say('痠痛要休息多久'), /痠/); assert.match(say('練背的時候下背好痛'), /會痛就先停/); assert.match(say('蛋白質還差多少'), /還差|已經夠/); assert.match(answer(st(), ASK.grow, ctx).text, /還沒有紀錄/); assert.match(answer(st(), ASK.protein, ctx).text, /InBody/);
 });
