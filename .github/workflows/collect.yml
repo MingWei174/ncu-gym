@@ -1,0 +1,53 @@
+name: 收集重訓室人數
+
+# 開館時間每 5 分鐘抓一次，存到獨立的 data 分支，所以不會跟你 push 程式碼互相衝突。
+# GitHub 一個工作最長 6 小時：跑 5.5 小時就自動接力，21:10 收工，隔天早上由排程叫醒。
+on:
+  workflow_dispatch:           # 第一次手動按 Run workflow
+  schedule:
+    - cron: "43 0 * * *"       # 台灣 08:43
+    - cron: "13 2 * * *"       # 台灣 10:13，早上那次沒被叫醒時的備援
+
+permissions:
+  contents: write              # 存資料
+  actions: write               # 接力下一輪
+
+concurrency:
+  group: collect
+  cancel-in-progress: false    # 同時只會有一輪在跑
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 接上 data 分支（第一次會自動建立）
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          if git fetch -q --depth 1 origin data:refs/remotes/origin/data; then
+            git worktree add -q -B data data origin/data
+          else
+            git worktree add -q --orphan -B data data
+          fi
+
+      - name: 每 5 分鐘收一次
+        run: |
+          end=$(( $(date +%s) + 19800 ))
+          while :; do
+            python3 collect.py || echo "這次抓取失敗，5 分鐘後再試"
+            git -C data add -A
+            git -C data commit -qm "data $(date '+%m/%d %H:%M')" && git -C data push -q origin data || echo "這次沒上傳，下次一起"
+            if [ "$(date +%s)" -ge "$end" ] || [ "$(date +%H%M)" -ge 2110 ]; then break; fi
+            sleep 300
+          done
+
+      - name: 還沒閉館就接力下一輪
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref ${{ github.ref_name }}; fi

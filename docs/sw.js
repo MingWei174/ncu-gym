@@ -1,0 +1,14 @@
+// 先抓最新版，沒網路才用上次存的，所以你 push 新版後重新打開就會更新。
+const CACHE = 'gym-1';
+const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'fonts/Cubic_11.woff2', 'vendor/preact-htm.js', 'icons/192.png', ...['app', 'core', 'data', 'sprite', 'ui'].map(f => `js/${f}.js`)];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u))))); });
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const box = await caches.open(CACHE), old = await box.match(e.request);
+    if (old && /\.(woff2|png)$/.test(new URL(e.request.url).pathname)) return old;   // 字型和圖示不會變
+    try { const r = await fetch(e.request, { cache: 'no-cache' }); if (r.ok) box.put(e.request, r.clone()); return r; }
+    catch (err) { if (old) return old; throw err; }
+  })());
+});

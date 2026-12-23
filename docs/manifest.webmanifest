@@ -1,0 +1,16 @@
+{
+  "name": "鼠量級",
+  "short_name": "鼠量級",
+  "description": "你練，牠壯。記錄訓練、看中大重訓室人潮。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#5A2875",
+  "theme_color": "#5A2875",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
