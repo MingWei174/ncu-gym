@@ -15,12 +15,12 @@
 
 好友、組隊、現場回報需要資料庫，用 Google 的 Firebase 免費方案（不用信用卡）。做一次就好：
 
-1. 到 <https://console.firebase.google.com> 建立專案，名稱隨意，Google Analytics 選不要。
-2. **登入**：Authentication → 開始使用 → Sign-in method → Google → 啟用，公開名稱填「健好就瘦」、支援信箱選自己的 → 儲存。
-3. **允許你的網址**：Authentication → Settings → Authorized domains → 新增 `mingwei174.github.io`。
-4. **資料庫**：Firestore Database → 建立資料庫 → 位置選 `asia-east1`（台灣，選了不能改）→ 正式版模式。
-5. **安全規則**：Firestore Database → 規則，全部刪掉，貼上 [`firestore.rules`](firestore.rules) 的內容 → 發布。
-6. **拿設定**：專案設定（齒輪）→ 你的應用程式 → 網頁 `</>` → 註冊（不用勾 Hosting），畫面上會有一段 `const firebaseConfig = { … }`。
+1. 到 <https://console.firebase.google.com>，用自己的 Gmail 登入 → 建立專案 → 名稱填 `ncu-gym` → Gemini 和 Google Analytics 都關掉 → Create project。
+2. **登入**：左邊選單 Security → Authentication → Get started → Sign-in method 分頁 → Google → 打開 Enable，公開名稱填「健好就瘦」、選支援信箱 → Save。
+3. **允許你的網址**：同一頁的 Settings 分頁 → Authorized domains → Add domain → `mingwei174.github.io`。
+4. **資料庫**：左邊選單 Databases & Storage → Firestore → Create database → Standard → Database ID 保持 `(default)` → 位置選 `asia-east1`（台灣，之後不能改）→ production mode（正式版）→ Create。不要選 test mode，那會讓任何人都能讀寫。
+5. **安全規則**：Firestore 的 Rules 分頁 → 全部刪掉，貼上 [`firestore.rules`](firestore.rules) 的內容 → Publish。最多等 10 分鐘完全生效。
+6. **拿設定**：左上角 Project Overview → 網頁圖示 `</>` → 隨便取暱稱，不要勾 Firebase Hosting → Register app，畫面上會有一段 `const firebaseConfig = { … }`。
 7. 打開 `docs/js/config.js`，把 `null` 換成那個 `{ … }`，像下面這樣，存檔後先跑一次 `node --test` 確認沒貼錯，再 commit、push：
 
    ```js

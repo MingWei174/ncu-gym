@@ -50,7 +50,8 @@ function useCrowd() {
 // ---------- 好友圈：登入狀態和雲端資料 ----------
 const SAY = {
   'auth/popup-closed-by-user': '沒有完成登入', 'auth/cancelled-popup-request': '沒有完成登入', 'auth/popup-blocked': '瀏覽器擋住了登入視窗，允許彈出視窗後再按一次',
-  'auth/unauthorized-domain': '這個網址還沒加進 Firebase 的授權網域', 'auth/operation-not-allowed': 'Firebase 還沒開啟 Google 登入', 'auth/user-mismatch': '要選原本登入的那個 Google 帳號',
+  'auth/unauthorized-domain': '這個網址還沒加進 Firebase 的授權網域', 'auth/operation-not-allowed': 'Firebase 還沒開啟 Google 登入', 'auth/configuration-not-found': 'Firebase 還沒開啟 Google 登入',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'config.js 的 Firebase 設定貼錯了', 'auth/user-mismatch': '要選原本登入的那個 Google 帳號',
   'permission-denied': '沒有權限：資料可能剛變動，或安全規則還沒發布', 'not-found': '找不到資料：可能剛被刪掉，或 Firestore 資料庫還沒建立',
 };
 function useSocial(st, up, say, tab) {
