@@ -64,7 +64,7 @@ export function Follow({ st, up, say, g, onLog }) {
     const sets = run.steps.flatMap((x, i) => (EX[x.m] && got[i] > 0 ? [{ ex: x.m, kg: 0, reps: got[i], rest: null, t: null }] : [])), warm = run.name === '練前暖身';
     setRun(null); sets.length && !warm ? onLog(run.name, sets, run.start) : say(warm ? '暖身完成，開始練吧' : '完成了，今天辛苦了');
   };
-  return html`<section><h2>跟著松鼠做</h2><p class="soft">松鼠示範、出聲數，不用一直看手機。</p>
+  return html`<section id="follow"><h2>跟著松鼠做</h2><p class="soft">松鼠示範、出聲數，不用一直看手機。</p>
     <div>${ROUTINES.map(r => { const steps = stepsOf(r); return html`<button class="item" onClick=${() => { unlock(true); setRun({ name: r[0], steps, start: Date.now() }); }}><b>${r[0]}</b><span class="num">${mins(steps)} 分鐘</span><small>${r[1]}</small></button>`; })}</div>
     ${run && html`<${Guide} title=${run.name} steps=${run.steps} g=${g} st=${st} up=${up} onEnd=${end} onClose=${() => setRun(null)} />`}</section>`;
 }
