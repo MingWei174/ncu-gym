@@ -15,6 +15,7 @@ export const fresh = () => ({
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
+  town: { at: {}, into: {} },
 });
 
 // ---------- 訓練量 ----------
@@ -193,6 +194,49 @@ export function ghost(st, now = Date.now()) {
   const vol = list => sum(list.map(x => damage(x, weightOf(st))));
   return { date: ymd(old.start), mine: vol(a.sets), his: vol(old.sets.filter(x => x.t - old.start <= now - a.start)), total: vol(old.sets) };
 }
+
+// ---------- 隨手記：不用開始訓練，直接記一組。三小時內接著記，算同一次 ----------
+export function jot(st, set, crowd = null, quiet = false, now = Date.now()) {
+  let s = st.sessions.at(-1);
+  if (!s || s.name !== '隨手記' || !(now - s.end < 3 * 36e5) || ymd(s.start) !== ymd(now)) st.sessions.push(s = { start: now, end: now, gym: st.gym, plan: null, name: '隨手記', crowd, quiet, sets: [] });
+  s.sets.push({ ...set, rest: null, t: now }); s.end = now;
+}
+
+// ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹 ----------
+// 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
+export const TOP = 5;
+const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
+function deeds(st) {
+  const by = {}, goal = proteinGoal(st), { at, into } = st.town;
+  for (const s of all(st)) for (const x of s.sets) { const e = EX[x.ex]; if (e) { const k = `${ymd(s.start)}|${e.main}`; by[k] = (by[k] || 0) + (e.load === 'min' ? x.reps / 7 : 1); } }
+  // 種下去的樹會留著：之後體重變了、目標提高，也不會回頭砍掉
+  for (const [d, f] of Object.entries(st.food)) { const k = `${d}|tree`; if ((goal && intake(f.items).p >= goal) || (f.items.length && (k in at || k in into))) by[k] = 1; }
+  return by;
+}
+export function town(st) {
+  const by = deeds(st), { at, into } = st.town, out = {};
+  for (const k in by) {
+    let r = k; for (let i = 0; i < 99 && by[into[r]]; i++) r = into[r];
+    const b = out[r] ||= { k: r, part: r.split('|')[1], at: at[r], n: 0, from: [] };
+    b.n += 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
+  }
+  return Object.values(out).map(b => ({ ...b, lv: Math.min(TOP, 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
+}
+// 新蓋的分到最近的空地；紀錄刪掉的，把地空出來
+export function settle(st) {
+  const t = st.town, list = town(st), here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
+  for (const k in t.at) here.has(k) ? used.add(t.at[k]) : delete t.at[k];
+  for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
+  let n = 0;
+  for (const b of list) if (b.at == null) { while (used.has(n)) n++; used.add(n); t.at[b.k] = n; }
+  return st;
+}
+export const twins = (list, b) => (b.lv < TOP ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
+// b 併進 a：兩棟一樣的變成一棟高一級的
+export function merge(st, a, b) { const list = town(st), x = list.find(y => y.k === a); if (!x || !twins(list, x).some(y => y.k === b)) return false; st.town.into[b] = a; delete st.town.at[b]; return true; }
+export function mergeAll(st) { let n = 0; for (let go = true; go;) { go = false; const list = town(st); for (const a of list) { const b = twins(list, a)[0]; if (b) { merge(st, a.k, b.k); n++; go = true; break; } } } return n; }
+export function split(st, k) { const b = town(st).find(x => x.k === k); for (const [d] of b.from) delete st.town.into[`${d}|${b.part}`]; settle(st); }
+export function move(st, k, lot) { const t = st.town.at, other = Object.keys(t).find(x => t[x] === lot); if (other) t[other] = t[k]; t[k] = lot; }   // 有人住就交換
 
 // ---------- 用說的記一組 ----------
 const NUM = '零一二三四五六七八九';
@@ -452,6 +496,9 @@ export function readBackup(text) {
   });
   st.tpl = (Array.isArray(d.tpl) ? d.tpl : []).slice(0, 50).map(t => ({ id: /^t\w{1,24}$/.test(t.id) ? t.id : 't0', name: s(t.name, 20) || '我的課表', items: (t.items || []).filter(i => known.has(i.ex)).map(i => ({ ex: i.ex, sets: n(i.sets, 1, 20) || 3 })) })).filter(t => t.items.length);
   st.hush = !!d.hush;
+  const deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
+  for (const [k, v] of Object.entries(d.town?.at || {})) if (deed(k) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
+  for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
   st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), kg: n(i.kg, 25, 300), smm: n(i.smm, 5, 100), pbf: n(i.pbf, 2, 70), bmr: n(i.bmr, 500, 5000), arm: n(i.arm, 40, 250), trunk: n(i.trunk, 40, 250), leg: n(i.leg, 40, 250) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
   for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(food) };

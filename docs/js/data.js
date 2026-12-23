@@ -2,6 +2,12 @@
 
 export const MUSCLES = { chest: '胸', back: '背', legs: '腿', shoulder: '肩', arms: '手臂', core: '核心', cardio: '心肺' };
 
+// 松鼠鎮：練哪個部位蓋哪種房子。顏色也用在記錄表單的部位按鈕
+export const HALL = {
+  chest: ['臥推館', '#E2574C'], back: ['攀岩塔', '#4C86D9'], legs: ['腿力神殿', '#3BA776'], shoulder: ['扛水塔', '#E0A21F'],
+  arms: ['打鐵舖', '#D9782F'], core: ['瑜伽館', '#2FB0A6'], cardio: ['風車', '#E878A6'], tree: ['橡樹', '#5FB169'],
+};
+
 export const EQUIP = {
   rack: '槓鈴架（臥推／深蹲）', smith: '史密斯機', db: '啞鈴＋訓練椅', cable: 'Cable 滑輪機', mat: '墊上空間', bar: '單槓／雙槓',
   assist: '輔助引體向上機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',

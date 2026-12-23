@@ -1,0 +1,190 @@
+// 松鼠鎮的畫：地圖、建築、樹、路上的松鼠。全部用程式畫，沒有圖檔。
+// 等角視角：x 往右下、y 往左下、z 往上（像素）。一塊地是 1 × 1，四塊地一個街廓，街廓之間是跑道。
+
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const A = 48, ROAD = .62, PITCH = 2 + ROAD;
+export const P = (x, y, z = 0) => [(x - y) * A, (x + y) * A / 2 - z];
+
+// ---------- 時間：白天、黃昏、晚上，整個鎮一起換顏色 ----------
+const TONE = { day: null, dusk: [1.02, .84, .76, 6], night: [.44, .5, .84, 14] };
+export const toneAt = h => (h < 5.5 || h >= 18.3 ? 'night' : h < 6.6 || h >= 17 ? 'dusk' : 'day');
+let g, tone = 'day';
+const setTone = t => { tone = t; };
+const col = (c, raw) => { const v = typeof c === 'string' ? hex(c) : c, k = !raw && TONE[tone]; return `rgb(${v.map((x, i) => Math.min(255, Math.round(k ? x * k[i] + k[3] : x)))})`; };
+const lite = (c, k = .16) => mix(typeof c === 'string' ? hex(c) : c, [255, 252, 240], k), dark = (c, k = .16) => mix(typeof c === 'string' ? hex(c) : c, hex('#33205A'), k);
+const SHADE = 'rgba(28,30,70,.17)', LIT = '#FFD36B', WIN = '#8FD3EE';
+
+// ---------- 基本形狀 ----------
+const poly = (pts, c, r = 1, raw) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = g.strokeStyle = col(c, raw); if (r) { g.lineWidth = r * 2; g.lineJoin = 'round'; g.stroke(); } g.fill(); };
+const L = (x0, x1, y, z0, z1, c, r = .4, raw) => poly([P(x0, y, z0), P(x1, y, z0), P(x1, y, z1), P(x0, y, z1)], c, r, raw);   // 朝左下的面
+const R = (y0, y1, x, z0, z1, c, r = .4, raw) => poly([P(x, y0, z0), P(x, y1, z0), P(x, y1, z1), P(x, y0, z1)], c, r, raw);   // 朝右下的面
+const flat = (x, y, w, d, z, c, r = 1, raw) => poly([P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)], c, r, raw);
+const box = (x, y, w, d, z, h, c, top) => { L(x, x + w, y + d, z, z + h, c, 1); R(y, y + d, x + w, z, z + h, dark(c), 1); flat(x, y, w, d, z + h, top || lite(c)); };
+const oval = (x, y, rx, ry, c, raw) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fillStyle = raw === 2 ? c : col(c, raw); g.fill(); };
+const disc = (x, y, z, r, c) => { const [a, b] = P(x, y, z); oval(a, b, r * A * 1.414, r * A * .707, c); };
+const cyl = (x, y, r, z, h, c, r2 = r, top) => {
+  const [a, b] = P(x, y, z), w = r * A * 1.414, v = r2 * A * 1.414, q = g.createLinearGradient(a - w, 0, a + w, 0);
+  q.addColorStop(0, col(lite(c, .22))); q.addColorStop(.45, col(c)); q.addColorStop(1, col(dark(c, .3))); g.fillStyle = q;
+  g.beginPath(); g.ellipse(a, b, w, w / 2, 0, 0, Math.PI); g.lineTo(a - v, b - h); g.ellipse(a, b - h, v, v / 2, 0, Math.PI, 0); g.lineTo(a + w, b); g.fill();
+  if (top !== null) disc(x, y, z + h, r2, top || lite(c, .3));
+};
+const dome = (x, y, r, z, h, c) => { const [a, b] = P(x, y, z), w = r * A * 1.414, q = g.createRadialGradient(a - w * .4, b - h * .75, 2, a, b - h * .3, w * 1.25); q.addColorStop(0, col(lite(c, .5))); q.addColorStop(.5, col(c)); q.addColorStop(1, col(dark(c, .34))); g.fillStyle = q; g.beginPath(); g.ellipse(a, b, w, w / 2, 0, 0, Math.PI); g.bezierCurveTo(a - w, b - h * 1.32, a + w, b - h * 1.32, a + w, b); g.fill(); };
+const line = (pts, c, w) => { g.strokeStyle = col(c); g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+// 山形屋頂，屋脊沿著 x；wall 是右邊三角牆的顏色，rim 是屋簷
+const gable = (x, y, w, d, z, h, c, wall, rim = dark(c, .2), o = .05) => {
+  const m = y + d / 2, e = x + w + o, top = [e, m, z + h], far = [e, y - o, z - 3], near = [e, y + d + o, z - 3];
+  poly([P(x + w, y, z - 1), P(x + w, y + d, z - 1), P(x + w, m, z + h - 2)], wall);
+  line([P(...far), P(...top)], dark(rim, .12), 4.5);
+  poly([P(x - o, y + d + o, z - 3), P(...near), P(...top), P(x - o, m, z + h)], c, 1.2);
+  line([P(...near), P(...top)], rim, 4.5);
+};
+// 槓鈴：沿著 x 橫放，兩邊各兩片真的圓槓片
+const barbell = (x0, x1, y, z, r, c = '#F6A034', bar = '#D7DCE8') => {
+  const w = x1 - x0, at = k => [x0 + w * k, y, z], ring = (k, s) => { const [a, b] = P(...at(k)); for (let i = 0; i <= 6; i++) { const u = i * r * .055, last = i === 6; g.save(); g.transform(-.86, .43, 0, 1, a + u, b + u * .5); oval(0, 0, r * s, r * s, last ? lite(c, .1) : dark(c, .3)); if (last) { oval(0, 0, r * s * .62, r * s * .62, c); oval(0, 0, r * s * .2, r * s * .2, bar); } g.restore(); } };
+  ring(.1, .78); ring(.2, 1); line([P(...at(.24)), P(...at(.78))], bar, r * .3); ring(.78, 1); ring(.89, .78); line([P(...at(.93)), P(...at(1))], bar, r * .3);
+};
+const glass = () => (tone === 'day' ? [WIN, false] : [LIT, true]);
+const wl = (x0, x1, y, z0, z1) => { const [c, raw] = glass(); L(x0, x1, y, z0, z1, '#FFFFFF', 1.1); L(x0, x1, y, z0, z1, c, .1, raw); if (!raw) poly([P(x0, y, z0), P(x0 + (x1 - x0) * .55, y, z1), P(x0, y, z1)], lite(WIN, .5), 0); };
+const wr = (y0, y1, x, z0, z1) => { const [c, raw] = glass(); R(y0, y1, x, z0, z1, dark('#FFFFFF', .12), 1.1); R(y0, y1, x, z0, z1, raw ? '#F0B653' : dark(c), .1, raw); };
+const shade = (x, y, w, d, h) => { const k = h / 170; g.fillStyle = SHADE; g.beginPath(); [P(x, y + d), P(x + w, y + d), P(x + w + k, y + d - k * .35), P(x + w + k, y - k * .35), P(x + w, y), P(x, y)].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.fill(); };
+const bush = (x, y, r = 6, c = '#4FA76A') => { const [a, b] = P(x, y); for (const [dx, dy, k] of [[-.7, -.2, .8], [.7, -.2, .8], [0, -.7, 1]]) oval(a + dx * r, b + dy * r - 2, r * k, r * k, k === 1 ? lite(c, .14) : c); };
+const flag = (x, y, z, h, c) => { const [a, b] = P(x, y, z); line([[a, b], [a, b - h]], '#8892A8', 2); poly([[a + 1, b - h], [a + 14, b - h + 4], [a + 1, b - h + 8.5]], c, .6); };
+const star = (x, y, r, c) => poly(Array.from({ length: 10 }, (_, i) => { const q = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return [x + Math.cos(q) * k, y + Math.sin(q) * k]; }), c, .8);
+
+// ---------- 樹 ----------
+const pine = (x, y, s = 1, c = '#2F8E6B') => {
+  const [a, b] = P(x, y); oval(a + 7 * s, b + 1, 16 * s, 6.5 * s, SHADE, 2); g.fillStyle = col('#8A5A3A'); g.fillRect(a - 2.5 * s, b - 10 * s, 5 * s, 11 * s);
+  for (const [w, h, y0] of [[17, 24, 7], [14, 22, 20], [10, 18, 33]]) { g.save(); g.beginPath(); g.moveTo(a, b - (y0 + h) * s); g.quadraticCurveTo(a + w * .55 * s, b - (y0 + h * .4) * s, a + w * s, b - y0 * s); g.quadraticCurveTo(a, b - (y0 - 5) * s, a - w * s, b - y0 * s); g.quadraticCurveTo(a - w * .55 * s, b - (y0 + h * .4) * s, a, b - (y0 + h) * s); g.fillStyle = col(lite(c, .06)); g.fill(); g.clip(); g.fillStyle = col(dark(c, .1)); g.fillRect(a + 1, b - 80 * s, 40 * s, 90 * s); g.restore(); }
+};
+const oak = (x, y, s = 1, nuts = 0) => {
+  const [a, b] = P(x, y); oval(a + 8 * s, b + 1, 20 * s, 8 * s, SHADE, 2); line([[a, b - 1], [a, b - 22 * s]], '#8A5A3A', 6.5 * s); line([[a, b - 14 * s], [a + 9 * s, b - 24 * s]], '#8A5A3A', 4 * s);
+  for (const [dx, dy, r, c] of [[13, -30, 14, '#4E9F5E'], [-13, -30, 14, '#6DBE72'], [0, -44, 16, '#7CCB7D'], [2, -30, 15, '#5FB169']]) oval(a + dx * s, b + dy * s, r * s, r * s, c);
+  for (const [dx, dy] of [[-14, -24], [10, -26], [-3, -36], [14, -38], [-8, -48], [4, -20]].slice(0, nuts)) { oval(a + dx * s, b + dy * s + 1.5, 3 * s, 3.6 * s, '#F6A034'); oval(a + dx * s, b + dy * s - 1.2, 3.5 * s, 2.1 * s, '#7A4A28'); }
+};
+
+// ---------- 建築：每個部位一種，n 是等級 1 到 5 ----------
+// 地基：越高級越講究，5 級鑲金邊
+const base = n => {
+  if (n > 2) box(.05, .05, .9, .9, 0, 3, n > 4 ? '#F2B632' : '#D8D2E4', n > 4 ? '#FFE39A' : '#ECE8F4');
+  if (n > 4) flat(.1, .1, .8, .8, 3.4, '#F4F0FA');
+  if (n === 2 || n === 4) for (const [x, y] of [[.1, .92], [.92, .1], [.92, .92]]) bush(x, y, 4.6);
+};
+export const BUILD = {
+  // 胸：臥推館。屋頂上架著一根大槓鈴
+  chest: n => { const h = 17 + n * 5; shade(.12, .16, .76, .68, h + 20); box(.12, .16, .76, .68, 0, h, '#FFF1DD'); L(.12, .88, .84, 0, 5, '#E2574C'); R(.16, .84, .88, 0, 5, dark('#E2574C')); for (let z = 9; z < h - 6; z += 14) { wl(.2, .34, .84, z, Math.min(z + 10, h - 4)); wl(.66, .8, .84, z, Math.min(z + 10, h - 4)); wr(.28, .44, .88, z, Math.min(z + 10, h - 4)); wr(.56, .72, .88, z, Math.min(z + 10, h - 4)); } L(.42, .58, .84, 0, 16, '#7A3B2A', .8); gable(.12, .16, .76, .68, h, 20, '#E2574C', dark('#FFF1DD', .1)); for (const x of [.34, .66]) line([P(x, .56, h + 14), P(x, .56, h + 24)], '#B8443B', 3); barbell(.14, .88, .56, h + 27, 11 + n * .6, n > 4 ? '#F2B632' : '#5E6377'); },
+  // 背：攀岩塔。彩色岩點和一條繩子
+  back: n => { const h = 40 + n * 11, D = ['#F6A034', '#E2574C', '#FFFFFF', '#7BD08A', '#FFD36B']; shade(.2, .22, .6, .56, h); box(.14, .16, .72, .68, 0, 6, '#C9D6EA'); box(.22, .24, .56, .52, 6, h, '#4C86D9', '#6FA3EA'); box(.18, .2, .64, .6, h + 4, 7, n > 4 ? '#F2B632' : '#F6F2FA', n > 4 ? '#FFE39A' : '#FFFFFF');
+    for (let i = 0; i < 6 + n * 3; i++) { const [a, b] = P(.28 + (i * .37 % 1) * .44, .76, 13 + (i * 7.3) % (h - 14)); oval(a, b, 3.1, 2.7, D[i % 5]); } for (let i = 0; i < 4 + n * 2; i++) { const [a, b] = P(.78, .3 + (i * .43 % 1) * .4, 14 + (i * 9.1) % (h - 14)); oval(a, b, 2.9, 2.6, dark(D[(i + 2) % 5], .12)); }
+    const [a, b] = P(.5, .76, h + 4), [c, d] = P(.5, .77, 10); g.strokeStyle = col('#FFF1DD'); g.lineWidth = 1.7; g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(a + 5, (b + d) / 2, c, d); g.stroke(); flag(.5, .5, h + 11, 20, '#F6A034'); },
+  // 腿：腿力神殿。整間靠粗柱子撐著
+  legs: n => { const h = 19 + n * 4; shade(.08, .12, .84, .76, h + 20); box(.06, .1, .88, .8, 0, 4, '#CFE3D3', '#E3F1E4'); box(.11, .15, .78, .7, 4, 4, '#DDEDDF', '#F0F8EF'); box(.3, .32, .42, .38, 8, h, '#E9DDC6'); for (const [x, y] of [[.2, .24], [.8, .24], [.8, .5], [.2, .76], [.4, .76], [.6, .76], [.8, .76]]) cyl(x, y, .055, 8, h, '#FFF8EA', .048, null); box(.12, .16, .76, .68, 8 + h, 5, '#FFF8EA'); gable(.12, .16, .76, .68, 13 + h, 17 + n, '#3BA776', '#FFF8EA', '#2C8A60', .03); const [a, b] = P(.885, .5, 18 + h); oval(a, b, 3.6, 3.6, '#F6A034'); if (n > 3) flag(.5, .5, 30 + h + n, 16, '#F6A034'); },
+  // 肩：扛水塔。四隻腳把整桶水舉高高
+  shoulder: n => { const h = 22 + n * 6, t = 26 + n * 4; shade(.2, .22, .6, .56, h + 24); box(.52, .54, .34, .32, 0, 16, '#FFF1DD', '#F2B632'); L(.62, .75, .86, 0, 11, '#7A3B2A', .6); for (const [x, y] of [[.26, .26], [.7, .26], [.26, .7]]) line([P(x, y), P(.48 + (x - .48) * .8, .48 + (y - .48) * .8, h)], '#7D869C', 4); line([P(.7, .7, 15), P(.66, .66, h)], '#949DB2', 4); cyl(.48, .48, .3, h, 4, '#7D869C'); cyl(.48, .48, .27, h + 4, t, '#F2B632'); for (const z of [.24, .72]) { const [a, b] = P(.48, .48, h + 5 + t * z), w = .27 * A * 1.414; g.strokeStyle = col('#FFF1DD'); g.lineWidth = 3.4; g.lineCap = 'butt'; g.beginPath(); g.ellipse(a, b, w, w / 2, 0, 0, Math.PI); g.stroke(); } cyl(.48, .48, .3, h + 4 + t, 13 + n, n > 4 ? '#F6A034' : '#E2574C', .02, null); },
+  // 手臂：打鐵舖。健身房的「打鐵」真的在打鐵
+  arms: n => { const h = 15 + n * 4, z = h + 22 + n * 4; shade(.14, .16, .7, .66, h + 16); box(.14, .14, .7, .6, 0, h, '#B9A79A'); L(.14, .84, .74, 0, 6, '#94857C'); for (let i = 0; i < 6; i++) L(.17 + (i * .29 % .56), .26 + (i * .29 % .56), .74, 8 + (i * 5) % (h - 8), 11 + (i * 5) % (h - 8), '#A89689', .3); L(.36, .6, .74, 0, 15, tone === 'day' ? '#5B3A2E' : '#FF9A3D', .8, tone !== 'day'); wr(.3, .5, .84, 7, h - 4); gable(.14, .14, .7, .6, h, 17, '#D9782F', '#A89689'); box(.6, .2, .17, .17, h - 2, z - h, '#94857C', '#5B5048'); box(.58, .18, .21, .21, z - 4, 4, '#7F7169', '#4A403A'); box(.32, .86, .13, .08, 0, 5, '#8A5A3A'); box(.27, .85, .23, .1, 5, 4.5, '#5E6377', '#A2ABC0'); },
+  // 核心：瑜伽館。圓頂、一池水
+  core: n => { const z = 11 + n * 2, k = 24 + n * 4; oval(...P(.62, .52), 38, 18, SHADE, 2); disc(.5, .5, 0, .46, '#BFE3DA'); disc(.5, .5, 2.5, .44, '#E6F7F2'); cyl(.45, .45, .32, 2.5, z, '#F4FFFC'); for (const q of [.16, .32, .68, .84]) { const [x, y] = P(.45, .45, 6), w = .32 * A * 1.414, [c, raw] = glass(); g.fillStyle = col(c, raw); g.beginPath(); const k = 7.4 * Math.sin(q * Math.PI); g.roundRect(x - Math.cos(q * Math.PI) * w - k / 2, y + Math.sin(q * Math.PI) * w / 2 - z + 4, k, z - 5, [k / 2, k / 2, 0, 0]); g.fill(); } const [a, b] = P(.45, .45, 2); g.fillStyle = col('#7A3B2A'); g.beginPath(); g.roundRect(a - 5, b + 15.5 - z, 10, z, [5, 5, 0, 0]); g.fill(); dome(.45, .45, .335, z + 2, k, n > 4 ? '#F2B632' : '#2FB0A6'); const [c, d] = P(.45, .45, z + k + 2); oval(c, d + 1, 4, 4, '#F6A034'); disc(.86, .86, 2.5, .1, WIN); },
+  // 心肺：風車。扇葉在地圖上轉
+  cardio: n => { const h = 34 + n * 6; shade(.3, .3, .4, .4, h); disc(.5, .5, 0, .4, '#F6E7C8'); cyl(.5, .5, .24, 0, h, '#FFF6E6', .15, null); cyl(.5, .5, .245, 0, 6, '#E878A6', .235, null); cyl(.5, .5, .175, h - 3, 14, n > 4 ? '#F2B632' : '#E878A6', .02, null); const [a, b] = P(.5, .5), y = b + 16; g.fillStyle = col('#7A3B2A'); g.beginPath(); g.roundRect(a - 5, y - 15, 10, 15, [5, 5, 0, 0]); g.fill(); const [c, raw] = glass(); for (let z = 24; z < h - 12; z += 14) oval(a, y - z - 2, 3.6, 4, c, raw); },
+  // 蛋白質吃夠的日子：一棵結滿橡實的樹
+  tree: n => { if (n > 2) { oak(.28, .34, .7, 2); oak(.74, .28, .66, 1); } if (n > 3) oak(.24, .76, .62, 2); if (n === 2) { oak(.62, .26, .74, 3); oak(.4, .66, .94, 6); } else oak(.54, .56, .9 + n * .07, 6); if (n > 4) flag(.86, .86, 0, 26, '#F2B632'); bush(.16, .9, 4.6); bush(.9, .5, 4.6); },
+};
+// 風車的扇葉和打鐵舖的煙要動，所以分開畫。x、y 是這塊地正中央
+export const top = (ctx, part, n, x, y, s, t, tn) => {
+  g = ctx; setTone(tn);
+  if (part === 'cardio') { g.save(); g.translate(x, y - (34 + n * 6 - 4) * s); g.scale(s, s); g.rotate(t * .9); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); line([[0, 0], [0, -27]], '#C9A27A', 1.7); g.fillStyle = col('#FFFFFF'); g.beginPath(); g.roundRect(1, -28, 8, 20, 2); g.fill(); } oval(0, 0, 3.4, 3.4, '#7A3B9A'); g.restore(); }
+  if (part === 'arms') { const [a, b] = P(.685, .285, 40 + n * 8); for (let i = 0; i < 3; i++) { const k = (t * .35 + i / 3) % 1; g.fillStyle = `rgba(255,255,255,${.5 * (1 - k)})`; g.beginPath(); g.arc(x + (a + Math.sin(k * 5 + i) * 4) * s, y + (b - A / 2 - k * 30) * s, (3 + k * 6) * s, 0, 7); g.fill(); } }
+};
+
+// 中大重訓室：2 × 2 塊地，紫色橫樑、整排落地窗，門上的看板是現在的人數
+export function gym(word) {
+  shade(.1, .12, 1.8, 1.76, 64); box(.06, .08, 1.88, 1.84, 0, 5, '#CFC6E0', '#E9E4F1'); box(.16, .18, 1.68, 1.64, 5, 42, '#F7F3FB');
+  for (const i of [0, 1, 4, 5]) wl(.235 + i * .27, .435 + i * .27, 1.82, 12, 36); for (let i = 0; i < 6; i++) wr(.255 + i * .26, .445 + i * .26, 1.84, 12, 36);
+  L(.79, 1.23, 1.82, 5, 30, '#5A2875', 1); const [c, raw] = glass(); L(.83, 1, 1.82, 5, 27, c, .2, raw); L(1.03, 1.19, 1.82, 5, 27, c, .2, raw);
+  for (let i = 0; i <= 6; i++) { L(.17 + i * .27, .2 + i * .27, 1.83, 5, 46, '#7A3B9A', .5); R(.19 + i * .26, .22 + i * .26, 1.85, 5, 46, dark('#7A3B9A', .2), .5); }
+  box(.08, .1, 1.84, 1.8, 46, 9, '#7A3B9A', '#8E54AC'); flat(.18, .2, 1.64, 1.6, 55.4, '#C9B5DA'); for (const [x, y] of [[.32, .36], [.32, .92], [1.28, .36]]) { box(x, y, .36, .36, 55, 4, '#FFFFFF'); flat(x + .03, y + .03, .3, .3, 59.4, ...(tone === 'day' ? ['#BFE6F5', .6] : [LIT, .6, true])); }
+  for (const x of [.66, 1.36]) box(x, 1.2, .1, .1, 55, 22, '#8A7BA0'); barbell(.2, 1.8, 1.25, 84, 23);
+  L(.57, 1.45, 1.92, 31, 56, '#5A2875', 2.6); L(.57, 1.45, 1.92, 31, 56, '#1D1633', .6); const [a, b] = P(.57, 1.92, 56); g.save(); g.transform(1, .5, 0, 1, a, b); g.fillStyle = '#FFC057'; g.font = '700 18px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, .44 * A, 13.5, .8 * A); g.restore();
+}
+
+// ---------- 地面 ----------
+const rand = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+export { rand };
+// 路分三層鋪（路緣、跑道、分道線），再放上草地，街廓接起來才沒有縫
+export const road = {
+  kerb: () => flat(-ROAD - .05, -ROAD - .05, 2.1 + ROAD * 2, 2.1 + ROAD * 2, 0, '#F7F0E4', 1.6),
+  track: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, '#E89478', 1),
+  dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col('#F9DACC'); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
+};
+// kind：lots 建地、gym 重訓室、plaza 擂台、park 公園、gate 鎮口
+export function lawn(kind, seed) {
+  flat(0, 0, 2, 2, 0, '#F7F0E4', 2.4); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : '#97D187', 1);
+  if (kind === 'plaza') {   // 擂台：格子地磚，中間一圈
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) flat(.06 + i * .47, .06 + j * .47, .47, .47, 0, '#E2D5ED', 0);
+    disc(1, 1, 0, .8, '#7A3B9A'); disc(1, 1, 0, .76, '#F6A034'); disc(1, 1, 0, .7, '#FFE9C7'); disc(1, 1, 0, .3, '#FFDCA3');
+  }
+  if (kind === 'park') { disc(1.02, 1, 0, .7, '#BDE5AC'); disc(1, 1, 0, .6, '#F7F0E4'); disc(1, 1, -1, .55, '#6FC3E4'); disc(.92, .92, -1, .38, '#8AD3EE'); for (const [x, y] of [[.72, 1.2], [1.3, 1.06], [1.1, .7]]) { const [a, b] = P(x, y); oval(a, b, 5.5, 2.8, '#4FA76A'); oval(a + 1, b - 1.6, 2, 1.6, '#F6A8C4'); } }
+  if (kind === 'gate') for (let i = 0; i < 26; i++) { const [a, b] = P(.14 + rand(i) * 1.72, .14 + rand(i + 60) * 1.72); oval(a, b, 1.7, 1.3, ['#FFFFFF', '#F6A8C4', '#FFD36B', '#C9A6E4'][i % 4]); }
+  if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, '#AADD99', 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], '#86C678', 1.2); } }
+}
+// 下一棟要蓋在哪：虛線框加一塊牌子
+export const nextLot = () => { flat(.1, .1, .8, .8, 0, '#C9EDB8', 2); g.setLineDash([5, 5]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.4; g.beginPath(); [P(.14, .14), P(.86, .14), P(.86, .86), P(.14, .86)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); };
+export const meadow = tn => { setTone(tn); return col('#84C57C'); };   // 鎮外的草地
+export const lamp = () => { const [a, b] = P(0, 0); oval(a + 3, b, 5, 2.4, SHADE, 2); line([[a, b], [a, b - 30]], '#5A2875', 2.6); oval(a, b - 33, 4.6, 4.6, tone === 'day' ? '#FFF6DC' : '#FFE08A', tone !== 'day'); line([[a - 4, b - 37], [a + 4, b - 37]], '#5A2875', 2.4); };
+// 招牌：直接用 Logo 的檔案
+export const sign = img => { const w = 118, h = 40, [a, b] = P(0, 0); oval(a + 8, b + 1, w * .5, 7, SHADE, 2); for (const s of [-1, 1]) line([[a + s * w * .34, b], [a + s * w * .34, b - 20]], '#8A5A3A', 5); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - w / 2 - 3, b - 20 - h - 3, w + 6, h + 6, 11); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - w / 2, b - 20 - h, w, h, 8); g.fill(); if (img) { g.globalAlpha = tone === 'night' ? .82 : 1; g.drawImage(img, a - w / 2 + 7, b - 20 - h + 6, w - 14, (w - 14) * 1420 / 5358); g.globalAlpha = 1; } };
+// 樹的樣子：高矮、深淺各有幾種
+export const tree = v => [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, '#2A8463'), () => pine(0, 0, .85, '#3B9C74'), () => { bush(-.06, .06, 8); bush(.12, .02, 5, '#6CBF78'); }][v]();
+
+// ---------- 路上的松鼠：一隻 = 重訓室裡的一個人 ----------
+const FUR = ['#B8713A', '#9A6236', '#8B8794', '#C98B52', '#7A5138'], TEE = ['#E2574C', '#4C86D9', '#F2B632', '#3BA776', '#FFFFFF', '#7A3B9A', '#2FB0A6', '#E878A6'];
+// n：第幾隻（決定毛色和衣服）；f：第幾格步伐 0–3；朝右下或左下走是正面，往上走是背面
+export function walker(n, f, back) {
+  const fur = FUR[Math.floor(rand(n) * FUR.length)], tee = TEE[Math.floor(rand(n + 50) * TEE.length)], s = [0, 1, 0, -1][f], hop = f % 2 ? 1 : 0;
+  oval(0, 0, 7, 3, SHADE, 2);
+  const tail = () => { g.strokeStyle = col(dark(fur, .2)); g.lineCap = 'round'; g.lineWidth = 6.5; g.beginPath(); g.moveTo(-4, -5 - hop); g.quadraticCurveTo(-12, -6 - hop, -10.5, -14 - hop); g.stroke(); g.lineWidth = 3; g.strokeStyle = col(lite(fur, .12)); g.beginPath(); g.moveTo(-6, -6 - hop); g.quadraticCurveTo(-11, -7.5 - hop, -10.2, -13.5 - hop); g.stroke(); };
+  if (!back) tail();
+  line([[-1.8, -4], [-1.8 + s * 2, -1]], dark(fur, .28), 3); line([[1.8, -4], [1.8 - s * 2, -1]], dark(fur, .28), 3);
+  g.fillStyle = col(tee); g.beginPath(); g.roundRect(-4.6, -11.5 - hop, 9.2, 9, 4); g.fill();
+  for (const e of [-1, 1]) { oval(e * 4.2, -20.5 - hop, 2.2, 2.6, fur); if (!back) oval(e * 4.2, -20.2 - hop, 1, 1.4, '#E9A58B'); }
+  oval(0, -15.5 - hop, 6.6, 5.9, fur);
+  if (back) tail(); else { oval(1.4, -13.6 - hop, 4.2, 3.1, '#F3DDB8'); oval(-1.2, -16 - hop, .95, 1.25, '#2A2140'); oval(3.6, -16 - hop, .95, 1.25, '#2A2140'); oval(1.6, -14.4 - hop, .9, .7, '#2A2140'); }
+}
+
+// ---------- 重訓室裡面：落地窗、紫色橫樑、藍色地墊、器材。hour 決定窗外的天色 ----------
+export function room(w, h, tn) {
+  const floor = 116, rect = (x, y, a, b, c, r = 0) => { g.fillStyle = col(c, true); g.beginPath(); g.roundRect(x, y, a, b, r); g.fill(); }, sky = { day: ['#9ADCF5', '#D6F1FB'], dusk: ['#F49A6C', '#FBD7A4'], night: ['#1B1F4E', '#43407F'] }[tn];
+  rect(0, 0, w, floor, '#F4EEF9'); rect(0, floor, w, h - floor, '#6FA5CF');
+  // 地墊接縫，越遠越密
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; for (const y of [floor + 14, floor + 36, floor + 68]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(w / 2 + i * 40, floor); g.lineTo(w / 2 + i * 88, h); g.stroke(); }
+  for (let i = 0; i < 90; i++) oval(rand(i) * w, floor + 4 + rand(i + 200) * (h - floor - 6), 1, .7, ['#8CBBDD', '#5B91BC'][i % 2], true);
+  const n = 5, gap = w / n;
+  for (let i = 0; i < n; i++) {
+    const x = i * gap + 9, a = gap - 18; const q = g.createLinearGradient(0, 22, 0, 92); q.addColorStop(0, sky[0]); q.addColorStop(1, sky[1]); g.save(); g.beginPath(); g.roundRect(x, 22, a, 70, 3); g.fillStyle = q; g.fill(); g.clip();
+    if (tn === 'night') for (let k = 0; k < 7; k++) oval(x + rand(i * 9 + k) * a, 26 + rand(i * 5 + k + 40) * 36, .9, .9, '#FFFFFF', true); else for (const k of [0, 1]) oval(x + rand(i + k * 5) * a, 36 + rand(i * 3 + k) * 12, 15, 4.5, 'rgba(255,255,255,.7)', 2);
+    for (let k = 0; k < 5; k++) oval(x + k * a / 4, 92, 15, 15 + rand(i * 5 + k) * 11, tn === 'night' ? '#1F4A4C' : tn === 'dusk' ? '#6E8A4E' : ['#6DBE72', '#5AAE68'][k % 2], true); g.restore();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 3; g.beginPath(); g.roundRect(x, 22, a, 70, 3); g.moveTo(x + a / 2, 22); g.lineTo(x + a / 2, 92); g.stroke();
+  }
+  for (let i = 0; i <= n; i++) { rect(i * gap - 5, 0, 10, floor, '#7A3B9A'); rect(i * gap + 2, 0, 3, floor, '#5A2875'); } rect(0, 0, w, 13, '#7A3B9A'); rect(0, 11, w, 4, '#5A2875'); rect(0, floor - 9, w, 9, '#DDD2E8'); rect(0, floor - 1, w, 2, '#4F83AD');
+  const bar = (x, y, a, r, c) => { rect(x, y - 1.2, a, 2.4, '#C9CEDC', 1); for (const [k, q] of [[5, r], [10, r * .8], [a - 13, r * .8], [a - 8, r]]) rect(x + k, y - q, 4, q * 2, c, 1.6); };
+  // 深蹲架
+  for (const x of [148, 196]) rect(x, 44, 5, 82, '#4A4663', 2); rect(146, 42, 57, 5, '#4A4663', 2); rect(142, 122, 17, 5, '#4A4663', 2); rect(190, 122, 17, 5, '#4A4663', 2); bar(128, 72, 93, 15, '#E2574C');
+  // 啞鈴架
+  for (const x of [322, 420]) rect(x, 78, 4, 48, '#6A7086', 2); for (const y of [88, 108]) { rect(320, y + 7, 106, 4, '#8D94A8', 2); for (let i = 0; i < 6; i++) { const x = 327 + i * 16.4; rect(x, y - 3, 4.4, 10, '#3C3654', 1.6); rect(x + 4, y, 4.4, 4, '#A9AFC0'); rect(x + 8, y - 3, 4.4, 10, '#3C3654', 1.6); } }
+  // 滑輪機
+  rect(244, 28, 5, 98, '#6A7086', 2); rect(286, 28, 5, 98, '#6A7086', 2); rect(242, 26, 52, 6, '#4A4663', 3); rect(275, 46, 9, 66, '#3C3654', 2); for (let y = 52; y < 108; y += 6) rect(276, y, 7, 1.6, '#8D94A8'); g.strokeStyle = '#3C3654'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(262, 32); g.lineTo(262, 54); g.stroke(); rect(249, 53, 26, 3, '#A9AFC0', 1.5); rect(253, 102, 20, 6, '#7A3B9A', 3); rect(261, 107, 4, 18, '#6A7086');
+}
+
+// ---------- 快取：每樣東西畫一次，之後只貼圖 ----------
+const cache = new Map(); let px = 0;
+export function sprite(key, w, h, ox, oy, res, tn, draw) {
+  const k = `${key}|${tn}|${res}`; let c = cache.get(k);
+  if (!c) { c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * res), height: Math.ceil(h * res) }); g = c.getContext('2d'); g.scale(res, res); g.translate(ox, oy); setTone(tn); draw(); Object.assign(c, { w, h, ox, oy }); px += c.width * c.height; if (px > 2.4e7) { cache.clear(); px = 0; } cache.set(k, c); }   // 最多佔約 100 MB，滿了就重來
+  return c;
+}
+export const put = (ctx, c, x, y, s = 1) => ctx.drawImage(c, x - c.ox * s, y - c.oy * s, c.w * s, c.h * s);
+export const forget = k => { for (const x of cache.keys()) if (x.startsWith(k)) cache.delete(x); };
+export const paint = ctx => { g = ctx; };
+export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, 128, 190, 64, 138, res, tn, () => { base(n); BUILD[part](n); });
+export { star };

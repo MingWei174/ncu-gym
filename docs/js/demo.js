@@ -103,6 +103,7 @@ function phase(p, t) {
 
 // ---------- 畫 ----------
 const mid = (a, b, k = .5) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const ear = (at, a, tip, b, low = 5, high = 13) => `M${at(a, 5.6)}Q${at((a + tip) / 2 - .4, (5.6 + high) / 2 + 1.4)} ${at(tip, high)}Q${at((b + tip) / 2 + (b > a ? 1.4 : -1.4), (low + high) / 2)} ${at(b, low)}Z`;
 function side(p, g, back, P, front) {
   const h = p.h, s = go(h, p.t, TORSO), fwd = p.t - 90, n = p.n ?? fwd * .5, pt = { hand: null, foot: null, back: go(go(h, p.t, TORSO + .5), fwd, -4.5) };
   const leg = (l, L) => { if (L) { const k = go(h, L[0], THIGH); return [k, go(k, L[1], SHANK)]; } return ik(h, l, THIGH, SHANK, l[2]); };
@@ -110,9 +111,8 @@ function side(p, g, back, P, front) {
   const th = 3.7 + 1.5 * g.legs, sh = 2.7 + .9 * g.legs, up = 2.5 + 1.3 * g.arms, fo = 2.1 + .8 * g.arms, body = 5.2 + 1.4 * (g.chest + g.back) / 2, far = mix(C.fur, C.furD, .75);
   // 尾巴
   const tails = [[[-5, 1, 4], [-12, 0, 5.5], [-17, -7, 6.5], [-17, -16, 6.5], [-12, -22, 4.5]], [[0, 9, 2.6], [-9, 9, 3], [-19, 9, 3], [-29, 9, 3]], [[1, 6, 3.5], [3, 11, 4.5], [8, 16, 4.5], [14, 18, 3.5]]][Math.round(p.tail || 0)], ty = (y, r) => (p.tail === 1 ? FLOOR - r : Math.min(FLOOR - r, h[1] + y));
-  back.part++; for (const [x, y, r] of tails) back.ell(h[0] + x, ty(y, r), r, r, C.furD);
-  for (let i = 0; i < tails.length - 1; i++) { const [x, y, r] = tails[i], [u, v, q] = tails[i + 1]; back.limb(h[0] + x, ty(y, r), r * .4, h[0] + u, ty(v, q), q * .4, C.fur); }
-  const legs = (Q, [k, f], col, foot) => { Q.limb(...h, th, ...k, sh + .5, col); Q.limb(...k, sh + .3, ...f, sh - .5, col); const toe = go(f, foot, 4.5); Q.limb(...f, 2, ...toe, 1.7, C.furD); };
+  for (const [k, col] of [[1, C.furD], [.42, C.fur]]) { const same = back.part; for (let i = 0; i < tails.length - 1; i++) { const [x, y, r] = tails[i], [u, v, q] = tails[i + 1]; back.part = same; back.limb(h[0] + x, ty(y, r), r * k, h[0] + u, ty(v, q), q * k, col); } }
+  const legs = (Q, [k, f], col, foot) => { Q.limb(...h, th, ...k, sh + .5, col); Q.limb(...k, sh + .3, ...f, sh - .5, col); const toe = go(f, foot, 4.5); Q.limb(...f, 2.1, ...toe, 1.8, C.white); };
   const l1 = leg(p.l, p.L), l2 = p.l2 || p.L2 ? leg(p.l2, p.L2) : l1, a1 = arm(p.a, p.r, p.A), a2 = p.a2 || p.r2 || p.A2 ? arm(p.a2, p.r2, p.A2) : a1;
   const f1 = p.f ?? 0, f2 = p.f2 ?? (p.l2 || p.L2 ? 0 : f1), d = l2 === l1 ? 1.6 : 0, e = a2 === a1 ? 1.6 : 0;
   legs(P, l2.map(([x, y]) => [x + d, y - (d ? .6 : 0)]), far, f2);
@@ -125,12 +125,12 @@ function side(p, g, back, P, front) {
   const belly = go(m, fwd, body * .45); P.limb(...go(belly, p.t, -5), 2, ...go(belly, p.t, 5), 2.4, C.cream);
   P.limb(...go(h, p.t, -1), 5.2, ...go(h, p.t, 2.5), 5.1, C.beam);
   P.limb(...h, th + .5, ...mid(h, l1[0], .42), th + .2, C.beam);
-  { const [k, f] = l1; P.limb(...mid(h, k, .42), th - .1, ...k, sh + .5, C.fur); P.limb(...k, sh + .3, ...f, sh - .5, C.fur); P.limb(...f, 2, ...go(f, f1, 4.5), 1.7, C.furD); }
+  { const [k, f] = l1; P.limb(...mid(h, k, .42), th - .1, ...k, sh + .5, C.fur); P.limb(...k, sh + .3, ...f, sh - .5, C.fur); P.limb(...f, 2.1, ...go(f, f1, 4.5), 1.8, C.white); }
   // 頭：臉朝 n，頭頂朝 n+90
   const c = go(go(s, p.t, 7.5), n, 1.5), at = (u, v) => go(go(c, n, u), n + 90, v);
-  P.ell(...at(-3, 7.6), 2.6, 2.6, C.furD); P.ell(...c, 8, 7.6, C.fur); P.ell(...at(5, -2.2), 4.2, 3.6, C.cream);
-  P.ell(...at(-2.4, 7), 3, 3, C.fur);
-  const eye = at(3.4, 1.6), nose = at(8.6, -1); P.dots([[eye[0], eye[1]], [eye[0], eye[1] - 1], [eye[0] - 1, eye[1]], [eye[0] - 1, eye[1] - 1], [nose[0], nose[1]], [nose[0] - 1, nose[1]]], C.ink); P.dots([at(1.6, -2.6)], C.blush);
+  P.svg(ear(at, -6.4, -4.4, -1.6), C.furD); P.ell(...c, 8, 7.6, C.fur); P.ell(...at(5, -2.2), 4.2, 3.6, C.cream);
+  P.svg(ear(at, -5, -2.4, .8), C.fur);
+  P.eye(...at(3.2, 1.4), 1.35); P.spot(...at(8.8, -.9), 1.15, C.ink); P.spot(...at(1.4, -2.8), 1.1, C.blush);
   // 近的手
   P.ell(...s, up + 1 + g.shoulder, up + 1 + g.shoulder, C.fur); P.limb(...s, up + .3, ...a1[0], up * .95, C.fur); P.limb(...a1[0], up * .9, ...a1[1], fo, C.fur); P.ell(...a1[1], 2.6, 2.6, C.fur);
   pt.hand = a1[1]; pt.foot = l1[1]; pt.fa = f1; pt.s = s; pt.h = h;
@@ -142,15 +142,16 @@ function front(p, g, back, P) {
   const S = go(hip, 90 - b, T - 1), sw = 7.5 + 1.8 * g.back + 1.2 * g.shoulder, sh = m => { const q = go(S, -b, m * sw); return q; };
   const up = 2.6 + 1.4 * g.arms, fo = 2.2 + .8 * g.arms, th = 3.8 + 1.6 * g.legs, ck = 2.8 + .9 * g.legs, hands = [];
   // 尾巴在後面
-  back.part++; for (const [x, y, r] of [[8, 2, 4], [15, 0, 5.5], [20, -7, 6.5], [20, -16, 6.5], [15, -22, 4.5]]) back.ell(hip[0] + x, Math.min(FLOOR - r, hip[1] + y), r, r, C.furD);
+  const tails = [[4, 2, 3.4], [13, 1, 5.2], [20, -6, 6.4], [21, -16, 6.4], [15, -23, 4.6]], ty = (y, r) => Math.min(FLOOR - r, hip[1] + y);
+  for (const [k, col] of [[1, C.furD], [.42, C.fur]]) { const same = back.part; for (let i = 0; i < tails.length - 1; i++) { const [x, y, r] = tails[i], [u, v, q] = tails[i + 1]; back.part = same; back.limb(hip[0] + x, ty(y, r), r * k, hip[0] + u, ty(v, q), q * k, col); } }
   for (const m of [-1, 1]) {
-    if (sit) { const k = [X + m * (p.knee ?? 7), hip[1] + 4], f = [X + m * (p.knee ?? 6.5), p.kneel ? hip[1] + 5 : FLOOR - 3]; P.limb(X + m * 4, hip[1], th, ...k, th - .2, C.beam); if (!p.kneel) { P.limb(...k, ck + .4, ...f, ck - .5, C.fur); P.ell(f[0] + m, FLOOR - 1.6, 3.6, 2, C.furD); } }
-    else { const L = p.L || [-84, -90], A = a => (m > 0 ? a : 180 - a), k = go([X + m * 3.6, hip[1]], A(L[0]), THIGH - 1), f = go(k, A(L[1]), p.tuck ? 4 : SHANK - 1); P.limb(X + m * 3.6, hip[1], th, ...k, ck + .5, C.fur); P.limb(...k, ck + .4, ...f, ck - .5, C.fur); P.ell(f[0] + m, f[1] + 1.4, 3.6, 2, C.furD); P.limb(X + m * 3.6, hip[1], th + .5, ...mid([X + m * 3.6, hip[1]], k, .4), th + .2, C.beam); }
+    if (sit) { const k = [X + m * (p.knee ?? 7), hip[1] + 4], f = [X + m * (p.knee ?? 6.5), p.kneel ? hip[1] + 5 : FLOOR - 3]; P.limb(X + m * 4, hip[1], th, ...k, th - .2, C.beam); if (!p.kneel) { P.limb(...k, ck + .4, ...f, ck - .5, C.fur); P.ell(f[0] + m, FLOOR - 1.6, 3.8, 2.2, C.white); } }
+    else { const L = p.L || [-84, -90], A = a => (m > 0 ? a : 180 - a), k = go([X + m * 3.6, hip[1]], A(L[0]), THIGH - 1), f = go(k, A(L[1]), p.tuck ? 4 : SHANK - 1); P.limb(X + m * 3.6, hip[1], th, ...k, ck + .5, C.fur); P.limb(...k, ck + .4, ...f, ck - .5, C.fur); P.ell(f[0] + m, f[1] + 1.4, 3.8, 2.2, C.white); P.limb(X + m * 3.6, hip[1], th + .5, ...mid([X + m * 3.6, hip[1]], k, .4), th + .2, C.beam); }
   }
   P.part++; const q = P.part, keep = f => { P.part = q - 1; f(); };
   keep(() => P.limb(...S, 6.6 + 1.6 * g.back, ...hip, 5.4, C.fur));
   P.ell(...go(mid(S, hip, .55), 0, 0), 4.4, lean ? 4 : 6.4, C.cream); P.limb(X - 3, hip[1], 4.6, X + 3, hip[1], 4.6, C.beam);
-  const head = () => { const c = lean ? go(S, -90, 5) : go(S, 90 - b, 9), at = (u, v) => go(go(c, -b, u), 90 - b, v); for (const m of [-1, 1]) P.ell(...at(m * 5.6, 6.4), 3, 3.4, C.fur); P.ell(...c, 8.6, 7.4, C.fur); P.part++; const w = P.part; for (const m of [-1, 1]) { P.part = w - 1; P.ell(...at(m * 3.2, -2.6), 4.2, 3.4, C.cream); } for (const m of [-1, 1]) { const e = at(m * 4, 1); P.dots([[e[0], e[1]], [e[0] - 1, e[1]], [e[0], e[1] - 1], [e[0] - 1, e[1] - 1]], C.ink); } const z = at(0, -1.6); P.dots([[z[0], z[1]], [z[0] - 1, z[1]]], C.ink); };
+  const head = () => { const c = lean ? go(S, -90, 5) : go(S, 90 - b, 9), at = (u, v) => go(go(c, -b, u), 90 - b, v); for (const m of [-1, 1]) { P.svg(ear(at, m * 2, m * 7.6, m * 7.8, 2.4), C.fur); P.svg(ear(at, m * 4.2, m * 7.2, m * 7, 4.2, 10.4), C.pink); } P.ell(...c, 8.6, 7.4, C.fur); P.part++; const w = P.part; for (const m of [-1, 1]) { P.part = w - 1; P.ell(...at(m * 3.2, -2.6), 4.2, 3.4, C.cream); } for (const m of [-1, 1]) { P.eye(...at(m * 4, .9), 1.35); P.spot(...at(m * 6, -2.4), 1, C.blush); } P.spot(...at(0, -1.7), 1.05, C.ink); };
   const arms = () => { for (const m of [-1, 1]) {
     const s = sh(m); let e, w;
     if (p.p || p.q) [e, w] = ik(s, p.q ? [X + m * p.q[0], p.q[1]] : [X + m * p.p[0], p.p[1] + y0], UP, FORE, m); else { const A = p.A || [-80, -84], f = a => (m > 0 ? a : 180 - a) - b; e = go(s, f(A[0]), UP); w = go(e, f(A[1]), FORE); }
@@ -160,7 +161,7 @@ function front(p, g, back, P) {
   return { hands, hip, S, X };
 }
 
-const line = (Q, x0, y0, x1, y1, col) => { Q.part++; const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1; for (let i = 0; i <= n; i++) Q.set(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), col); };
+const line = (Q, x0, y0, x1, y1, col) => Q.line(`M${x0} ${y0}L${x1} ${y1}`, 1, col);
 const plate = (Q, [x, y], r) => { Q.ell(x, y, r, r, C.red); Q.ell(x, y, r * .55, r * .55, mix(C.red, C.ink, .28)); Q.ell(x, y, 1.6, 1.6, C.steel); };
 const bell = (Q, [x, y]) => { for (const d of [-4, 3]) Q.rect(Math.round(x) + d, Math.round(y) - 3, 2, 6, C.black); Q.rect(Math.round(x) - 2, Math.round(y) - 1, 5, 2, C.steel); };
 // 器材：畫在松鼠後面（B）或前面（F）
@@ -199,11 +200,11 @@ const flat = { chest: .25, back: .25, legs: .25, shoulder: .25, arms: .25, core:
 // t：從動作開始算的秒數；g：使用者松鼠的體格
 export function drawDemo(ctx, m, t, g = flat) {
   const p = POSES[m], { w, h } = SIZE, css = c => `rgb(${c})`;
-  ctx.fillStyle = css(p.top ? C.floor : C.wall); ctx.fillRect(0, 0, w, FLOOR); ctx.fillStyle = css(C.floor); ctx.fillRect(0, FLOOR, w, h - FLOOR); if (!p.top) { ctx.fillStyle = css(C.floorD); ctx.fillRect(0, FLOOR, w, 1); }
-  const pose = p.c ? p.c(t) : blend(p.a, p.b, phase(p, t)), T = new Pix(w, h), B = new Pix(w, h), M = new Pix(w, h), F = new Pix(w, h);
+  ctx.fillStyle = css(p.top ? C.floor : C.wall); ctx.fillRect(0, 0, w, FLOOR); ctx.fillStyle = css(C.floor); ctx.fillRect(0, FLOOR, w, h - FLOOR); if (!p.top) { ctx.fillStyle = css(C.floorD); ctx.fillRect(0, FLOOR, w, .8); }
+  const pose = p.c ? p.c(t) : blend(p.a, p.b, phase(p, t)), T = new Pix(), B = new Pix(), M = new Pix(), F = new Pix();
   const pt = (p.v === 'f' ? front : side)(pose, g, T, M, F);
   gear(p.g, pt, B, F, pose);
-  for (const l of [B, T, M, F]) l.paint(ctx, 0, 0, C.ink);
+  for (const l of [B, T, M, F]) l.paint(ctx, 0, 0);
 }
 export const MOVES = Object.keys(POSES);
 // 名字不同但動起來一樣的動作，共用一個示範

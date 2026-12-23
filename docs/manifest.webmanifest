@@ -1,7 +1,7 @@
 {
   "name": "健好就瘦 GYMNUT",
   "short_name": "健好就瘦",
-  "description": "看重訓室人潮、跟著松鼠練、記訓練和飲食，跟朋友一起打魔王。",
+  "description": "看重訓室人潮、練一次蓋一棟松鼠鎮的房子、跟著松鼠練、記訓練和飲食。",
   "lang": "zh-Hant-TW",
   "start_url": "./",
   "scope": "./",
@@ -9,8 +9,96 @@
   "background_color": "#5A2875",
   "theme_color": "#5A2875",
   "icons": [
-    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "orientation": "portrait",
+  "categories": [
+    "health",
+    "fitness",
+    "sports"
+  ],
+  "shortcuts": [
+    {
+      "name": "記一組",
+      "url": "./#pad",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "看人潮",
+      "url": "./#crowd",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "記一餐",
+      "url": "./#body",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/shot-1.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "松鼠鎮：練一次，蓋一棟"
+    },
+    {
+      "src": "icons/shot-2.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "記一組：按數字就好"
+    },
+    {
+      "src": "icons/shot-3.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "重訓室現在幾個人、什麼時候最空"
+    },
+    {
+      "src": "icons/shot-4.webp",
+      "sizes": "824x1830",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "松鼠示範每個動作"
+    },
+    {
+      "src": "icons/shot-5.webp",
+      "sizes": "1600x900",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "電腦上也能逛松鼠鎮"
+    }
   ]
 }

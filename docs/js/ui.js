@@ -14,6 +14,16 @@ const ICONS = {
   sound: 'M4 9.5v5h3.4l4.6 4v-13l-4.6 4zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8',
   mute: 'M4 9.5v5h3.4l4.6 4v-13l-4.6 4zM16 9.6l4.8 4.8M20.8 9.6 16 14.4',
   code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.6 6v12M20.4 6v12',
+  pen: 'M12 5v14M5 12h14',
+  ok: 'M4.5 12.8 9.8 18 19.5 6.8',
+  del: 'M8.6 5.5h10.6A1.8 1.8 0 0 1 21 7.3v9.4a1.8 1.8 0 0 1-1.8 1.8H8.6L3 12zM11.4 9.6l4.8 4.8M16.2 9.6l-4.8 4.8',
+  down: 'M5.5 9.2 12 15.6l6.5-6.4',
+  info: 'M6 4h12a1.6 1.6 0 0 1 1.6 1.6v12.8A1.6 1.6 0 0 1 18 20H6a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 6 4zM8.4 9h7.2M8.4 13h7.2M8.4 16.6h4',
+  merge: 'M6 20v-4.2L12 10l6 5.8V20M12 10V3.6M8.6 7 12 3.6 15.4 7',
+  move: 'M12 3.4v17.2M3.4 12h17.2M9.4 6 12 3.4 14.6 6M9.4 18l2.6 2.6 2.6-2.6M6 9.4 3.4 12 6 14.6M18 9.4l2.6 2.6-2.6 2.6',
+  book: 'M12 6.4C10 4.8 7.4 4.2 4 4.4v14c3.4-.2 6 .4 8 2 2-1.6 4.6-2.2 8-2v-14c-3.4-.2-6 .4-8 2zM12 6.4v14',
+  play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.2 8.6v6.8l5.4-3.4z',
+  follow: 'M12.6 5.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8zM7 11l3.6-2.8 3.2 1.6 2 2.6h3M12.4 9.6l-1.6 5 3.4 2.6.6 4.6M10.6 15.2 8.8 19H5',
   photo: 'M4.8 7.8h2.8L9 5.4h6l1.4 2.4h2.8A1.8 1.8 0 0 1 21 9.6v8a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.6v-8a1.8 1.8 0 0 1 1.8-1.8zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
 };
 const NUT = 'M118 290C124 366 172 414 228 428C243 432 249 442 256 462C263 442 269 432 284 428C340 414 388 366 394 290Z', CAP = 'M88 238C88 184 160 158 256 158C352 158 424 184 424 238C424 262 410 272 390 272H122C102 272 88 262 88 238Z', GRIP = 'M176 186C146 140 146 66 206 66H306C366 66 366 140 336 186';
@@ -30,22 +40,26 @@ export const beep = (times = 2, pitch = 880) => { if (!audio) return; for (let k
 export const speak = text => { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW'; u.rate = 1.15; speechSynthesis.speak(u); };
 export const quiet = () => window.speechSynthesis?.cancel();
 
+// 語音記組：瀏覽器內建的語音辨識，沒有就不顯示按鈕
+export const Voice = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const listen = () => new Promise((ok, no) => { const r = new Voice(); r.lang = 'zh-TW'; r.maxAlternatives = 4; r.onresult = e => ok([...e.results[0]].map(a => a.transcript)); r.onerror = e => no(e.error); r.onend = () => no('no-speech'); r.start(); });
+export const DEAF = { 'not-allowed': '要允許使用麥克風才能用說的', 'service-not-allowed': '這個版本的瀏覽器不能語音輸入，改用 Safari 或 Chrome 直接打開', network: '語音辨識要有網路', 'no-speech': '沒聽到聲音，再按一次' };
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-// 用 canvas 跑低幀率像素動畫；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
-export function Pixels({ h, scale, minW, maxW, draw, deps, label, live, every = 120 }) {
+// 會動的插圖。w、h 是畫的單位，實際大小跟著版面，多大都清楚；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
+export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
   const ref = useRef();
   useEffect(() => {
-    const cv = ref.current, ctx = cv.getContext('2d', { willReadFrequently: true });
-    let raf, last = -1e9, dirty = true;
-    const fit = () => { if (!cv.clientWidth) return; const w = Math.max(minW, Math.min(maxW, Math.round(cv.clientWidth / scale))); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } dirty = true; };
-    const ro = new ResizeObserver(fit); ro.observe(cv); fit();
+    const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true;
+    const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
+    const ro = new ResizeObserver(fit); ro.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; });
     const still = () => calm.matches && !live;
     const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !cv.clientWidth || (still() ? !dirty : t - last < every)) return;   // 看不到就不畫，省電
-      last = t; dirty = false; draw(ctx, cv.width, h, still() ? .4 : t / 1000); };
+      last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); draw(ctx, w, h, still() ? .4 : t / 1000); };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, deps);
-  return html`<canvas ref=${ref} role="img" aria-label=${label}></canvas>`;
+  return html`<canvas ref=${ref} style=${`aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
 }
 
 // 每 10% 套一片槓片，由重到輕：紅、藍、黃、綠、白
@@ -62,11 +76,11 @@ export function Step({ label, value, onChange, step = 1, min = 0, max = 600 }) {
   </div><small>${label}</small></div>`;
 }
 
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, cls = '', side, children }) {
   const ref = useRef();
   useEffect(() => { ref.current.showModal(); }, []);
-  return html`<dialog ref=${ref} onClose=${onClose} onClick=${e => e.target === ref.current && ref.current.close()} aria-label=${title}><div>
-    <div class="row between"><h2>${title}</h2><button class="btn alt" onClick=${() => ref.current.close()}>關閉</button></div>${children}</div></dialog>`;
+  return html`<dialog ref=${ref} onClose=${onClose} onClick=${e => e.target === ref.current && ref.current.close()} aria-label=${title} class=${cls}><div>
+    <div class="row"><h2 class="grow">${title}</h2>${side}<button class="btn alt" onClick=${() => ref.current.close()}>關閉</button></div>${children}</div></dialog>`;
 }
 
 const path = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');

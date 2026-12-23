@@ -2,15 +2,14 @@
 import { html, useMemo, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
-import { HERO, room, scene } from './sprite.js';
+import { picture as town } from './map.js';
 import { SetBars } from './ui.js';
 
 const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 async function picture(st, r, title, g, gear, best) {
-  const cv = canvas(1080, 1350), x = cv.getContext('2d'), w = 216, h = 118, px = canvas(w, h), logo = new Image();
-  scene(px.getContext('2d', { willReadFrequently: true }), room(w, h, 10), w, h, 0, { x: Math.round(w / 2 - HERO.w / 2 + 4), g, gear }, .4);
-  x.imageSmoothingEnabled = false; x.drawImage(px, 0, 0, 1080, 590); x.imageSmoothingEnabled = true;
+  const cv = canvas(1080, 1350), x = cv.getContext('2d'), px = canvas(1080, 590), y = px.getContext('2d'), logo = new Image();
+  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), n: 0, word: '健好就瘦', me: { g, gear, name: st.name || '松鼠' } }); x.drawImage(px, 0, 0);
   x.fillStyle = '#FFF0D6'; x.fillRect(0, 590, 1080, 760);
   const text = (t, X, Y, size, color = '#2A2140', align = 'left') => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, 1080 - 144); };
   await document.fonts.load('700 60px GoRound', title).catch(() => {});

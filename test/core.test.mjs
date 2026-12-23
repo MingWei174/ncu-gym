@@ -253,6 +253,42 @@ test('條碼：模糊、雜訊、陰影都讀得出來，亂的不會讀出假�
   assert.equal(C.eanOk('4710088412340'), false);
 });
 
+test('松鼠鎮：一天一個部位蓋一棟，組數越多越高，刪掉紀錄就拆掉', () => {
+  const s = C.settle(st({ sessions: [ses(0, [set('bench'), set('squat'), set('squat'), set('squat'), set('squat')]), ses(1, times(8, () => set('bench')))] }));
+  const list = C.town(s), of = p => list.filter(b => b.part === p).map(b => b.lv);
+  assert.deepEqual(of('chest').sort(), [1, 3]); assert.deepEqual(of('legs'), [2]);
+  assert.equal(new Set(list.map(b => b.at)).size, 3); assert.ok(list.every(b => b.at < 3), '蓋在最近的空地');
+  s.sessions.pop(); C.settle(s); assert.equal(C.town(s).length, 2); assert.equal(Object.keys(s.town.at).length, 2);
+});
+
+test('松鼠鎮：同部位同等級才能合成，可以拆開，刪掉其中一天也不會壞', () => {
+  const s = C.settle(st({ sessions: times(4, (_, i) => ses(i, [set('bench')])).concat(ses(5, [set('squat')])) }));
+  const [a, b, c, d] = C.town(s).filter(x => x.part === 'chest').map(x => x.k), leg = C.town(s).find(x => x.part === 'legs').k;
+  assert.equal(C.merge(s, a, leg), false); assert.equal(C.merge(s, a, a), false);
+  assert.ok(C.merge(s, a, b)); assert.equal(C.merge(s, a, c), false, '2 級不能跟 1 級合');
+  assert.ok(C.merge(s, c, d)); assert.ok(C.merge(s, c, a));
+  let one = C.town(s).filter(x => x.part === 'chest'); assert.deepEqual([one.length, one[0].lv, one[0].from.length], [1, 3, 4]);
+  const back = C.readBackup(JSON.stringify(s)); assert.deepEqual(back.town, s.town);
+  s.sessions = s.sessions.filter(x => C.ymd(x.start) !== c.split('|')[0]); C.settle(s);
+  one = C.town(s).filter(x => x.part === 'chest'); assert.equal(one.reduce((n, x) => n + x.from.length, 0), 3); assert.ok(one.every(x => Number.isInteger(x.at)));
+  C.split(s, one[0].k); assert.equal(C.town(s).filter(x => x.part === 'chest').length, 3);
+  assert.equal(C.mergeAll(s), 1); s.town.into = { [a]: b, [b]: a }; C.town(s);   // 繞圈的壞資料不會當機
+});
+
+test('松鼠鎮：蛋白質吃夠長一棵樹，之後目標變高也留著；搬家會交換', () => {
+  const day = C.ymd(), s = st({ inbody: [{ date: '2026-12-01', kg: 60 }], food: { [day]: { items: [{ name: '雞胸', p: 100 }] } }, sessions: [ses(1, [set('bench')])] });
+  C.settle(s); assert.deepEqual(C.town(s).map(b => b.part).sort(), ['chest', 'tree']);
+  s.inbody.push({ date: '2026-12-20', kg: 90 }); C.settle(s); assert.equal(C.town(s).length, 2);
+  const [x, y] = C.town(s), was = [x.at, y.at]; C.move(s, x.k, y.at); assert.deepEqual([s.town.at[x.k], s.town.at[y.k]], [was[1], was[0]]);
+  s.food[day].items = []; C.settle(s); assert.equal(C.town(s).length, 1);
+});
+
+test('隨手記：三小時內算同一次，隔太久或跨天就另外開', () => {
+  const s = st(), t0 = +new Date('2026-12-23T18:00'), x = { ex: 'bench', kg: 40, reps: 8 };
+  C.jot(s, x, 12, true, t0); C.jot(s, x, null, false, t0 + 36e5); assert.equal(s.sessions.length, 1); assert.deepEqual([s.sessions[0].sets.length, s.sessions[0].crowd, s.sessions[0].quiet], [2, 12, true]);
+  C.jot(s, x, null, false, t0 + 6 * 36e5 - 1); assert.equal(s.sessions.length, 2); C.jot(s, x, null, false, t0 + 6 * 36e5 + 1); assert.equal(s.sessions.length, 3);
+});
+
 test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
   const s = st({ name: '阿松', sessions: [ses(0, [set('bench')])], inbody: [{ date: '2026-12-01', kg: 70, smm: 32, pbf: 20, bmr: null }] });
   const r = C.readBackup(JSON.stringify(s));

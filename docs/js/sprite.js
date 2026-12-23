@@ -1,204 +1,129 @@
-// 像素繪圖：角色、健身房場景、魔王。全部用程式畫，沒有圖檔。
+// 角色和魔王：全部用程式畫，沒有圖檔。單位是「格」，畫多大都清楚。
 
-const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-// ---------- 小畫布：每一格記「顏色」和「屬於哪個部位」，最後統一加陰影和描邊 ----------
+// ---------- 小畫布：先記下每個形狀屬於哪個部位，最後一起畫，部位之間才有清楚的邊 ----------
 export class Pix {
-  constructor(w, h) { this.w = w; this.h = h; this.c = new Array(w * h); this.p = new Uint8Array(w * h); this.part = 0; }
-  set(x, y, col) {
-    x |= 0; y |= 0;
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    this.c[y * this.w + x] = col; this.p[y * this.w + x] = this.part;
-  }
-  shape(x0, y0, x1, y1, inside, col) {
-    this.part++;
-    for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) if (inside(x + .5, y + .5)) this.set(x, y, col);
-  }
-  ell(cx, cy, rx, ry, col) { this.shape(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, col); }
+  constructor() { this.part = 0; this.list = []; }
+  add(path, col, line = 0) { this.list.push({ path, col, line, part: ++this.part }); }
+  ell(x, y, rx, ry, col, turn = 0) { const p = new Path2D(); p.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), turn, 0, 7); this.add(p, col); }
   // 一端粗一端細的膠囊形，拿來畫手腳
   limb(x0, y0, r0, x1, y1, r1, col) {
-    const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, R = Math.max(r0, r1);
-    this.shape(Math.min(x0, x1) - R, Math.min(y0, y1) - R, Math.max(x0, x1) + R, Math.max(y0, y1) + R, (x, y) => {
-      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L));
-      return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= r0 + (r1 - r0) * t;
-    }, col);
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    if (d <= Math.abs(r0 - r1)) return r0 > r1 ? this.ell(x0, y0, r0, r0, col) : this.ell(x1, y1, r1, r1, col);
+    const p = new Path2D(), a = Math.atan2(y1 - y0, x1 - x0), k = Math.acos((r0 - r1) / d);
+    p.arc(x0, y0, r0, a + k, a - k + 2 * Math.PI); p.arc(x1, y1, r1, a - k, a + k); p.closePath(); this.add(p, col);
   }
-  rect(x, y, w, h, col) { this.part++; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, col); }
-  dots(list, col) { for (const [x, y] of list) { const i = (y | 0) * this.w + (x | 0); if (this.c[i]) this.c[i] = col; } }
-  paint(ctx, ox, oy, line) {
-    const { w, h, c, p } = this, img = ctx.getImageData(ox, oy, w, h), d = img.data;
-    const at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : c[y * w + x] ? p[y * w + x] : 0;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x; let col = c[i];
-      if (col) {
-        const me = p[i], up = at(x, y - 1), dn = at(x, y + 1), rt = at(x + 1, y);
-        if (up !== me && up < me) col = mix(col, [255, 255, 255], .28);
-        else if ((dn !== me && dn < me) || (rt !== me && rt < me)) col = mix(col, line, .32);
-      } else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) col = line;
-      else continue;
-      d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255;
+  rect(x, y, w, h, col, r = Math.min(w, h) * .3) { const p = new Path2D(); p.roundRect(x, y, w, h, r); this.add(p, col); }
+  svg(d, col) { this.add(new Path2D(d), col); }
+  line(d, w, col) { this.add(new Path2D(d), col, w); }          // 線條：嘴巴、肌肉線
+  spot(x, y, r, col) { this.ell(x, y, r, r, col); this.list.at(-1).bare = 1; }   // 小點：不描邊
+  eye(x, y, r = 1.7) { this.ell(x, y, r, r * 1.24, C.ink); this.list.at(-1).bare = 1; this.spot(x - r * .3, y - r * .45, r * .42, C.white); }
+  paint(ctx, ox, oy) {
+    const css = c => `rgb(${c})`, { list } = this;
+    ctx.save(); ctx.translate(ox, oy); ctx.lineJoin = ctx.lineCap = 'round';
+    for (let i = 0, j; i < list.length; i = j) {
+      for (j = i; j < list.length && list[j].part === list[i].part; j++);
+      const same = list.slice(i, j);
+      for (const s of same) if (!s.line && !s.bare) { ctx.strokeStyle = css(mix(s.col, C.ink, .36)); ctx.lineWidth = 1.1; ctx.stroke(s.path); }
+      for (const s of same) { if (s.line) { ctx.strokeStyle = css(s.col); ctx.lineWidth = s.line; ctx.stroke(s.path); } else { ctx.fillStyle = css(s.col); ctx.fill(s.path); } }
     }
-    ctx.putImageData(img, ox, oy);
+    ctx.restore();
   }
 }
 
-const C = Object.fromEntries(Object.entries({
-  fur: '#B8713A', furD: '#8E4F25', cream: '#F3DDB8', ink: '#2A2140', white: '#FFFFFF', blush: '#E58F6B',
+export const C = Object.fromEntries(Object.entries({
+  fur: '#C07A40', furD: '#8E5228', cream: '#FAE6C8', ink: '#2A2140', white: '#FFFFFF', blush: '#F0A287', pink: '#EBA48C',
   beam: '#7A3B9A', beamD: '#5A2875', wall: '#E9E4F1', wallD: '#D5CDE3', floor: '#6C97BA', floorL: '#83ABCB', floorD: '#5A84A6',
-  red: '#D4402F', blue: '#2D6CC0', yellow: '#E8B21E', green: '#2F9455', steel: '#9AA0B2', steelD: '#5E6377', black: '#35304A',
+  red: '#E2574C', blue: '#2D6CC0', yellow: '#F2B632', green: '#2F9455', steel: '#A9AFC0', steelD: '#6A7086', black: '#3C3654',
 }).map(([k, v]) => [k, rgb(v)]));
 
 export const HERO = { w: 84, h: 74 };
 
-// g：各部位 0~1 的成長程度；gear：已解鎖的裝備；t：秒。回傳兩層：後面（披風、尾巴）和身體
+// g：各部位 0 到 1 的成長程度；gear：已解鎖的裝備；t：秒。回傳兩層：後面（披風、尾巴）和身體
 export function hero(g, gear = [], t = 0) {
-  const B = new Pix(HERO.w, HERO.h), P = new Pix(HERO.w, HERO.h), X = 36;
-  const b = Math.sin(t * 2.6) > 0 ? 1 : 0;             // 呼吸
-  const sw = Math.round(Math.sin(t * 1.3) * 1.5);      // 尾巴晃動
-  const lat = 10 + 5 * g.back, sx = lat + 2 + 1.5 * g.shoulder, sy = 34 - b;
-  const arm = 3 + 2.4 * g.arms, el = sx + 8 + 2 * g.arms;
-
-  const tail = [[48, 59, 6], [57, 57, 8], [65, 50, 9.5], [68 + sw, 39, 10.5], [66 + sw * 1.5, 27, 10], [60 + sw * 2, 17, 8], [54 + sw * 2, 13, 5]];
-  for (const [x, y, r] of tail) { B.part = 0; B.ell(x, y, r, r, C.furD); }
-  for (let i = 1; i < 5; i++) { B.part = 1; const [x, y, r] = tail[i], [u, v, q] = tail[i + 1]; B.limb(x, y, r * .42, u, v, q * .42, C.fur); }
-  if (gear.includes('cape')) B.shape(X - 22, 32, X + 22, 69, (x, y) => Math.abs(x - X) < 12 + (y - 32) * .26 + Math.sin(t * 2 + y / 6) * .8, C.red);
-  // 腿
-  const th = 4.4 + 3 * g.legs, cf = 3.2 + 1.8 * g.legs, hip = 5 + 2.2 * g.legs, foot = 8 + 3.4 * g.legs;
+  const B = new Pix(), P = new Pix(), X = 36, b = (1 + Math.sin(t * 2.6)) / 2, w = Math.sin(t * 1.3) * 1.8;   // 呼吸、尾巴晃動
+  const lat = 9.4 + 4.6 * g.back, sx = lat + 1.6 + 1.5 * g.shoulder, sy = 35 - b * .8, arm = 3 + 2.3 * g.arms, el = sx + 7.6 + 2 * g.arms;
+  // 尾巴：一大團，尖端往外捲
+  B.svg(`M41 60C51 71 73 68 78 51C${82 + w} 35 ${78 + w} 14 ${61 + w} 10C${51 + w} 8 ${46 + w} 16 ${50 + w} 21.5C${54 + w} 25.5 ${58 + w} 22 ${61 + w * .6} 27C65 35 63 45 55 49C48 51.5 42 54 41 60Z`, C.furD);
+  B.line(`M52 60C64 61 71 53 ${71.5 + w * .4} 42C${72.5 + w} 29 ${68 + w} 18 ${59 + w} 16`, 6.4, C.fur);
+  if (gear.includes('cape')) { const k = Math.sin(t * 2) * 1.4; B.svg(`M${X - 11} 33H${X + 11}C${X + 18} 46 ${X + 22 + k} 58 ${X + 21 + k} 69Q${X + 14} 66.5 ${X + 8} 69.5T${X - 6} 69T${X - 21 + k} 69C${X - 22 + k} 58 ${X - 18} 46 ${X - 11} 33Z`, C.red); }
+  // 腿、球鞋
+  const th = 4.6 + 2.8 * g.legs, cf = 3.3 + 1.7 * g.legs, hip = 5 + 2.2 * g.legs, foot = 7.6 + 3.2 * g.legs;
   for (const s of [-1, 1]) {
-    P.limb(X + s * hip, 55, th, X + s * foot, 62, cf + .6, C.fur);
-    P.limb(X + s * foot, 62, cf + .4, X + s * foot, 67, cf - .6, C.fur);
-    P.ell(X + s * (foot + 1), 70, 5, 2.6, C.furD);
+    P.limb(X + s * hip, 55, th, X + s * foot, 62, cf + .6, C.fur); const q = P.part; P.part = q - 1; P.limb(X + s * foot, 62, cf + .5, X + s * foot, 67, cf - .5, C.fur);
+    P.svg(`M${X + s * (foot - 4)} 71.6V68.4Q${X + s * (foot - 3.6)} 66 ${X + s * foot} 66Q${X + s * (foot + 6.6)} 67 ${X + s * (foot + 6.6)} 71.6Z`, C.white); P.line(`M${X + s * (foot - 3.6)} 71.6H${X + s * (foot + 6.2)}`, 1.7, C.yellow);
   }
   // 身體：背越寬越像倒三角
-  P.limb(X, 40 - b, lat, X, 52, 7.6 + g.core, C.fur);
-  P.ell(X, 47, 5.6 + 1.2 * g.core, 9, C.cream);
+  P.limb(X, 40.5 - b * .8, lat, X, 52, 7.8 + g.core, C.fur); P.ell(X, 48, 5.8 + 1.2 * g.core, 9, C.cream); P.list.at(-1).bare = 1;
   // 短褲
-  P.limb(X - 4, 54, 4.6 + g.legs, X + 4, 54, 4.6 + g.legs, C.beam);
-  for (const s of [-1, 1]) P.limb(X + s * hip, 55, th + .5, X + s * (hip + 1.4), 58, th + .3, C.beam);
-  P.dots([54, 55, 56, 57, 58, 59, 60, 61, 62].map(y => [X, y]), C.beamD);
-  if (gear.includes('belt')) { P.rect(X - 9, 48, 18, 4, C.black); P.rect(X - 2, 48, 4, 4, C.yellow); }
-  // 胸
-  const cw = 3.6 + 3 * g.chest, ch = 2.6 + 2.4 * g.chest;
-  for (const s of [-1, 1]) P.ell(X + s * (cw * .92), 38 - b, cw, ch, mix(C.fur, C.cream, .45));
-  // 腹肌線條
-  if (g.core > .15 && !gear.includes('belt')) {
-    const ab = mix(C.cream, C.furD, .45), n = g.core > .55 ? 3 : 2;
-    for (let i = 0; i < n; i++) P.dots([-3, -2, 2, 3].map(x => [X + x, 45 + i * 3]), ab);
-    P.dots(Array.from({ length: n * 3 }, (_, i) => [X, 43 + i]), ab);
-  }
+  P.limb(X - 4, 54, 5 + g.legs, X + 4, 54, 5 + g.legs, C.beam); { const q = P.part; for (const s of [-1, 1]) { P.part = q - 1; P.limb(X + s * hip, 55, th + .7, X + s * (hip + 1.5), 59, th + .5, C.beam); } } P.line(`M${X} 55V60.5`, 1, C.beamD);
+  if (gear.includes('belt')) { P.rect(X - 9.6, 48.4, 19.2, 4.4, C.black, 1.6); P.rect(X - 2.4, 47.9, 4.8, 5.4, C.yellow, 1.2); }
+  // 胸、腹肌線
+  const cw = 3.7 + 2.9 * g.chest, ch = 2.6 + 2.3 * g.chest;
+  for (const s of [-1, 1]) P.ell(X + s * cw * .93, 38.8 - b * .8, cw, ch, mix(C.fur, C.cream, .42));
+  if (g.core > .15 && !gear.includes('belt')) { const n = g.core > .55 ? 3 : 2, ab = mix(C.cream, C.furD, .45); P.line(`M${X} 43.6V${43 + n * 3.1}`, .8, ab); for (let i = 0; i < n - 1; i++) P.line(`M${X - 3.6} ${46.4 + i * 3}Q${X} ${47.2 + i * 3} ${X + 3.6} ${46.4 + i * 3}`, .8, ab); }
   // 手臂：秀二頭肌
   for (const s of [-1, 1]) {
-    P.limb(X + s * sx, sy, arm + .4, X + s * el, sy + 1, arm, C.fur);
-    P.ell(X + s * (sx + el) / 2, sy - 1.2 - 1.6 * g.arms - b * .5, 3 + 2.2 * g.arms, 1.6 + 3 * g.arms, C.fur);
-    P.limb(X + s * el, sy + 1, arm * .85, X + s * (el + 1), sy - 9, arm * .72, C.fur);
-    if (gear.includes('wrist')) P.rect(X + s * (el + 1) - 2, sy - 9, 5, 3, C.yellow);
-    P.ell(X + s * (el + .6), sy - 12, 3.4, 3.2, C.fur);
-    P.ell(X + s * sx, sy - .5, 3.6 + 2.8 * g.shoulder, 3.4 + 2.4 * g.shoulder, C.fur);
+    P.limb(X + s * sx, sy, arm + .4, X + s * el, sy + 1, arm, C.fur); const q = P.part;
+    P.part = q - 1; P.ell(X + s * (sx + el) / 2, sy - 1.2 - 1.6 * g.arms - b * .4, 3 + 2.2 * g.arms, 1.6 + 3 * g.arms, C.fur);
+    P.part = q - 1; P.limb(X + s * el, sy + 1, arm * .88, X + s * (el + 1), sy - 9, arm * .76, C.fur);
+    if (gear.includes('wrist')) P.rect(X + s * (el + .9) - arm * .8 - .4, sy - 9.6, arm * 1.6 + .8, 3.4, C.yellow, 1.4);
+    P.ell(X + s * (el + .6), sy - 12.2, 3.7, 3.5, C.fur); P.line(`M${X + s * (el - 1.6)} ${sy - 11.6}Q${X + s * (el + .6)} ${sy - 10.4} ${X + s * (el + 2.4)} ${sy - 11.8}`, .8, C.furD);
+    P.ell(X + s * sx, sy - .3, 3.6 + 2.7 * g.shoulder, 3.5 + 2.3 * g.shoulder, C.fur);
   }
-  // 頭：圓耳朵加一撮毛、鼓臉頰、門牙
-  const hy = 20 - b;
+  // 頭：尖耳朵、瀏海、鼓臉頰、門牙
+  const y = 20.6 - b * .8, full = g.cheek || 0;   // 今天蛋白質吃得越夠，腮幫子越鼓
   for (const s of [-1, 1]) {
-    P.limb(X + s * 9, hy - 10, 1.4, X + s * 11.5, hy - 17, .7, C.furD);
-    P.ell(X + s * 8.6, hy - 8.6, 4.4, 5.2, C.fur); P.ell(X + s * 8.6, hy - 8, 2, 3, C.blush);
+    const e = (a, c) => `${X + s * a} ${y + c * .86}`;
+    P.svg(`M${e(11, -16.4)}Q${e(13.2, -21)} ${e(15.8, -22)}Q${e(16.2, -17)} ${e(14.2, -14)}Z`, C.furD);
+    P.svg(`M${e(3.6, -8)}Q${e(7.4, -17.4)} ${e(12.6, -18.6)}Q${e(16.4, -11)} ${e(12.4, -3)}Z`, C.fur); P.svg(`M${e(7, -9.4)}Q${e(9.2, -14.6)} ${e(12, -15.4)}Q${e(13.6, -10.6)} ${e(11.4, -6)}Z`, C.pink); P.list.at(-1).bare = 1;
   }
-  P.ell(X, hy, 13, 10, C.fur);
-  P.part++; const f = P.part, full = g.cheek || 0;   // 今天蛋白質吃得越夠，腮幫子越鼓
-  for (const s of [-1, 1]) { P.part = f; P.ell(X + s * (5.4 + 2.6 * full), hy + 4.2 + .8 * full, 6.6 + 1.6 * full, 5.2 + 1.8 * full, C.cream); }
-  if (gear.includes('band')) { P.shape(X - 13, hy - 8, X + 13, hy - 4, (x, y) => ((x - X) / 13) ** 2 + ((y - hy) / 10) ** 2 <= 1 && y > hy - 7.4 && y < hy - 3.6, C.red); P.rect(X + 11, hy - 6, 3, 2, C.red); P.rect(X + 13, hy - 5, 2, 4, C.red); }
-  const blink = t % 3.4 > 3.25;
+  P.ell(X, y, 14.2, 11.6, C.fur);
+  P.svg(`M${X - 4} ${y - 10.6}Q${X - 2.4} ${y - 15} ${X + 1.6} ${y - 16}Q${X + .8} ${y - 13.6} ${X + 4.6} ${y - 14}Q${X + 3.4} ${y - 11.6} ${X + 4.2} ${y - 9.6}Q${X} ${y - 8} ${X - 4} ${y - 10.6}Z`, C.furD); P.list.at(-1).bare = 1;
+  const f = P.part; for (const s of [-1, 1]) { P.part = f; P.ell(X + s * (5.4 + 2.8 * full), y + 4.8 + .7 * full, 6.6 + 1.9 * full, 5.2 + 1.9 * full, C.cream); P.list.at(-1).bare = 1; }
+  if (gear.includes('band')) { P.svg(`M${X - 11.4} ${y - 7}Q${X} ${y - 10.6} ${X + 11.4} ${y - 7}L${X + 13.4} ${y - 3.4}Q${X} ${y - 7.4} ${X - 13.4} ${y - 3.4}Z`, C.red); P.svg(`M${X + 12.4} ${y - 5.4}L${X + 18.4} ${y - 7.6}L${X + 17} ${y - 4.6}L${X + 19.4} ${y - 1.4}L${X + 13} ${y - 3.6}Z`, C.red); }
   for (const s of [-1, 1]) {
-    const x = X + s * 6 - (s > 0 ? 1 : 0);
-    if (blink) P.dots([[x - 1, hy + 1], [x, hy + 1], [x + 1, hy + 1]], C.ink);
-    else { P.dots([[x, hy - 2], [x, hy + 2], ...[-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => [x + i, hy + j]))], C.ink); P.dots([[x - 1, hy - 1], [x, hy - 1], [x - 1, hy]], C.white); }
-    P.dots([0, 1].map(i => [X + s * (9 + i) - (s > 0 ? 1 : 0), hy + 4]), C.blush);
+    if (t % 3.4 > 3.26) P.line(`M${X + s * 6.2 - 2} ${y + 1}Q${X + s * 6.2} ${y + 2.4} ${X + s * 6.2 + 2} ${y + 1}`, 1.1, C.ink); else P.eye(X + s * 6.2, y + .8, 2);
+    if (!gear.includes('band')) P.line(`M${X + s * 4.2} ${y - 3.8}L${X + s * 8.2} ${y - 4.6}`, 1.1, C.furD);
+    P.ell(X + s * (9.6 + 1.6 * full), y + 5, 1.9, 1.2, C.blush); P.list.at(-1).bare = 1;
   }
-  P.dots([[X - 1, hy + 2], [X, hy + 2], [X - 2, hy + 2], [X + 1, hy + 2], [X, hy + 3], [X - 1, hy + 3]], C.ink);
-  P.dots([[X - 3, hy + 5], [X - 2, hy + 6], [X - 1, hy + 5], [X, hy + 5], [X + 1, hy + 6], [X + 2, hy + 5]], C.furD);
-  P.dots([[X - 1, hy + 6], [X, hy + 6], [X - 1, hy + 7], [X, hy + 7]], C.white);
+  P.rect(X - 1.5, y + 6.4, 3, 2.9, C.white, .7); P.list.at(-1).bare = 1; P.line(`M${X} ${y + 6.7}V${y + 8.8}`, .4, C.wallD);
+  P.line(`M${X - 3.6} ${y + 5.6}Q${X - 1.8} ${y + 7.6} ${X} ${y + 5.8}Q${X + 1.8} ${y + 7.6} ${X + 3.6} ${y + 5.6}`, .9, C.furD);
+  P.svg(`M${X - 1.9} ${y + 2.9}Q${X} ${y + 2.1} ${X + 1.9} ${y + 2.9}Q${X + 1.4} ${y + 4.9} ${X} ${y + 5.1}Q${X - 1.4} ${y + 4.9} ${X - 1.9} ${y + 2.9}Z`, C.ink); P.list.at(-1).bare = 1;
   return [B, P];
 }
-export const drawHero = (ctx, x, y, g, gear, t) => hero(g, gear, t).forEach(l => l.paint(ctx, x, y, C.ink));
-
-// ---------- 背景人潮：一隻小松鼠 = 重訓室裡的一個人 ----------
-const MINI = ['.f..f....', '.ffff.tt.', 'fEffEfttt', 'fffffftft', '.ffff.tft', 'fssssf.tt', 'fssssf.t.', '.ssss.t..', '.p..p....', '.f..f....'];
-const FUR = ['#B8713A', '#9A6236', '#7D7A86', '#C98B52', '#6E4A33'].map(rgb), SHIRT = ['#D4402F', '#2D6CC0', '#E8B21E', '#2F9455', '#FFFFFF', '#7A3B9A', '#35304A'].map(rgb);
-const css = c => `rgb(${c})`;
-const rand = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const minis = {};   // 每隻只畫一次，之後直接貼圖
-function mini(ctx, x, y, n, t) {
-  const hop = Math.sin(t * (3 + rand(n + 3) * 3) + n) > .55 ? 1 : 0;
-  ctx.drawImage(minis[n * 2 + hop] ||= drawMini(n, hop), x, y - 1);
-}
-function drawMini(n, hop) {
-  const cv = Object.assign(document.createElement('canvas'), { width: 9, height: 12 }), ctx = cv.getContext('2d'), flip = rand(n + 9) > .5;
-  const fur = FUR[Math.floor(rand(n) * FUR.length)], pal = { f: fur, t: mix(fur, C.ink, .3), s: SHIRT[Math.floor(rand(n + 50) * SHIRT.length)], p: C.black, E: C.ink };
-  ctx.fillStyle = 'rgba(42,33,64,.25)'; ctx.fillRect(0, 11, 7, 1);
-  MINI.forEach((row, j) => [...row].forEach((k, i) => { if (k !== '.') { ctx.fillStyle = css(pal[k]); ctx.fillRect(flip ? 8 - i : i, 1 + j - (j < 8 ? hop : 0), 1, 1); } }));
-  return cv;
-}
-
-const SKY = [[0, '#1D1A3A'], [5.5, '#3B3566'], [6.5, '#F2B48C'], [8, '#A9D8F0'], [16, '#A9D8F0'], [17.2, '#F0A878'], [18, '#5B4A86'], [19, '#26224A'], [24, '#1D1A3A']];
-const sky = h => { const i = SKY.findIndex(s => s[0] > h), [a, x] = SKY[i - 1], [b, y] = SKY[i]; return mix(rgb(x), rgb(y), (h - a) / (b - a)); };
-
-// 房間不會動的部分只畫一次：牆、紫色橫樑、窗、地墊、器材剪影
-export function room(w, h, hour, open = true) {
-  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = cv.getContext('2d');
-  const R = (c, a, b, d, e) => { x.fillStyle = css(open ? c : mix(c, C.ink, .55)); x.fillRect(a, b, d, e); };
-  const base = 46;
-  R(C.wall, 0, 0, w, base);
-  const s = sky(hour), n = Math.max(3, Math.round(w / 44)), gap = w / n;
-  for (let i = 0; i < n; i++) {
-    const a = Math.round(i * gap + 5), ww = Math.round(gap - 10);
-    x.fillStyle = css(s); x.fillRect(a, 14, ww, 22);
-    if (hour > 18.5 || hour < 5.5) for (let k = 0; k < 4; k++) { x.fillStyle = '#fff'; x.fillRect(a + Math.floor(rand(i * 7 + k) * ww), 15 + Math.floor(rand(i * 5 + k + 90) * 14), 1, 1); }
-    for (let k = 0; k < ww; k++) { const t = 30 - Math.round(3 * Math.abs(Math.sin((a + k) * .23)) + 2 * rand(a + k)); x.fillStyle = css(mix(C.green, C.ink, hour > 17.8 || hour < 6 ? .65 : .25)); x.fillRect(a + k, t, 1, 36 - t); }
-    R(C.white, a - 1, 13, ww + 2, 1); R(C.white, a - 1, 36, ww + 2, 1); R(C.white, a - 1, 13, 1, 24); R(C.white, a + ww, 13, 1, 24); R(C.white, a + (ww >> 1), 13, 1, 24);
-  }
-  for (let i = 0; i <= n; i++) { R(C.beam, Math.round(i * gap) - 3, 8, 5, base - 8); R(C.beamD, Math.round(i * gap) + 2, 8, 1, base - 8); }
-  R(C.beam, 0, 0, w, 6); R(C.beamD, 0, 6, w, 2); R(C.wallD, 0, 8, w, 1);
-  R(C.floor, 0, base, w, h - base); R(C.floorD, 0, base, w, 1);
-  for (let i = 0; i < w * (h - base) / 14; i++) R(rand(i) > .5 ? C.floorL : C.floorD, Math.floor(rand(i + .3) * w), base + 2 + Math.floor(rand(i + .7) * (h - base - 2)), 1, 1);
-  // 深蹲架、啞鈴架
-  const rx = Math.round(w * .06);
-  for (const k of [0, 20]) R(C.steelD, rx + k, 20, 2, 30);
-  R(C.steelD, rx, 20, 22, 2); R(C.steel, rx - 6, 31, 34, 1);
-  for (const [k, c, hh] of [[-6, C.red, 11], [-4, C.blue, 9], [26, C.red, 11], [24, C.blue, 9]]) R(c, rx + k, 31 - (hh >> 1), 2, hh);
-  const dx = Math.round(w * .72);
-  R(C.steelD, dx, 37, 34, 2); R(C.steelD, dx, 44, 34, 2); R(C.steelD, dx, 37, 1, 13); R(C.steelD, dx + 33, 37, 1, 13);
-  for (let k = 0; k < 5; k++) for (const yy of [34, 41]) { R(C.black, dx + 2 + k * 6, yy, 2, 3); R(C.steel, dx + 4 + k * 6, yy + 1, 1, 1); R(C.black, dx + 5 + k * 6, yy, 2, 3); }
-  return cv;
-}
-// people：現在幾個人（null = 沒資料）
-export function scene(ctx, bg, w, h, people, me, t) {
-  ctx.drawImage(bg, 0, 0);
-  const n = Math.min(people || 0, 90), per = Math.floor((w - 4) / 10), rows = Math.max(1, Math.ceil(n / per)), step = Math.min(8, 26 / rows);
-  for (let i = 0; i < n; i++) {
-    const r = Math.floor(i / per), inRow = Math.min(per, n - r * per), slot = (w - 6) / inRow;
-    mini(ctx, Math.round(3 + (i % per + .5) * slot - 4 + (rand(i + 7) - .5) * Math.max(0, slot - 9)), Math.round(44 + r * step + rand(i + 2) * 2), i, t);
-  }
-  ctx.fillStyle = 'rgba(42,33,64,.28)'; ctx.beginPath(); ctx.ellipse(me.x + 37, h - 5, 24, 4, 0, 0, 7); ctx.fill();
-  drawHero(ctx, me.x, h - HERO.h - 2, me.g, me.gear, t);
-}
+export const drawHero = (ctx, x, y, g, gear, t) => hero(g, gear, t).forEach(l => l.paint(ctx, x, y));
 
 // ---------- 每週魔王：四種懶惰的藉口 ----------
 export const BOSSES = ['懶骨頭', '賴床精', '藉口怪', '手機黏黏怪'];
 export const BOSS = { w: 56, h: 52 };
 export function drawBoss(ctx, x, y, kind, t, hurt = false) {
-  const P = new Pix(BOSS.w, BOSS.h), X = 28, b = Math.sin(t * 2.2) > 0 ? 1 : 0;
-  const body = [['#3FA39A', '#2B7D77'], ['#6D8FD1', '#4B6BB0'], ['#F0EDF7', '#C9C1DB'], ['#4A4663', '#2F2B45']][kind].map(rgb);
-  const eye = (ex, ey, r = 3) => { P.ell(ex, ey, r, r + .6, C.white); P.dots([[ex, ey], [ex - 1, ey], [ex, ey + 1], [ex - 1, ey + 1]], C.ink); P.rect(ex - r - 1, ey - r - 1, r * 2 + 2, 2, body[1]); };
-  if (kind === 0) {   // 懶骨頭沙發：一坨軟軟的布袋，有車縫線和提把
-    P.shape(3, 8, 53, 50, (a, c) => { const k = (c - 9 - b) / (40 - b); return k > 0 && k < 1 && Math.abs(a - X - (1 - k) * 5) < 9 + 15 * Math.sqrt(k) - Math.max(0, k - .86) * 28; }, body[0]);
-    for (const s of [-1, 1]) P.dots(Array.from({ length: 30 }, (_, i) => [X + 5 * (1 - i / 34) + s * (3 + i * .42), 13 + b + i]).filter((_, i) => i % 4 < 3), body[1]);
-    P.rect(X + 1, 7 + b, 8, 3, body[1]); eye(X - 5, 27 + b); eye(X + 7, 27 + b);
+  const P = new Pix(), X = 28, b = (1 + Math.sin(t * 2.2)) / 2;
+  const [body, deep] = [['#43B3A8', '#2B7D77'], ['#7C9DE0', '#4B6BB0'], ['#FFFFFF', '#B9AFD0'], ['#4A4663', '#2F2B45']][kind].map(rgb);
+  // 半睜的眼睛，一副懶得動的樣子；被打趴就變成叉叉
+  const eye = (ex, ey, r = 3.6) => { if (hurt) return P.line(`M${ex - 2} ${ey - 2}L${ex + 2} ${ey + 2}M${ex + 2} ${ey - 2}L${ex - 2} ${ey + 2}`, 1.3, C.ink); P.ell(ex, ey, r, r + .5, C.white); P.spot(ex, ey + 1.1, 1.7, C.ink); P.svg(`M${ex - r - .8} ${ey - .5}A${r + .8} ${r + 1.2} 0 0 1 ${ex + r + .8} ${ey - .5}Z`, kind === 2 ? deep : mix(body, deep, .5)); };
+  const mouth = (mx, my) => P.line(hurt ? `M${mx - 3} ${my + 1.4}Q${mx} ${my - 1.6} ${mx + 3} ${my + 1.4}` : `M${mx - 2.6} ${my}Q${mx + .4} ${my + 1.8} ${mx + 3} ${my - .6}`, 1.3, C.ink);
+  if (kind === 0) {   // 懶骨頭沙發
+    P.svg(`M25 ${7 + b}Q31 ${3 + b} 38 ${7 + b}L37 ${12 + b}H27Z`, deep);
+    P.svg(`M31 ${9 + b}C44 ${11 + b} 54 34 54 43C54 50 47 51 28 51C9 51 2 50 2 43C2 34 14 ${13 + b} 31 ${9 + b}Z`, body);
+    P.line(`M29 ${12 + b}C20 ${22 + b} 16 34 16 48M35 ${12 + b}C43 ${22 + b} 45 36 45 48`, .9, deep); eye(23.5, 29 + b); eye(37, 29 + b); mouth(30, 38 + b);
   }
-  if (kind === 1) { P.limb(X - 12, 20 + b, 9, X + 12, 20 + b, 9, C.white); P.limb(X - 15, 37, 11, X + 15, 37, 11, body[0]); P.rect(X - 24, 28, 49, 4, body[1]); eye(X - 6, 20 + b); eye(X + 6, 20 + b); P.dots([[44, 6], [45, 6], [46, 6], [45, 7], [44, 8], [45, 8], [46, 8]].map(([a, c]) => [a, c + b]), C.ink); }
-  if (kind === 2) { P.shape(4, 34, 24, 50, (a, c) => a > 10 && a < 24 - (c - 34) * .75, body[0]); P.limb(X - 13, 23 + b, 13, X + 13, 23 + b, 13, body[0]); eye(X - 8, 20 + b); eye(X + 8, 20 + b); P.rect(X - 6, 28 + b, 13, 2, body[1]); }
-  if (kind === 3) { P.rect(X - 13, 6 + b, 27, 42 - b, body[0]); P.rect(X - 10, 10 + b, 21, 30, rgb('#8FD0E8')); eye(X - 5, 21 + b); eye(X + 6, 21 + b); P.ell(X, 44, 2, 2, body[1]); for (const s of [-1, 1]) P.limb(X + s * 14, 36, 3, X + s * 22, 46 - b * 2, 4, rgb('#5DBB7A')); }
-  const my = [34, 27, 28, 30][kind] + b;
-  if (kind !== 2) P.dots(hurt ? [[X - 2, my], [X - 1, my - 1], [X, my - 1], [X + 1, my]] : [[X - 3, my], [X - 2, my + 1], [X - 1, my + 1], [X, my + 1], [X + 1, my + 1], [X + 2, my]], C.ink);
-  if (hurt) P.c = P.c.map(c => c && mix(c, C.white, .55));
-  P.paint(ctx, x, y, C.ink);
+  if (kind === 1) {   // 賴床精：枕頭加棉被
+    P.svg(`M8 ${10 + b}Q28 ${5 + b} 48 ${10 + b}Q52 ${20 + b} 47 32H9Q4 ${20 + b} 8 ${10 + b}Z`, C.white); eye(21, 20 + b); eye(35, 20 + b);
+    P.svg(`M3 34Q3 27 10 27H46Q53 27 53 34V44Q53 51 46 51H10Q3 51 3 44Z`, body); P.svg(`M3 35Q3 27 10 27H46Q53 27 53 35Q40 31.6 28 34T3 35Z`, deep);
+    for (const s of [-1, 1]) P.ell(X + s * 12, 30, 4, 3, C.cream); P.line(`M44 ${6 - b}H49L44 ${11 - b}H49M50 ${1 - b}H53.4L50 ${4.4 - b}H53.4`, 1.2, deep);
+  }
+  if (kind === 2) {   // 藉口怪：一個會說話的對話框
+    P.svg(`M14 ${7 + b}H42Q54 ${7 + b} 54 ${19 + b}V${27 + b}Q54 ${38 + b} 42 ${38 + b}H26L12 49L14 ${38 + b}Q2 ${38 + b} 2 ${27 + b}V${19 + b}Q2 ${7 + b} 14 ${7 + b}Z`, body); eye(20, 18 + b); eye(36, 18 + b);
+    P.text = [hurt ? '好啦我去' : '明天再練', X, 31 + b];
+  }
+  if (kind === 3) {   // 手機黏黏怪
+    for (const s of [-1, 1]) { P.limb(X + s * 12, 34, 3, X + s * 21, 44 - b * 2, 3.6, rgb('#5DBB7A')); P.ell(X + s * 22, 47 - b, 4.6, 3.6, rgb('#5DBB7A')); }
+    P.rect(X - 14, 3 + b, 28, 46, body, 6); P.rect(X - 11, 7 + b, 22, 35, rgb('#9AD9F0'), 3); eye(X - 5.2, 21 + b); eye(X + 5.2, 21 + b); mouth(X, 31 + b); P.spot(X, 45.4 + b * .6, 1.6, C.steel); P.ell(X + 12.6, 6 + b, 4.4, 4.4, C.red); P.line(`M${X + 12.6} ${4 + b}V${6.4 + b}M${X + 12.6} ${8.4 + b}V${8.5 + b}`, 1.3, C.white);
+  }
+  if (hurt) for (const s of P.list) if (!s.line) s.col = mix(s.col, C.white, .45);
+  P.paint(ctx, x, y);
+  if (P.text) { ctx.fillStyle = '#5A2875'; ctx.font = '700 9.4px GoRound, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(P.text[0], x + P.text[1], y + P.text[2]); }
 }
-export { C };
