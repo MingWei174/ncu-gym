@@ -1,24 +1,40 @@
 // 省時間的幾個入口：拍照問 AI（食物、菜單、器材、課表共用同一個視窗）、一句話記整次訓練
-import { html, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
 import { FIREBASE, RECAPTCHA } from './config.js';
 import * as C from './core.js';
 import { EQUIP, EX, MUSCLES } from './data.js';
 import { demoOf } from './demo.js';
 import { stepOf } from './pad.js';
 import * as S from './social.js';
-import { DEAF, Icon, listen, Sheet, Voice } from './ui.js';
+import { DEAF, Icon, listen, Sheet, Shot, Voice } from './ui.js';
 
 export const AI = !!(FIREBASE && RECAPTCHA);   // 有開通才顯示拍照鈕
 
 // 拍一張照片問 AI：先登入、先同意，才會選照片。job(照片) 回傳結果；children(結果, 重拍) 畫結果，空的就當沒看到
 export function Snap({ title, hint, none, job, st, up, soc, say, go, onClose, children }) {
   const [busy, setBusy] = useState(false), [got, setGot] = useState(null);
-  const send = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; setBusy(true); try { const x = await job(f); (Array.isArray(x) ? x.length : x) ? setGot(x) : say(none); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
+  const send = async f => { setBusy(true); try { const x = await job(f); (Array.isArray(x) ? x.length : x) ? setGot(x) : say(none); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
   const body = !soc.user ? html`<p>拍照辨識用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
     : !st.ai ? html`<p>照片會傳給 Google 的 AI（Gemini 免費版）辨識，App 不會存下來。</p><p><b>Google 可能用這些照片改進產品，也可能有真人看到。</b>所以不要拍到人、證件，或有姓名的文件。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
     : got ? children(got, () => setGot(null))
-    : html`<p>${hint}</p><label class=${`btn big ${busy ? 'wait' : ''}`} tabindex="0">${busy ? '辨識中' : '拍照或選照片'}<input type="file" accept="image/*" disabled=${busy} onChange=${send} class="hide" /></label>`;
+    : html`<p>${hint}</p><${Shot} big busy=${busy} onFile=${send} />`;
   return html`<${Sheet} title=${title} onClose=${onClose}>${body}<//>`;
+}
+
+// 讀身體數值：機器印的報告可以只在手機裡讀；手寫的要問 AI，送出前先把有名字的地方裁掉。讀到的先給人對過，onSave 才存
+export function Scan({ file, st, up, soc, say, go, onClose, onSave }) {
+  const src = useMemo(() => URL.createObjectURL(file), [file]), [cut, setCut] = useState(14), [busy, setBusy] = useState(false), [rows, setRows] = useState(null), can = AI && soc.user;
+  useEffect(() => () => URL.revokeObjectURL(src), [src]);
+  const read = async (job, none) => { setBusy(true); try { const r = await job(); r.length ? setRows(r) : say(none); } catch (e) { console.warn(e); say(e.say || (navigator.onLine ? '讀不出來，先自己填' : '現在沒有網路')); } finally { setBusy(false); } };
+  const ask = () => { up(s => { s.ai = true; }); read(() => S.body(file, cut / 100), '這張讀不出數字，拍近一點、拍正再試'); };
+  const here = () => read(async () => { const r = await (await import('./ocr.js')).readReport(file); return r ? [r] : []; }, '手機裡的辨識讀不出這張。手寫的要用 AI 讀');
+  const save = ev => { ev.preventDefault(); const f = new FormData(ev.target), v = x => (x ? +x : null); if (onSave(rows.map((_, i) => ({ date: f.get(`date${i}`), ...Object.fromEntries(Object.keys(C.BODY).filter(k => f.has(k + i)).map(k => [k, v(f.get(k + i))])) })))) onClose(); };
+  if (rows) return html`<${Sheet} title="跟紙上的對一下" onClose=${onClose}><form onSubmit=${save}>${rows.map((r, i) => html`<fieldset class="grid2" key=${i}><label class="f full">${rows.length > 1 ? `第 ${i + 1} 次的日期` : '日期'}<input type="date" name=${`date${i}`} max=${C.ymd()} defaultValue=${r.date || (rows.length > 1 ? '' : C.ymd())} required /></label>${Object.entries(C.BODY).filter(([k]) => k === 'kg' || r[k]).map(([k, [name, unit, lo, hi]]) => html`<label class="f">${name} ${unit}<input type="number" name=${k + i} step="0.1" min=${lo} max=${hi} required=${k === 'kg'} inputmode="decimal" defaultValue=${r[k]} /></label>`)}</fieldset>`)}
+    ${rows.some(r => r.part) && html`<p class="note">紙上的骨骼肌是 %，換算成公斤了。它跟 InBody 機器量的算法不一樣，兩種不要拿來互相比。</p>`}${rows.some(r => r.bicep || r.thigh) && html`<p class="soft">手臂和大腿是左右的平均。</p>`}<button class="btn big">${rows.length > 1 ? `${rows.length} 次都存起來` : '存起來'}</button></form><//>`;
+  return html`<${Sheet} title="讀這張" onClose=${onClose}><div class="peek"><img src=${src} alt="你選的照片" />${can && html`<i style=${`height:${cut}%`}></i>`}</div>
+    ${busy ? html`<p class="btn big wait" role="status">讀取中，大約 10 到 20 秒</p>` : html`${can ? html`<label class="f">把有名字、學號的地方遮掉再送<input type="range" min="0" max="45" value=${cut} onInput=${e => setCut(+e.target.value)} /></label>
+      <button class="btn big" onClick=${ask}>${st.ai ? '用 AI 讀，手寫也可以' : '我滿 18 歲，同意用 AI 讀'}</button><p class="soft">深色遮住的部分不會送出去，剩下的照片會傳給 Google 的 AI（Gemini 免費版）。<b>Google 可能用來改進產品，也可能有真人看到。</b>App 不會存照片。</p>` : AI && html`<p>手寫的要用 AI 才讀得出來，<button class="link" onClick=${() => { onClose(); go('friends'); }}>登入</button>後可以用。</p>`}
+      <button class="btn alt" onClick=${here}>不上傳，在這台裝置裡讀</button><p class="soft">只認得 InBody 機器印出來的報告。第一次會下載約 7 MB 的辨識程式。</p>`}<//>`;
 }
 
 // 拍器材：認出是哪台、練哪裡，點動作看示範。open(動作)：打開示範

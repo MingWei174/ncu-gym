@@ -5,25 +5,25 @@ import { ready, redraw, render } from './figure.js';
 import { drawHero } from './sprite.js';
 import * as T from './town.js';
 import { Art } from './ui.js';
-import { dress, outfit } from './wear.js';
+import { breed, dress, outfit } from './wear.js';
 
 const FULL = { look: 2.72, size: 6.3 }, FACE = { look: 3.16, size: 3.1 }, WIDE = 1.36, FRAMES = 24, NONE = { chest: .2, back: .2, legs: .2, shoulder: .2, arms: .2, core: .2 };
 let soft = 1, slow = 0;   // 沒有顯示卡的電腦畫不動：連續幾張都超過 60 毫秒，就畫小一半再放大
-// d：{ who: 'me' 或 'pet', g: 肌肉量, wear: 穿搭 }。x、y 是腳底中間，h 是整張圖多高（身體大約佔七成）；face 只畫頭，這時 x、y 是圖的正中間
+// d：{ who: 'me' 或 'pet', g: 肌肉量, wear: 穿搭（狗是哪一隻也在裡面）, act: 要不要做習慣動作 }。x、y 是腳底中間，h 是整張圖多高（身體大約佔七成）；face 只畫頭，這時 x、y 是圖的正中間
 export function drawDoll(ctx, d, x, y, h, o = {}) {
   const v = o.face ? FACE : FULL, wear = outfit(d.who, d.wear), w = h * (o.face ? 1 : WIDE), k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) * soft, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), foot = o.face ? .5 : .5 + v.look / v.size;
   if (!ready()) {   // 這台沒有 WebGL：松鼠改用平面的，狗就不出現
     if (d.who !== 'me') return; const s = o.face ? h / 40 : h * .72 / 72; ctx.save(); ctx.translate(x - 36 * s, y - (o.face ? 19 : 71) * s); ctx.scale(s, s); drawHero(ctx, 0, 0, d.g || NONE, o.t || 0); return ctx.restore();
   }
-  const from = performance.now(), f = (d.who === 'pet' ? dog : squirrel)({ ...o, g: d.g || NONE, turn: o.head, hold: wear.hand ? 1 : 0 }), side = o.face ? 0 : f.view.side;
+  const from = performance.now(), f = (d.who === 'pet' ? dog : squirrel)({ act: o.face || wear.top ? 0 : 1, ...o, kind: breed(wear), g: d.g || NONE, turn: o.head, hold: wear.hand ? 1 : 0 }), side = o.face ? 0 : f.view.side;
   ctx.drawImage(render(dress(f, wear), W, H, { orb: f.orb, turn: o.turn || 0, tip: o.tip ?? 5, side, ...v }), 0, 0, W, H, x - w / 2 + side * h / v.size, y - h * foot, w, h);
   slow = performance.now() - from > 60 ? slow + 1 : 0; if (slow > 3) soft = .5;
 }
 // 快照：一圈 24 格，轉到哪格才做哪格，之後只貼圖
-const sig = d => `${d.who}-${d.g ? Object.values(d.g).map(n => Math.round(n * 40)).join('.') : ''}-${Object.values(outfit(d.who, d.wear)).join('_')}`;
+const sig = d => `${d.who}-${d.act ?? ''}-${d.g ? Object.values(d.g).map(n => Math.round(n * 40)).join('.') : ''}-${Object.values(outfit(d.who, d.wear)).join('_')}`;
 export const still = (d, { h = 100, res = 2, t, face, turn = 0 } = {}) => {
   const n = t == null ? 3 : Math.floor(((t % LOOP) + LOOP) % LOOP / LOOP * FRAMES), w = h * (face ? 1 : WIDE), foot = face ? .5 : .5 + FULL.look / FULL.size;
-  return T.sprite(`doll-${ready() ? '' : 'flat-'}${sig(d)}-${h}-${n}-${face ? 1 : 0}-${turn}`, w, h, w / 2, h * foot, res, 'day', () => drawDoll(T.kit.pen(), d, 0, 0, h, { t: n / FRAMES * LOOP, face, turn, blink: n === 20 ? 1 : 0 }));
+  return T.sprite(`doll-${ready() ? '' : 'flat-'}${sig(d)}-${h}-${n}-${face ? 1 : 0}-${turn}`, w, h, w / 2, h * foot, res, 'day', () => drawDoll(T.kit.pen(), d, 0, 0, h, { t: n / FRAMES * LOOP, face, turn, blink: n === 20 ? 1 : 0, ...(d.act != null && { act: d.act }) }));
 };
 // 字型載好以後，衣服上的字要重畫
 document.fonts.ready.then(() => { redraw(); T.forget('doll'); });
@@ -37,6 +37,6 @@ export function Stage({ dolls, w = 460, h = 260, back, label, drag = true }) {
   const down = e => { if (!drag) return; s.x = e.clientX; s.v = 0; const move = q => { s.v = (q.clientX - s.x) * .7; s.turn += s.v; s.x = q.clientX; }, end = () => { s.x = null; removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); }; addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); };
   return html`<div class="stage" onPointerDown=${down}><${Art} w=${w} h=${h} live every=${32} deps=${[dolls.map(sig).join()]} label=${label} draw=${(x, w, h, t) => {
     back?.(x, w, h, t); if (s.x == null) { s.turn += s.v; s.v *= .93; }
-    dolls.forEach((d, i) => { const X = gap * (i + 1) - (dolls.length === 1 ? 10 : 0), Y = h - 22; shadow(x, X + 4, Y + 2, tall * .17); drawDoll(x, d, X, Y, tall, { t: t + i * .7, turn: s.turn + (d.who === 'pet' ? 12 : -12), blink: (t + i) % 3.3 < .13 ? 1 : 0 }); });
+    dolls.forEach((d, i) => { const X = gap * (i + 1) - (dolls.length === 1 ? 10 : 0), Y = h - 22; shadow(x, X + 4, Y + 2, tall * .17); drawDoll(x, d, X, Y, tall, { t: t + i * .7, turn: s.turn + (d.who === 'pet' ? 12 : -12), ...(d.act != null && { act: d.act }), blink: (t + i) % 3.3 < .13 ? 1 : 0 }); });
   }} /></div>`;
 }

@@ -433,3 +433,14 @@ test('Firebase 設定：沒開通是 null，開通就要三個欄位都有', asy
   const { FIREBASE } = await import('../docs/js/config.js');
   if (FIREBASE) for (const k of ['apiKey', 'authDomain', 'projectId']) assert.ok(FIREBASE[k], `config.js 少了 ${k}`);
 });
+
+test('手寫的身體數值表：前測後測分成兩次，% 換成公斤，亂填的丟掉', () => {
+  const now = +new Date('2026-12-25T10:00:00+08:00'), row = x => ({ date: '', weight: 0, fat: 0, bmr: 0, muscle: 0, rate: 0, waist: 0, hip: 0, armL: 0, armR: 0, thighL: 0, thighR: 0, ...x });
+  const [a, b] = C.readBody(JSON.stringify([row({ date: '12-15', weight: 70, fat: 17, rate: 38, armL: 30, armR: 31, thighL: 50 }), row({ date: '9-15', weight: 72.04, muscle: 33.1, rate: 40, waist: 85, bmr: 1600 })]), now);
+  assert.deepEqual([a.date, b.date], ['2026-09-15', '2026-12-15'], '沒寫年份，照日期先後排'); assert.deepEqual([a.kg, a.smm, a.part, a.waist, a.bmr], [72, 33.1, false, 85, 1600]); assert.deepEqual([b.smm, b.part, b.bicep, b.thigh, b.waist], [26.6, true, 30.5, 50, null]);
+  const day = d => C.readBody(JSON.stringify([row({ date: d, weight: 70 })]), now)[0].date;
+  assert.deepEqual(['12/31', '115/3/2', '2026-02-30', '2027-01-01', '3月5日', '25-11-02', 'x'].map(day), ['2025-12-31', '2026-03-02', '', '', '2026-03-05', '2025-11-02', '']);
+  assert.deepEqual(C.readBody(JSON.stringify([row({ weight: 9999 }), row({})]), now), []); assert.equal(C.readBody('{}').length, 0);
+  const st = C.fresh(); C.putBody(st, [{ date: '2026-12-15', kg: 70, smm: 30, waist: 80 }]); C.putBody(st, [{ date: '2026-12-15', kg: 71, smm: null, hip: 95 }, { date: '2026-09-15', kg: 72 }]);
+  assert.deepEqual(st.inbody.map(i => [i.date, i.kg, i.smm, i.waist, i.hip]), [['2026-09-15', 72, null, undefined, undefined], ['2026-12-15', 71, 30, 80, 95]]); assert.equal(C.readBackup(JSON.stringify(st)).inbody[1].waist, 80); assert.deepEqual(C.bodyLines(st).map(x => x.k), ['kg', 'smm', 'waist', 'hip']);
+});

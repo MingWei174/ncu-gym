@@ -1,6 +1,7 @@
 // 獎勵：金幣、鑽石、成就、地標。全部從紀錄算出來，存檔只記買了什麼、穿了什麼，所以不用資料庫，也不會對不起來
 import { boss, monday, proteinGoal, quests, strength, town, volume as moved, weekly, weightAt, ymd } from './core.js';
 import { EX } from './data.js';
+import { DOGS } from './cast.js';
 import { ITEMS, outfit } from './wear.js';
 
 // 一天最多算 20 組，免得為了金幣硬練
@@ -49,7 +50,7 @@ export const inRegion = r => Object.keys(MARKS).filter(id => REGIONS[r][0].inclu
 // 環島：累積練幾天到下一站
 const STOPS = [['taipei101', 3], ['jiufen', 6], ['lanyang', 10], ['taroko', 15], ['sanxian', 20], ['eluanbi', 26], ['tiger', 32], ['chihkan', 40], ['alishan', 48], ['sunmoon', 56], ['gaomei', 66], ['longteng', 76], ['hsinchu', 88], ['penghu', 100], ['kinmen', 120]];
 
-// [代號, 名稱, 怎麼拿到, 單位, 每一級的門檻, 每一級給幾顆鑽石, 現在到哪, 提示]。代號跟地標一樣的，第一級就解鎖那個地標；有提示的是隱藏成就，拿到之前只看得到提示
+// [代號, 名稱, 怎麼拿到, 單位, 每一級的門檻, 每一級給幾顆鑽石, 現在到哪, 提示]。代號跟地標或狗一樣的，第一級就解鎖那個地標或那隻狗；有提示的是隱藏成就，拿到之前只看得到提示
 const RULES = [
   ['gate', '第一步', '記下第一次訓練', '天', [1], [2], f => f.days],
   ['lake', '環湖慢跑', '有氧累積 120 分鐘', '分鐘', [120], [4], f => f.cardio],
@@ -83,17 +84,22 @@ const RULES = [
   ['lantern', '新年第一練', '1 月 1 日到 7 日練一次', '次', [1], [4], f => f.newyear, '新的一年，許個願'],
   ['back', '回來就好', '停了三週以上，又回來練', '次', [1], [5], f => f.back, '隔很久也沒關係'],
   ['friday', '跟槓片約會', '星期五晚上七點以後練', '次', [1], [3], f => f.friday, '別人在約會的時候'],
+  // 四隻狗：也可以用鑽石請牠來
+  ['bone', '啃乾淨了', '吃過 5 次雞腿、排骨這種帶骨頭的', '次', [5], [3], f => f.bones, '牠在等你盤子裡剩下的那根'],
+  ['sis', '天黑也不怕重', '晚上七點以後，一次搬滿 5,000 公斤', '次', [1], [3], f => f.heavy, '天黑以後，有一圈光在等力氣大的人'],
+  ['egg', '慢慢吃', '蛋白質連續 7 天都吃夠', '天', [7], [3], f => f.fed, '慢慢吃，每天都要吃夠'],
+  ['wood', '兩手空空', '一次訓練只做徒手動作，至少 6 組', '次', [1], [3], f => f.bare, '不用任何器材也練得起來'],
   ['fivehundred', '剛好五百', '一組的重量乘次數，剛好等於 500', '組', [1], [3], f => f.exact, '50 乘 10 是多少'],
 ];
 
 // 把整份紀錄數一遍
 export function tally(st, now = Date.now()) {
   const list = [...st.sessions, st.active].filter(s => s?.sets.length).sort((a, b) => a.start - b.start), goal = proteinGoal(st), sets = {}, part = {}, best = {}, weeks = [];
-  let volume = 0, cardio = 0, pr = 0, streak = 0, run = 0, leave = 0, quest = 0, full = 0, won = 0, exam = 0, minutes = 0, noon = 0, newyear = 0, back = 0, friday = 0, exact = 0; const kinds = new Set(), early = new Set(), night = new Set();
+  let volume = 0, cardio = 0, pr = 0, streak = 0, run = 0, leave = 0, quest = 0, full = 0, won = 0, exam = 0, minutes = 0, noon = 0, newyear = 0, back = 0, friday = 0, exact = 0, heavy = 0, bare = 0, fed = 0, row = 0; const kinds = new Set(), early = new Set(), night = new Set();
   for (const s of list) {
-    const top = {}, wk = monday(s.start), bw = weightAt(st, s.start); volume += moved(st, s); sets[ymd(s.start)] = (sets[ymd(s.start)] || 0) + s.sets.length; if (weeks.at(-1) !== wk) weeks.push(wk);
+    const top = {}, wk = monday(s.start), bw = weightAt(st, s.start), kg = moved(st, s); volume += kg; if (s.sets.length > 5 && s.sets.every(x => !x.kg && ['bw', 'sec'].includes(EX[x.ex]?.load))) bare++; sets[ymd(s.start)] = (sets[ymd(s.start)] || 0) + s.sets.length; if (weeks.at(-1) !== wk) weeks.push(wk);
     // 幾點練的只看當場記的；事後補記的沒有時間
-    const d = new Date(s.start), h = d.getHours(), day = ymd(s.start), old = list[list.indexOf(s) - 1]; if (s.end) minutes += Math.min(240, (s.end - s.start) / 6e4); if (s.end || s === st.active) { if (h >= 5 && h < 10) early.add(day); if (h >= 19) { night.add(day); if (d.getDay() === 5) friday++; } if (h === 12) noon++; } if (!d.getMonth() && d.getDate() < 8) newyear++; if (old && s.start - old.start > 21 * 864e5) back++;
+    const d = new Date(s.start), h = d.getHours(), day = ymd(s.start), old = list[list.indexOf(s) - 1]; if (s.end) minutes += Math.min(240, (s.end - s.start) / 6e4); if (s.end || s === st.active) { if (h >= 5 && h < 10) early.add(day); if (h >= 19) { night.add(day); if (kg >= 5e3) heavy++; if (d.getDay() === 5) friday++; } if (h === 12) noon++; } if (!d.getMonth() && d.getDate() < 8) newyear++; if (old && s.start - old.start > 21 * 864e5) back++;
     for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; kinds.add(x.ex); if (x.kg && x.kg * x.reps === 500) exact++; part[e.main] = (part[e.main] || 0) + 1; if (e.load === 'min') cardio += x.reps; top[x.ex] = Math.max(top[x.ex] || 0, strength(x, bw)); }
     for (const id in top) { if (best[id] && top[id] > best[id] * 1.001) pr++; best[id] = Math.max(best[id] || 0, top[id]); }   // 第一次做的不算，一次訓練每個動作最多算一次
   }
@@ -103,19 +109,22 @@ export function tally(st, now = Date.now()) {
   const get = weekly(st), first = Math.min(monday(now), weeks[0] ?? Infinity, ...Object.keys(st.food).map(d => monday(d + 'T12:00')));
   for (let w = first; w <= now; w = monday(w + 7.5 * 864e5)) { const q = quests(st, w, get).filter(x => x.done).length; quest += q; if (q === 3) full++; if (!boss(st, w, get).left) won++; }
   const homes = town(st), trees = homes.filter(b => b.part === 'tree').reduce((n, b) => n + b.from.length, 0), team = Object.keys(st.wins).length;
+  const ate = homes.filter(b => b.part === 'tree').flatMap(b => b.from.map(x => +new Date(x[0] + 'T12:00'))).sort((a, b) => a - b); ate.forEach((d, i) => { row = i && Math.round((d - ate[i - 1]) / 864e5) === 1 ? row + 1 : 1; fed = Math.max(fed, row); });   // 連續幾天蛋白質吃夠
+  const bones = Object.values(st.food).flatMap(f => f.items).filter(i => /排骨|雞腿|棒腿|雞翅|小排|肋排|豬腳|帶骨/.test(i.name) && !/去骨|無骨/.test(i.name)).length;
   const coin = WAGE.start + Object.values(sets).reduce((n, k) => n + WAGE.day + Math.min(WAGE.cap, k) * WAGE.set, 0) + trees * WAGE.protein + quest * WAGE.quest + won * WAGE.boss + team * WAGE.team;
-  return { days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, full, boss: won, exam, trees, team, coin, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...homes.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
+  return { days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, heavy, bare, fed, bones, full, boss: won, exam, trees, team, coin, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...homes.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
 }
 
-export const owns = (st, id) => !!(ITEMS[id] && (ITEMS[id].free || st.own[id]));
+// 狗有兩種來法：用鑽石請，或達成牠的隱藏成就
+export const owns = (st, id) => !!(ITEMS[id] && (ITEMS[id].free || st.own[id] || (ITEMS[id].slot === 'dog' && rewards(st).dogs.includes(id))));
 // 錢包、成就、解鎖的地標，一次算好
 export function rewards(st, now) {
-  const f = tally(st, now), feat = ([id, name, how, unit, goals, gems, get, hint]) => { const n = get(f), lv = goals.filter(g => n >= g).length; return { id, name, how, unit, goals, gems, n, lv, goal: goals[Math.min(lv, goals.length - 1)], done: lv === goals.length, mark: MARKS[id] && id, hint }; }, feats = RULES.map(feat), got = new Set(feats.filter(x => x.mark && x.lv).map(x => x.id));
+  const f = tally(st, now), feat = ([id, name, how, unit, goals, gems, get, hint]) => { const n = get(f), lv = goals.filter(g => n >= g).length; return { id, name, how, unit, goals, gems, n, lv, goal: goals[Math.min(lv, goals.length - 1)], done: lv === goals.length, mark: MARKS[id] && id, dog: DOGS[id] && id, hint }; }, feats = RULES.map(feat), got = new Set(feats.filter(x => x.mark && x.lv).map(x => x.id));
   for (const r in REGIONS) { const ids = inRegion(r); feats.push({ ...feat([`set-${r}`, `${r}收集完成`, `解鎖${r}的 ${ids.length} 個地標`, '個', [ids.length], [REGIONS[r][1]], () => ids.filter(id => got.has(id)).length]), region: r }); }
   // 快蓋好的：進度過半的地標，最近的三座先在地圖上搭鷹架
   const soon = feats.filter(x => x.mark && !x.lv && !x.hint && x.n >= x.goal / 2).sort((a, b) => b.n / b.goal - a.n / a.goal).slice(0, 3).map(x => [x.id, Math.round(x.n / x.goal * 20) / 20]);
   const mine = Object.keys(st.own).map(id => ITEMS[id]).filter(Boolean), cost = k => mine.reduce((n, i) => n + i[k], 0);
-  return { feats, coin: Math.max(0, f.coin - cost('coin')), gem: Math.max(0, feats.reduce((n, x) => n + x.gems.slice(0, x.lv).reduce((a, b) => a + b, 0), 0) - cost('gem')), marks: [...got], soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
+  return { feats, coin: Math.max(0, f.coin - cost('coin')), gem: Math.max(0, feats.reduce((n, x) => n + x.gems.slice(0, x.lv).reduce((a, b) => a + b, 0), 0) - cost('gem')), marks: [...got], dogs: feats.filter(x => x.dog && x.lv).map(x => x.id), soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
 }
 // 買東西。成功回傳空字串，買不起就回傳還差多少
 export function buy(st, id) {
@@ -128,6 +137,7 @@ export function buy(st, id) {
 export function wear(st, who, v) {
   const [id] = v.split('.'), i = ITEMS[id]; if (!i || !owns(st, id)) return;
   st.wear[who][i.slot] = outfit(who, st.wear[who])[i.slot] === v ? '' : v;
+  if (i.slot === 'dog') delete st.wear[who].neck;   // 換一隻狗，先戴牠自己的項圈
 }
 // 以前用松果解鎖的裝備，換成一樣的衣服
 export const oldGear = cones => Object.fromEntries([[3, 'hat', 'band.0'], [8, 'wrist', 'wraps.0'], [15, 'waist', 'belt.0'], [25, 'back', 'cape.0']].filter(g => cones >= g[0]).map(g => [g[1], g[2]]));

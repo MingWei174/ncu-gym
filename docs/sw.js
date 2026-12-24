@@ -1,5 +1,5 @@
 // 先抓最新版，沒網路才用上次存的，所以你 push 新版後重新打開就會更新。
-const CACHE = 'gym-10';   // 換圖示或字型時加 1
+const CACHE = 'gym-11';   // 換圖示或字型時加 1
 const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'foods.json', 'fonts/GoRound.css', 'fonts/GoRound.woff2', 'vendor/preact-htm.js', 'icons/192.png', 'icons/logo.svg', 'icons/logo-dark.svg', 'privacy.html', ...['app', 'caps', 'cast', 'coach', 'config', 'core', 'data', 'demo', 'doll', 'figure', 'food', 'gear', 'guide', 'learn', 'log', 'map', 'marks', 'moves', 'ocr', 'pad', 'pages', 'quick', 'report', 'rewards', 'rig', 'social', 'sprite', 'stats', 'tips', 'town', 'ui', 'wear'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u))))); });
 // 只清自己的舊快取：同一個 github.io 底下可能還有你的其他專案

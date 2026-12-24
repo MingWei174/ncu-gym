@@ -15,11 +15,20 @@ export const fresh = () => ({
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
-  town: { at: {}, into: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, cloud: false, chat: false,
+  town: { at: {}, into: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
+  cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
 
 // ---------- 訓練量 ----------
 // 那天的體重：那天以前最近一筆；更早的日子就用第一筆。沒填過是 null，計算時先當 65 公斤
+// 身體數值的欄位：[名稱, 單位, 最小, 最大]。arm、trunk、leg 是 InBody 的部位發達率，最後四個是皮尺量的圍度
+export const BODY = { kg: ['體重', 'kg', 25, 300], smm: ['骨骼肌', 'kg', 5, 100], pbf: ['體脂率', '%', 2, 70], bmr: ['基礎代謝', 'kcal', 500, 5000], arm: ['上肢發達率', '%', 40, 250], trunk: ['軀幹發達率', '%', 40, 250], leg: ['下肢發達率', '%', 40, 250], waist: ['腰圍', 'cm', 40, 200], hip: ['臀圍', 'cm', 50, 200], bicep: ['手臂圍', 'cm', 15, 70], thigh: ['大腿圍', 'cm', 25, 110] };
+export const bodyLines = (st, on = () => true) => ['kg', 'smm', 'pbf', 'waist', 'hip', 'bicep', 'thigh'].map(k => ({ k, name: BODY[k][0], unit: BODY[k][1], points: st.inbody.filter(i => i[k] && on(i)).map(i => ({ d: i.date, v: i[k] })) })).filter(x => x.points.length);
+// 同一天再存一次：有填的換成新的，沒填的留著
+export function putBody(st, rows) {
+  for (const r of rows) { const old = st.inbody.find(i => i.date === r.date), x = Object.fromEntries(Object.entries(r).filter(([, v]) => v != null)); old ? Object.assign(old, x) : st.inbody.push({ smm: null, pbf: null, bmr: null, ...x }); }
+  st.inbody.sort((a, b) => a.date.localeCompare(b.date));
+}
 export const bodyAt = (st, t = Date.now()) => (st.inbody.findLast(i => i.date <= ymd(t)) || st.inbody[0])?.kg ?? null;
 export const weightAt = (st, t) => bodyAt(st, t) || 65;
 export const weightOf = st => st.inbody.at(-1)?.kg || 65;
@@ -600,6 +609,13 @@ export function readWish(text) {
   if (min) out.minutes = Math.min(180, Math.max(10, min)); const only = pick(d.only, EQUIP), avoid = pick(d.avoid, EQUIP), off = pick(d.off, MUSCLES); if (only) out.only = only; if (avoid) out.avoid = avoid; if (off) out.off = off; if (MIX[d.mix]) out.mix = d.mix;
   return Object.keys(out).length ? out : null;
 }
+// 身體數值的表：一次測量一列（前測、後測）。骨骼肌寫 % 的換成公斤，左右取平均；沒寫年份就當作最近過完的那一天
+export function readBody(text, now = Date.now()) {
+  const num = (x, k) => { x = Math.round(Number(x) * 10) / 10; return x >= BODY[k][2] && x <= BODY[k][3] ? x : null; }, mid = (k, ...v) => { v = v.map(x => num(x, k)).filter(Boolean); return v.length ? num(sum(v) / v.length, k) : null; };
+  const day = t => { const m = String(t || '').match(/^(?:(\d{2,4})\D+)?(\d{1,2})\D+(\d{1,2})\D*$/); if (!m) return ''; const p = x => String(x).padStart(2, '0'), at = y => `${y}-${p(m[2])}-${p(m[3])}`, y = +m[1], this_ = new Date(now).getFullYear(), d = at(y ? (y < 1000 ? (y < 100 ? 2000 : 1911) + y : y) : at(this_) > ymd(now) ? this_ - 1 : this_); return ymd(new Date(d + 'T12:00')) === d && d <= ymd(now) ? d : ''; };
+  return rowsOf(text).slice(0, 4).map(r => { const kg = num(r.weight, 'kg'), smm = num(r.muscle, 'smm'), part = smm == null && kg && r.rate >= 10 && r.rate <= 70; return { date: day(r.date), kg, smm: part ? num(kg * r.rate / 100, 'smm') : smm, part: !!part, pbf: num(r.fat, 'pbf'), bmr: num(r.bmr, 'bmr'), waist: num(r.waist, 'waist'), hip: num(r.hip, 'hip'), bicep: mid('bicep', r.armL, r.armR), thigh: mid('thigh', r.thighL, r.thighR) }; })
+    .filter(r => Object.keys(BODY).some(k => r[k])).sort((a, b) => a.date.localeCompare(b.date));
+}
 // 菜單怎麼排：一餐先抓該補的蛋白質（剩下的除以今天還有幾餐），夠的排前面；減脂看同樣熱量有多少蛋白質
 export function rankMenu(st, items, now = Date.now()) {
   const goal = proteinGoal(st), left = goal ? Math.max(0, goal - intake(st.food[ymd(now)]?.items || []).p) : 0, h = new Date(now).getHours(), want = Math.round(Math.min(50, Math.max(20, goal ? left / (h < 10 ? 3 : h < 15 ? 2 : 1) : 30)));
@@ -690,7 +706,7 @@ export const aiPrompt = (st, question, live) => ['你是我的健身與飲食教
 
 // ---------- 匯入備份：外來資料，逐欄檢查 ----------
 export function readBackup(text) {
-  const d = JSON.parse(text), st = fresh(), n = (x, lo, hi) => { x = Number(x); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; }, s = (x, k = 40) => String(x ?? '').slice(0, k);
+  const d = JSON.parse(text), st = fresh(), n = (x, lo, hi) => { x = x == null || x === '' ? NaN : Number(x); return x >= lo && x <= hi ? x : null; }, s = (x, k = 40) => String(x ?? '').slice(0, k);
   if (d?.v !== 1 || !Array.isArray(d.sessions)) throw new Error('這不是這個 app 的備份檔');
   st.name = s(d.name, 12); st.goal = GOALS[d.goal] ? d.goal : 'muscle'; st.days = n(d.days, 1, 6) || 2; st.minutes = n(d.minutes, 20, 180) || 60; st.exp = d.exp ? 1 : 0;
   st.focus = MUSCLES[d.focus] ? d.focus : ''; st.perKg = n(d.perKg, 1, 2.4) || 1.6; st.since = n(d.since, 0, 9e12) || Date.now();
@@ -716,19 +732,29 @@ export function readBackup(text) {
   for (const who of ['me', 'pet']) st.wear[who] = { ...readWear(packWear(Object(d.wear?.[who]))), ...Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => v === '' && /^[a-z]{2,8}$/.test(k))) };
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
-  st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), kg: n(i.kg, 25, 300), smm: n(i.smm, 5, 100), pbf: n(i.pbf, 2, 70), bmr: n(i.bmr, 500, 5000), arm: n(i.arm, 40, 250), trunk: n(i.trunk, 40, 250), leg: n(i.leg, 40, 250) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
+  st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), ...Object.fromEntries(Object.entries(BODY).map(([k, [, , lo, hi]]) => [k, n(i[k], lo, hi)])) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));
   for (const [day, f] of Object.entries(d.food || {})) if (/^\d{4}-\d\d-\d\d$/.test(day)) st.food[day] = { goal: n(f.goal, 20, 400), items: (f.items || []).filter(i => n(i.p, 0, 300) != null).map(food) };
   for (const [id, v] of Object.entries(d.rest || {})) if (known.has(id) && n(v, 15, 600)) st.rest[id] = +v;
   for (const [id, v] of Object.entries(d.eased || {})) if (known.has(id) && n(v, 1, 9e12)) st.eased[id] = +v;
   return st;
 }
 
-// ---------- 雲端備份：兩台裝置都改過時怎麼合起來 ----------
+// ---------- 存到帳號：兩台裝置都改過時怎麼合起來 ----------
 // 只留在這台的：正在練的這次、這台的提醒和同意
-const LOCAL = ['active', 'safe', 'backup', 'online', 'ai', 'chat', 'cloud'];
-export const portable = st => { const o = structuredClone(st); for (const k of LOCAL) delete o[k]; return o; };
+const LOCAL = ['active', 'safe', 'backup', 'online', 'ai', 'chat', 'cloud', 'owner'];
+// 整份紀錄變成可以上傳的樣子。還沒按結束的訓練也放進去，另一台才看得到今天練了什麼
+export function portable(st) {
+  const o = structuredClone(st), a = o.active;
+  if (a?.sets.length) o.sessions = [...o.sessions, { start: a.start, end: null, gym: a.gym, plan: a.plan, name: a.name, crowd: a.crowd, quiet: a.quiet, sets: a.sets }].sort((x, y) => x.start - y.start);
+  for (const k of LOCAL) delete o[k]; return o;
+}
 export const canon = x => JSON.stringify(x, (k, v) => (isMap(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));   // 欄位順序固定，內容一樣就會是同一段文字
-export const land = (st, far) => { const o = { ...far }; for (const k of LOCAL) if (k in st) o[k] = st[k]; return o; };
+// 雲端那份放回這台。正在練的那次在雲端是一筆普通紀錄，要放回「訓練中」，不然會算兩次
+export function land(st, far) {
+  const o = { ...far }; for (const k of LOCAL) if (k in st) o[k] = st[k];
+  const mine = st.active && far.sessions.find(s => s.start === st.active.start);
+  return mine ? { ...o, active: { ...st.active, sets: mine.sets }, sessions: far.sessions.filter(s => s !== mine) } : o;
+}
 const KEYS = { sessions: 'start', inbody: 'date', tpl: 'id', custom: 'id' }, isMap = x => !!x && typeof x === 'object' && !Array.isArray(x), json = JSON.stringify;
 // o 是上次同步時的樣子，a 是這台，b 是雲端。只有一邊改過就用改過的；兩邊都改過，清單合併、其他以這台為準
 export function merge3(o, a, b, key) {
@@ -745,3 +771,6 @@ export function merge3(o, a, b, key) {
   }
   return a === undefined || (b !== undefined && a === null) ? b : a;
 }
+// 這台第一次接上帳號，沒有共同的起點：兩邊的紀錄都留。設定不一樣時聽帳號的；帳號還沒有紀錄就聽這台的
+const blank = s => !s.sessions.length && !s.inbody.length && !Object.keys(s.food).length;
+export const meet = (here, far) => { const o = portable(fresh()); return blank(far) ? merge3(o, here, far) : merge3(o, far, here); };

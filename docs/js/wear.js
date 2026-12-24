@@ -1,8 +1,8 @@
 // 衣櫃：每件只寫一次，松鼠和狗都能穿。圖案都是自己畫的，主題參考健身房和中大校園生活
-import { G, W } from './cast.js';
+import { DOGS, G, W } from './cast.js';
 import { chain, egg, limb, mix, pic, ring } from './figure.js';
 
-export const SLOTS = { hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後' };
+export const SLOTS = { dog: '哪隻狗', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後' };
 const GOLD = '#F2B632', H = (f, ...a) => G(f.A.head, ...a), R = (f, ...a) => G(f.A.root, ...a), dogs = f => f.A.kind === 'dog', S0 = { skip: 0 };
 // 頭上某個高度那一圈有多大
 const girth = (f, y, k = 1) => { const [a, b, c] = f.A.hs, s = Math.sqrt(Math.max(.05, 1 - (y / b) ** 2)) * k; return [a * s, c * s]; };
@@ -22,6 +22,8 @@ const scales = (f, rows, c, d) => rows.flatMap(([y, n, r, s], i) => Array.from({
 
 // [代號, 名稱, 部位, 金幣（負數 = 鑽石，0 = 一開始就有）, 顏色們, 做法]。顏色每組：[主色, 配色]
 const ROWS = [
+  // ---- 陪練的狗：模型在 cast.js，選了就換一隻。負數是鑽石，也可以靠隱藏成就拿到 ----
+  ...Object.entries(DOGS).map(([id, d], i) => [id, d.name, 'dog', i && -30, [[d.coat, d.patch]], () => []]),
   // ---- 頭上 ----
   ['band', '運動頭帶', 'hat', 60, [['#E2574C'], ['#7A3B9A'], ['#F2B632'], ['#FFFFFF'], ['#2B2B3A']], (f, [c]) => [band(f, .5, .075, 2.1, c, 1.03), egg(H(f, 1.06, .5, -.32), [.1, .1, .1], c, S0), limb(H(f, 1.08, .5, -.36), [0, 0, 0], .07, [.4, -.2, -.1], .11, c, { S: [1, 1, .4], skip: 0 }), limb(H(f, 1.08, .46, -.36), [0, 0, 0], .07, [.26, -.42, -.06], .1, c, { S: [1, 1, .4], skip: 0 })]],
   ['cap', '電繡棒球帽', 'hat', 160, [['#1F3260', '#F2B632'], ['#7A3B9A', '#FFFFFF'], ['#24222E', '#FFFFFF'], ['#C93A35', '#FFFFFF'], ['#FFFFFF', '#1F3260']], (f, [c, d]) => [crown(f, .34, 1.05, c, { pic: word('cap' + c, 'NCU', d, mix(c, '#000000', .35) && (c === '#FFFFFF' ? '#D9DEEA' : '#0E1530')), box: [0, .66, .98, .46] }), egg(H(f, 0, .37, 1.2, 14), [.7, .055, .52], c, { e: [.7, .9], skip: 0 }), egg(H(f, 0, 1.08, 0), [.09, .06, .09], d, S0), band(f, .36, .03, 1.5, mix(c, '#000000', .25), 1.05)]],
@@ -106,11 +108,17 @@ function pants(f, c, d, long, tall = 1.5) {
 }
 export const ITEMS = Object.fromEntries(ROWS.map(([id, name, slot, price, colors, make, more = {}]) => [id, { id, name, slot, coin: price > 0 ? price : 0, gem: price < 0 ? -price : 0, free: !price, colors, make, ...more }]));
 // 沒穿的時候預設的樣子
-export const BASE = { me: { bottom: 'shorts.0', feet: 'sneaker.0' }, pet: { neck: 'plate.0' } };
+export const BASE = { me: { bottom: 'shorts.0', feet: 'sneaker.0' }, pet: { dog: 'iron.0', neck: 'plate.0' } };
 // 穿搭：{部位: '代號.第幾個顏色'}，加上沒穿時的預設；松鼠的褲子不能空著
-export const outfit = (who, wear = {}) => { const w = { ...BASE[who], ...wear }; if (who === 'me' && !w.bottom) w.bottom = BASE.me.bottom; return w; };
+export const outfit = (who, wear = {}) => {
+  const w = { ...BASE[who], ...wear }; if (who === 'me' && !w.bottom) w.bottom = BASE.me.bottom;
+  if (who === 'pet') { if (!DOGS[breed(w)]) w.dog = BASE.pet.dog; if (breed(w) !== 'iron' && wear.neck == null) w.neck = ''; }   // 槓片吊牌是阿鐵的，別隻有自己的項圈
+  return w;
+};
+export const breed = wear => String(wear?.dog || 'iron').split('.')[0];
+export const dogName = wear => DOGS[breed(wear)]?.name || DOGS.iron.name;
 // 穿搭 → 零件
 export function dress(f, wear) {
-  const on = Object.values(wear).map(v => String(v).split('.')).filter(([id]) => ITEMS[id]), hide = on.map(([id]) => ITEMS[id].hides).filter(Boolean);
+  const on = Object.values(wear).map(v => String(v).split('.')).filter(([id]) => ITEMS[id]), hide = [...on.map(([id]) => ITEMS[id].hides), wear.neck && 'collar', wear.top && 'strap', (wear.top || wear.hand) && 'prop'].filter(Boolean);   // 穿了別的，就先收起自己的項圈、胸背帶和手上的東西
   return [...f.parts.filter(p => !hide.some(h => p[h])), ...on.flatMap(([id, c]) => ITEMS[id].make(f, ITEMS[id].colors[c] || ITEMS[id].colors[0]))];
 }

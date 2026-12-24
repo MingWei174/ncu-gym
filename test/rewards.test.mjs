@@ -118,6 +118,21 @@ test('兩台裝置：各記各的會合在一起，刪掉的不會復活', () =>
   const here = st({ active: { start: 1, sets: [] }, online: true }); assert.equal(C.land(here, C.portable(here)).active.start, 1); assert.ok(!('active' in C.portable(here)));
 });
 
+test('電腦第一次登入：接到手機的紀錄；誰先存上去都一樣', () => {
+  const phone = C.portable(st({ days: 4, goal: 'cut', sessions: [ses('2026-12-20', [set('bench')])], food: { '2026-12-20': { goal: 90, items: [{ name: '蛋', p: 7 }] } } })), pc = C.portable(st({ days: 3, goal: 'cut', classes: { 1: '34' }, since: 5 }));
+  for (const m of [C.meet(pc, phone), C.meet(phone, pc)]) { assert.equal(m.sessions.length, 1); assert.equal(m.days, 4, '空的那台不能蓋掉有紀錄的設定'); assert.deepEqual(m.classes, { 1: '34' }, '電腦先貼好的課表要留著'); assert.ok(m.food['2026-12-20']); }
+  const more = structuredClone(pc); more.sessions.push(ses('2026-12-21', [set('squat')])); const m = C.meet(more, phone); assert.equal(m.sessions.length, 2); assert.equal(m.days, 4, '兩邊都有紀錄就聽帳號的');
+});
+
+test('還沒按結束的訓練：另一台看得到，回到這台不會算兩次', () => {
+  const active = { start: NOW, plan: 1, name: '推', gym: 'ncu', crowd: 9, quiet: true, items: [{ ex: 'bench', sets: 3 }], cur: 'bench', rest: { from: NOW, sec: 90 }, sets: [{ ...set('bench', 60, 8), t: NOW }] }, here = st({ sessions: [{ ...ses('2026-12-01', [set('bench')]), plan: null, crowd: null }], active });
+  const up = C.portable(C.readBackup(JSON.stringify(C.portable(here)))); assert.equal(up.sessions.length, 2); assert.deepEqual([up.sessions[0].plan, up.sessions[0].crowd], [null, null], '沒有的要還是沒有，不能變成 0'); assert.equal(up.sessions[1].end, null); assert.ok(!('items' in up.sessions[1]));
+  const back = C.land(here, up); assert.equal(back.sessions.length, 1); assert.deepEqual(back.active, active); assert.equal(C.progress(back).level, C.progress(here).level);
+  const pc = structuredClone(up); pc.sessions[1].sets.push(set('fly', 20, 12)); const both = C.land(here, C.merge3(up, up, pc)); assert.equal(both.active.sets.length, 2, '電腦補一組，手機的訓練中也看得到');
+  const gone = structuredClone(up); gone.sessions.pop(); assert.equal(C.land(here, C.merge3(up, up, gone)).active.sets.length, 1, '正在練的不會被別台刪掉');
+  assert.equal(C.portable(st({ active: { ...active, sets: [] } })).sessions.length, 0, '一組都沒有就不用傳');
+});
+
 test('一次數好每一週，跟一週一週數的結果一樣', () => {
   const s = st({ inbody: [{ date: '2026-09-01', kg: 72 }], sessions: times(40, i => ses(day(i * 2), times(1 + i % 7, k => set(['bench', 'squat', 'tread'][k % 3], 30 + i, 5 + k)))), food: Object.fromEntries(times(60, i => [day(i), { goal: 100, items: [{ name: 'a', p: 80 + i % 40 }] }])) }), get = C.weekly(s);
   for (let w = C.monday(+new Date('2026-08-20')); w < NOW; w = C.monday(w + 7.5 * C.DAY)) { const a = C.week(s, w), b = get(w); assert.deepEqual([b.sets, b.visits, b.volume, b.protein], [a.sets, a.visits, a.volume, a.protein]); assert.deepEqual(C.quests(s, w, get), C.quests(s, w)); assert.deepEqual(C.boss(s, w, get), C.boss(s, w)); }
@@ -141,4 +156,15 @@ test('阿鐵：先擋受傷、不舒服、極端節食；認得動作名稱；�
   // 講這次練了什麼就幫忙記，講今天的狀況就幫忙改課表；只是提到器材不算
   assert.deepEqual(answer(s, '臥推 60 三組八下', ctx).acts[0][1], { tell: '臥推 60 三組八下' }); for (const q of ['今天只有半小時', '不想練腿', '胸推機有人在用怎麼辦', '想練胸', '只有啞鈴可以練嗎']) assert.deepEqual(answer(s, q, ctx).acts[0][1], { wish: q }, q);
   for (const q of ['腿推機怎麼用', '跑步機可以減肥嗎', '划船機划不動', '飛輪跟跑步機哪個好', '瑜珈墊要帶嗎', '練 40 分鐘夠嗎', '重訓室有人嗎', '龍門架可以練什麼']) assert.ok(!answer(s, q, ctx)?.acts.some(a => a[1].wish || a[1].tell), q); assert.match(say('膝蓋痛，今天只有 30 分鐘'), /先停/);
+});
+
+test('五隻狗：隱藏成就或鑽石都能拿到，換狗會戴牠自己的項圈，朋友看得到是哪一隻', () => {
+  const at = (d, h) => +new Date(`${d}T${String(h).padStart(2, '0')}:00`), s = st(), has = x => R.rewards(x, NOW).dogs;
+  assert.deepEqual(has(s), []); assert.ok(R.owns(s, 'iron')); assert.ok(!R.owns(s, 'bone')); R.wear(s, 'pet', 'bone.0'); assert.ok(!s.wear.pet.dog, '還沒有的不能換');
+  s.food = { '2026-12-01': { goal: 0, items: [...times(4, () => ({ name: '滷雞腿', p: 25 })), { name: '去骨雞腿排', p: 30 }] } }; assert.deepEqual(has(s), [], '去骨的不算'); s.food['2026-12-01'].items.push({ name: '排骨便當', p: 30 }); assert.deepEqual(has(s), ['bone']);
+  s.sessions = [{ ...ses('2026-12-01', times(10, () => set('squat', 60, 10))), start: at('2026-12-01', 19), end: at('2026-12-01', 20) }]; assert.deepEqual(has(s), ['bone', 'sis']); s.sessions[0].start = at('2026-12-01', 18); assert.deepEqual(has(s), ['bone'], '白天不算');
+  s.sessions = [ses('2026-12-02', times(6, () => set('pushup', 0, 12)))]; assert.deepEqual(has(s), ['bone', 'wood']); s.sessions[0].sets[0].ex = 'bench'; s.sessions[0].sets[0].kg = 20; assert.deepEqual(has(s), ['bone']);
+  const fed = n => { const x = st({ inbody: [{ date: '2026-11-01', kg: 60 }] }); times(n, i => { x.food[`2026-12-${String(i + 1).padStart(2, '0')}`] = { goal: 90, items: [{ name: '蛋', p: 95 }] }; }); return x; }; assert.deepEqual(has(fed(6)), []); assert.deepEqual(has(fed(7)), ['egg']); const gap = fed(9); delete gap.food['2026-12-05']; assert.deepEqual(has(gap), [], '中間斷一天就重算');
+  s.wear.pet = { neck: 'whistle.0', hat: 'cap.0' }; R.wear(s, 'pet', 'bone.0'); assert.deepEqual(s.wear.pet, { hat: 'cap.0', dog: 'bone.0' }); assert.equal(outfit('pet', s.wear.pet).neck, ''); assert.equal(outfit('pet', {}).neck, 'plate.0'); assert.equal(outfit('pet', { dog: 'cat.0' }).dog, 'iron.0');
+  assert.equal(C.readLive({ ...C.live(s), seen: { toMillis: () => NOW } }, NOW).pet.dog, 'bone.0'); assert.equal(C.readBackup(JSON.stringify(s)).wear.pet.dog, 'bone.0'); assert.equal(R.buy(st(), 'sis'), '還差 30 顆鑽石');
 });

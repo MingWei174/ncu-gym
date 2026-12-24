@@ -92,6 +92,12 @@ export function Step({ label, value, onChange, step = 1, min = 0, max = 600 }) {
   </div><small>${label}</small></div>`;
 }
 
+// 拍照和選照片要分兩顆：只寫 accept="image/*"，新的 Android 會直接開相簿，沒有相機可以按。電腦沒有這個問題，只放一顆
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+export function Shot({ busy, wait = '辨識中', big, onFile }) {
+  const pick = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) onFile(f); }, cls = big ? 'btn big' : 'btn alt';
+  return busy ? html`<p class=${`${cls} wait`} role="status">${wait}</p>` : html`<div class="shot">${TOUCH && html`<label class=${cls} tabindex="0">拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>`}<label class=${TOUCH && big ? 'btn big alt' : cls} tabindex="0">${TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
+}
 export function Sheet({ title, head, onClose, cls = '', side, children }) {
   const ref = useRef();
   useEffect(() => { ref.current.showModal(); }, []);

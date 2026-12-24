@@ -50,7 +50,7 @@ service cloud.firestore {
       allow delete: if me() == uid;
     }
 
-    // 雲端備份：壓縮過的整份紀錄，只有自己讀得到。n 是這一版的編號，was 是這台上次看到的編號（第一份是 0）：
+    // 存在帳號裡的整份紀錄（壓縮過），只有自己讀得到。n 是這一版的編號，was 是這台上次看到的編號（第一份是 0）：
     // 別台先寫過，或整份被刪掉，was 就對不上，會被擋下來，要先讀再寫
     match /saves/{uid} {
       function fits(was) {

@@ -6,7 +6,7 @@ import { frame } from './demo.js';
 import { barbell, bell, body, box, pad, rod } from './gear.js';
 import * as T from './town.js';
 import { Art } from './ui.js';
-import { dress, outfit } from './wear.js';
+import { breed, dress, outfit } from './wear.js';
 
 const w = 460, TALL = 150, NONE = { chest: .3, back: .3, legs: .3, shoulder: .3, arms: .3, core: .3 };
 const PLUM = '#7A3B9A', DARK = '#4A2466', AMBER = '#F6A034', GOLD = '#F2B632', RED = '#E2574C', BLUE = '#4C86D9', TEAL = '#2FB0A6', GREEN = '#3BA776', WOOD = '#C48A54', INK = '#2E2947', PAPER = '#FFFBF2', STEEL = '#A9AFC0', FRAME = '#565C74';
@@ -15,7 +15,7 @@ const zoom = k => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1], move = (part
 // ---------- 演員 ----------
 // 穿著衣櫃那套的公仔。x、z 站哪，ry 面向哪，k 多大
 function doll(d, x, z, ry, k, o = {}, y = 0, prop) {
-  const wear = outfit(d.who, d.wear); if (prop) delete wear.hand; const f = (d.who === 'pet' ? dog : squirrel)({ g: d.g || NONE, hold: wear.hand || prop ? 1 : 0, ...o }), m = mul(at(x, y, z, 0, ry), zoom(k)); return { parts: move([...dress(f, wear), ...(prop ? prop(f.A.grip) : [])], m), orb: f.orb.map(b => ({ m: mul(m, b.m), r: b.r * k })) };
+  const wear = outfit(d.who, d.wear); if (prop) delete wear.hand; const f = (d.who === 'pet' ? dog : squirrel)({ kind: breed(wear), g: d.g || NONE, hold: wear.hand || prop ? 1 : 0, ...o }), m = mul(at(x, y, z, 0, ry), zoom(k)); return { parts: move([...dress(f, wear), ...(prop ? prop(f.A.grip) : [])], m), orb: f.orb.map(b => ({ m: mul(m, b.m), r: b.r * k })) };
 }
 // 會做動作的果果（跟動作示範同一副骨架），戴著你的帽子和眼鏡
 function actor(d, move_, t, x, z, ry, k, y = 0, gear = () => []) {
