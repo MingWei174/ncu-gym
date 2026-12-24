@@ -1,7 +1,8 @@
 // 四個比較大的頁面：圖表、衣櫃、成就、跟阿鐵聊天
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { answer, ASK } from './coach.js';
+import { answer, ASK, study } from './coach.js';
 import { RECAPTCHA } from './config.js';
+import { drawCap } from './caps.js';
 import * as C from './core.js';
 import { MUSCLES } from './data.js';
 import { drawDoll, Stage, still } from './doll.js';
@@ -87,7 +88,7 @@ export function CoachCap({ st, talk }) {
   useEffect(() => { const f = e => { const r = box.current?.getBoundingClientRect(); if (r) Object.assign(now, { x: (e.clientX - r.left - r.width / 2) / r.width, y: (e.clientY - r.top - r.height * .42) / r.width, at: performance.now() / 1000 }); }; addEventListener('pointermove', f); addEventListener('pointerdown', f); return () => { removeEventListener('pointermove', f); removeEventListener('pointerdown', f); }; }, []);
   const poke = () => { now.poke = performance.now() / 1000; now.tilt = now.x > 0 ? 16 : -16; vibrate(20); };
   return html`<button class="pet" ref=${box} aria-label="摸摸阿鐵" onClick=${poke}><${Art} w=${460} h=${250} live every=${32} deps=${[JSON.stringify(d.wear)]} draw=${(x, w, h, t) => {
-    T.put(x, T.sprite('room-coach', w, 224, 0, 0, 2, 'day', () => T.room(w, 224, T.toneAt(new Date().getHours()))), 0, h - 224); x.fillStyle = '#7A3B9A'; x.fillRect(0, 0, w, h - 224 + 1);
+    T.put(x, T.sprite(`doll-office-${ready()}`, w, h, 0, 0, 2.5, 'day', () => drawCap(T.kit.pen(), 'office')), 0, 0);
     const idle = t - now.at > 3.5, p = t - now.poke, to = idle ? [Math.sin(t * .55) * 16, Math.sin(t * .4) * 5, t % 9 < 1.8 ? 9 : 0] : [Math.max(-42, Math.min(42, now.x * 95)), Math.max(-20, Math.min(24, -now.y * 60)), 0]; if (p < 1.1) to[2] = now.tilt;
     now.h += (to[0] - now.h) * .13; now.n += (to[1] - now.n) * .13; now.k += (to[2] - now.k) * .16;
     const X = w / 2, Y = h - 10; x.fillStyle = 'rgba(28,30,70,.28)'; x.beginPath(); x.ellipse(X + 4, Y, 58, 11, 0, 0, 7); x.fill();
@@ -104,12 +105,12 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk
   useEffect(() => { end.current?.closest('main').scrollTo(0, 1e6); }, [log.length, typing, busy, shown >> 5]);   // 輸入框會蓋住下面，所以捲到最底，不是捲到最後一句
   const add = (...m) => setLog(l => [...l, ...m]);
   const ask = async (q, aloud) => {
-    q = q.trim(); if (!q || busy) return; const got = answer(st, q, ctx); add({ me: 1, text: q });
-    if (got) { add({ dog: 1, ...got }); if (aloud) speak(got.text); return; }
-    if (!ai || !st.chat) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
+    q = q.trim(); if (!q || busy) return; const got = answer(st, q, ctx), free = ai && st.chat, reply = m => { add({ dog: 1, ...m }); if (aloud) speak(m.text); }; add({ me: 1, text: q });
+    if (got && !(got.tip && free)) return reply(got.tip && ai ? { ...got, acts: [...got.acts, ['問 AI，講得更完整', { consent: q }]] } : got);
+    if (!free) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
     setBusy(true);
-    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/目標 \d+ g|（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), C.aiFacts(st, ncu ? crowd.n : null, false)); add({ dog: 1, text, ai: 1 }); if (aloud) speak(text); }
-    catch (e) { add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
+    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/目標 \d+ g|（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), C.aiFacts(st, ncu ? crowd.n : null, false), study(st, q)); reply({ text, ai: 1, acts: got?.acts }); }
+    catch (e) { got ? reply(got) : add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
     if (a.go) return go(a.go, a.id); if (a.demo) return open(a.demo); if (a.tell) return tell(a.tell); if (a.wish) { setWish(a.wish); return go('train'); }

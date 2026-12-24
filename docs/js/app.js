@@ -1,4 +1,5 @@
 import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
+import { Cap } from './caps.js';
 import * as C from './core.js';
 import { FIREBASE } from './config.js';
 import { addCustom, EQUIP, EX, HALL, LIST, MIX, MUSCLES, PERIODS, SPLIT } from './data.js';
@@ -9,6 +10,7 @@ import { Demo, Follow, Guide } from './guide.js';
 import { Learn, Tip } from './learn.js';
 import { Book, Day, Moves, newTpl, saveTpl } from './log.js';
 import { Dex, House, Inside, nameOf, Scene, Town } from './map.js';
+import { Library } from './moves.js';
 import { Extra, Pad, stepOf } from './pad.js';
 import { Charts, Coach, CoachCap, Feats, Money, Shop, ShopCap } from './pages.js';
 import { AI, Machine, Snap, Tell } from './quick.js';
@@ -162,7 +164,7 @@ function Today({ st, up, crowd, soc, say, p, look, rw, go, open, pen }) {
     <section><${Exam} st=${st} up=${up} type=${crowd.day?.type} />${tip && html`<p>${tip}</p>`}
       ${st.active ? html`<button class="btn big go" onClick=${() => go('train')}>回到訓練中</button>` : html`<button class="btn big" onClick=${() => go('train')}>${today ? '今天練過了，再看課表' : `今天練${plan.name}`}</button><p class="soft">${plan.items.length} 個動作，約 ${plan.mins} 分鐘。</p>`}
       ${today && html`<${Day} st=${st} up=${up} say=${say} d=${today[0]} list=${today[1]} pen=${pen} title="今天的紀錄" />`}
-      <div class="tiles"><${Tile} label="看動作示範" w=${SIZE.w} h=${SIZE.h} draw=${(x, w, h, t) => drawDemo(x, 'squat', t, look.me.g)} onClick=${() => open('lib')} /><${Tile} label="跟著果果做" w=${SIZE.w} h=${SIZE.h} draw=${(x, w, h, t) => drawDemo(x, 'jack', t, look.me.g)} onClick=${() => go('train', 'follow')} />
+      <div class="tiles"><${Tile} label="看動作示範" w=${SIZE.w} h=${SIZE.h} draw=${(x, w, h, t) => drawDemo(x, 'squat', t, look.me.g)} onClick=${() => go('moves')} /><${Tile} label="跟著果果做" w=${SIZE.w} h=${SIZE.h} draw=${(x, w, h, t) => drawDemo(x, 'jack', t, look.me.g)} onClick=${() => go('train', 'follow')} />
         <${Tile} label="記一餐" w=${SIZE.w} h=${SIZE.h} draw=${(x, w, h, t) => { x.fillStyle = '#FFE9C7'; x.fillRect(0, 0, w, h); T.put(x, still({ ...look.me, wear: { ...look.me.wear, hand: 'drumstick.0' } }, { h: 150, t }), w / 2 - 6, h - 6); }} onClick=${() => go('body')} /></div>
     </section>
     <section id="me"><div class="hero"><${Stage} dolls=${[look.me]} w=${200} h=${200} label=${`${look.me.name}的樣子`} />
@@ -318,14 +320,14 @@ function Session({ st, up, soc, say, p, g, follow, setDone, hit: big, pen }) {
     ${sheet === 'add' && html`<${Picker} st=${st} up=${up} onPick=${id => { up(s => { if (!s.active.items.some(i => i.ex === id)) s.active.items.push({ ex: id, sets: 3, ...C.target(s, id) }); s.active.cur = id; }); setSheet(''); }} onClose=${() => setSheet('')} />`}`;
 }
 
-function Picker({ st, up, look, onPick, onClose }) {
+function Picker({ st, up, onPick, onClose }) {
   const [q, setQ] = useState(''), [m, setM] = useState('chest'), gym = st.gyms[st.gym], [own, setOwn] = useState(false), [load_, setLoad] = useState('kg');
-  const rows = LIST.filter(e => !look || demoOf(e.id)).filter(e => (q ? e.name.toLowerCase().includes(q.toLowerCase()) : e.main === m)).map(e => ({ e, ok: !e.equip || gym.equip.includes(e.equip) })).sort((a, b) => b.ok - a.ok);
+  const rows = LIST.filter(e => (q ? e.name.toLowerCase().includes(q.toLowerCase()) : e.main === m)).map(e => ({ e, ok: !e.equip || gym.equip.includes(e.equip) })).sort((a, b) => b.ok - a.ok);
   const add = () => { const id = 'c' + Date.now().toString(36), c = { id, name: q.trim().slice(0, 20), main: m, load: load_ }; if (!c.name) return; addCustom([c]); up(s => { s.custom.push(c); }); onPick(id); };
-  return html`<${Sheet} title=${look ? '動作示範' : '加動作'} onClose=${onClose}><label class="f">${look ? '搜尋動作' : '搜尋或輸入新動作名稱'}<input value=${q} maxlength="20" onInput=${e => setQ(e.target.value)} placeholder="例如：臥推" /></label>
+  return html`<${Sheet} title="加動作" onClose=${onClose}><label class="f">搜尋或輸入新動作名稱<input value=${q} maxlength="20" onInput=${e => setQ(e.target.value)} placeholder="例如：臥推" /></label>
     <div class="chips">${Object.keys(MUSCLES).map(k => html`<button class="chip" aria-pressed=${m === k} onClick=${() => setM(k)}>${MUSCLES[k]}</button>`)}</div>
     <div>${rows.map(({ e, ok }) => html`<button class="item" onClick=${() => onPick(e.id)}><b>${e.name}</b><span></span><small>${EQUIP[e.equip] || '自訂動作'}${ok ? '' : '（這裡沒勾這個器材）'}</small></button>`)}</div>
-    ${!look && q.trim() && !LIST.some(e => e.name === q.trim()) && (own ? html`<label class="f">「${q.trim()}」怎麼記<select value=${load_} onChange=${e => setLoad(e.target.value)}><option value="kg">總重量 × 次數</option><option value="db">單支啞鈴 × 次數</option><option value="bw">徒手次數</option><option value="sec">秒數</option><option value="min">分鐘數</option></select></label><button class="btn big" onClick=${add}>新增到「${MUSCLES[m]}」</button>` : html`<button class="btn alt" onClick=${() => setOwn(true)}>新增「${q.trim()}」</button>`)}<//>`;
+    ${q.trim() && !LIST.some(e => e.name === q.trim()) && (own ? html`<label class="f">「${q.trim()}」怎麼記<select value=${load_} onChange=${e => setLoad(e.target.value)}><option value="kg">總重量 × 次數</option><option value="db">單支啞鈴 × 次數</option><option value="bw">徒手次數</option><option value="sec">秒數</option><option value="min">分鐘數</option></select></label><button class="btn big" onClick=${add}>新增到「${MUSCLES[m]}」</button>` : html`<button class="btn alt" onClick=${() => setOwn(true)}>新增「${q.trim()}」</button>`)}<//>`;
 }
 
 function Done({ d, st, up, say, pen, onClose }) {
@@ -519,7 +521,7 @@ function Hello({ onStart, say }) {
 }
 
 // ---------- 外框：地圖墊在最下面，其他頁是滑上來的卡片 ----------
-const PAGES = { today: ['今天', Today], train: ['訓練', Train], crowd: ['人潮', Crowd], body: ['身體', Body], log: ['紀錄', Book], stats: ['圖表', Charts], friends: ['好友', Friends], shop: ['衣櫃', Shop], feats: ['成就', Feats], learn: ['觀念', Learn], coach: ['阿鐵', Coach], more: ['設定', More] }, TABS = ['train', 'crowd', 'body', 'log', 'friends'], TALL = ['crowd', 'shop', 'coach'];
+const PAGES = { today: ['今天', Today], train: ['訓練', Train], crowd: ['人潮', Crowd], body: ['身體', Body], log: ['紀錄', Book], stats: ['圖表', Charts], friends: ['好友', Friends], shop: ['衣櫃', Shop], feats: ['成就', Feats], learn: ['觀念', Learn], moves: ['動作', Library], coach: ['阿鐵', Coach], more: ['設定', More] }, TABS = ['train', 'crowd', 'body', 'log', 'friends'], TALL = ['crowd', 'shop', 'coach'];
 const wide = matchMedia('(min-width: 900px)'), hash = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : '');
 // 手機：抓著卡片的頭往下拉，就收起來
 function pull(e, close) {
@@ -529,7 +531,7 @@ function pull(e, close) {
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 function App() {
-  const [st, setSt] = useState(load), [tab, setTab] = useState(() => (st?.active ? 'train' : hash())), [page, setPage] = useState(tab), [msg, setMsg] = useState(''), [done, setDone] = useState(null), [pop, setPop] = useState(''), [demo, setDemo] = useState(''), [more, setMore] = useState(null), [big, setBig] = useState(wide.matches), [fit, setFit] = useState({ who: 'me', slot: 'hat', on: '' }), [log, setLog] = useState([]), [pal, setPal] = useState(''), [visit, setVisit] = useState(null), [wish, setWish] = useState(''), [told, setTold] = useState(''), [ink, setInk] = useState({}), talk = useRef(false), crowd = useCrowd(), timer = useRef(), hit = useRef(), cur = useRef(); cur.current = st;
+  const [st, setSt] = useState(load), [tab, setTab] = useState(() => (st?.active ? 'train' : hash())), [page, setPage] = useState(tab), [msg, setMsg] = useState(''), [done, setDone] = useState(null), [pop, setPop] = useState(''), [demo, setDemo] = useState(''), [more, setMore] = useState(null), [big, setBig] = useState(wide.matches), [fit, setFit] = useState({ who: 'me', slot: 'hat', on: '' }), [log, setLog] = useState([]), [pal, setPal] = useState(''), [visit, setVisit] = useState(null), [wish, setWish] = useState(''), [told, setTold] = useState(''), [ink, setInk] = useState({}), [aim, setAim] = useState(''), talk = useRef(false), crowd = useCrowd(), timer = useRef(), hit = useRef(), cur = useRef(); cur.current = st;
   useEffect(() => { const f = e => e.key === KEY && setSt(load()); addEventListener('storage', f); return () => removeEventListener('storage', f); }, []);   // 另一個分頁改了就跟著更新，才不會互相蓋掉
   // #pad：長按主畫面圖示的「記一組」
   useEffect(() => { const back = () => { setTab(hash()); if (location.hash === '#pad') { history.replaceState(null, '', location.pathname + location.search); cur.current?.active ? setTab('train') : (setInk({}), setPop('pad')); } }, size = () => setBig(wide.matches); if (location.hash === '#pad') back(); addEventListener('popstate', back); wide.addEventListener('change', size); return () => { removeEventListener('popstate', back); wide.removeEventListener('change', size); }; }, []);
@@ -544,7 +546,7 @@ function App() {
     const next = PAGES[t] ? t : '';
     if (!next && history.state?.card) return history.back();
     if (next && !hash()) history.pushState({ card: 1 }, '', '#' + next); else history.replaceState(history.state, '', next ? '#' + next : location.pathname + location.search);
-    setTab(next); setTimeout(() => { const el = id && document.getElementById(id); if (el?.tagName === 'DETAILS') el.open = true; el ? el.scrollIntoView() : document.getElementById('page')?.scrollTo(0, 0); }, 30);
+    setAim(id || ''); setTab(next); setTimeout(() => { const el = id && document.getElementById(id); if (el?.tagName === 'DETAILS') el.open = true; el ? el.scrollIntoView() : document.getElementById('page')?.scrollTo(0, 0); }, 30);
   };
   const p = useMemo(() => st && C.progress(st), [st]), rw = useMemo(() => st && rewards(st), [st]), list = useMemo(() => st && C.town(st), [st]);
   const g = useMemo(() => st && { ...C.body(st, p), cheek: Math.min(1, C.intake(st.food[C.ymd()]?.items || []).p / (C.proteinGoal(st) || 1e9)) }, [st]);
@@ -564,16 +566,16 @@ function App() {
     <div class="hud" inert=${!!tab && !big}><div class="left"><button class="me" onClick=${() => go('today', 'me')} aria-label=${`${look.me.name}，等級 ${p.level}`}><${Face} d=${look.me} size=${48} /><span><b>${look.me.name}</b><small>Lv.${p.level}</small><i><i style=${`width:${p.bar * 100}%`}></i></i></span></button>
         <div class="row"><button class="purse" onClick=${() => go('shop')} aria-label=${`${rw.coin} 金幣，${rw.gem} 顆鑽石，去衣櫃`}><${Money} rw=${rw} /></button><button class="round" aria-label="設定" onClick=${() => go('more')}><${Icon} n="gear" size=${20} /></button></div>${FIREBASE && html`<${Mates} pals=${pals} onPal=${setPal} go=${go} />`}</div>
       <button class="led" onClick=${() => go('crowd')}><small>${ncu ? '重訓室現在' : '今天在'}</small><b class="num">${word}</b>${crowd.word && ncu ? html`<small>${crowd.word}</small>` : ''}</button>
-      <div class="side"><button class="iron" onClick=${() => go('coach')}><${Face} d=${look.pet} size=${40} />問阿鐵</button><button onClick=${() => go('shop')}><${Icon} n="shirt" />換裝</button><button onClick=${() => go('feats')}><${Icon} n="cup" />成就</button><button onClick=${() => setPop('dex')}><${Icon} n="book" />圖鑑</button></div></div>
+      <div class="side"><button class="iron" onClick=${() => go('coach')}><${Face} d=${look.pet} size=${40} />問阿鐵</button><button onClick=${() => go('moves')}><${Icon} n="play" />動作</button><button onClick=${() => go('learn')}><${Icon} n="bulb" />觀念</button><button onClick=${() => go('shop')}><${Icon} n="shirt" />換裝</button><button onClick=${() => go('feats')}><${Icon} n="cup" />成就</button><button onClick=${() => setPop('dex')}><${Icon} n="book" />圖鑑</button></div></div>
     <button class="slip" inert=${!!tab && !big} onClick=${() => go(st.active ? 'train' : 'today')}><span class="row between"><b>${d.getMonth() + 1}/${d.getDate()} 週${'日一二三四五六'[d.getDay()]}</b><span class="num">${sets.length} 組${goal ? `，蛋白質 ${C.intake(st.food[C.ymd()]?.items || []).p}/${goal} g` : ''}</span></span>
       <span class="soft">${st.active ? '訓練進行中，點這裡回去' : !list.length ? '按右下角的 ＋ 記第一組，鎮上就會蓋第一棟房子' : sets.length ? C.brief(sets) : tip || `下次練${next.name}`}</span></button>
-    <section class=${`card ${tab ? 'on' : ''}`} inert=${!tab} aria-label=${PAGES[now]?.[0]}>${View && html`<header class=${`cap ${TALL.includes(now) ? `tall ${now}` : ''}`} onPointerDown=${e => pull(e, () => go(''))}>${now === 'crowd' ? html`<${Inside} n=${data.n} word=${word} note=${ncu ? crowd.word : ''} open=${!ncu || crowd.open} me=${look.me} pet=${look.pet} />` : now === 'shop' ? html`<${ShopCap} st=${st} g=${g} rw=${rw} fit=${fit} setFit=${setFit} />` : now === 'coach' ? html`<${CoachCap} st=${st} talk=${talk} />` : html`<${Scene} key=${now} spot=${now} data=${data} w=${460} h=${112} />`}<h1>${PAGES[now][0]}</h1><button aria-label="收起來，回到地圖" onClick=${() => go('')}><${Icon} n="down" size=${22} /></button></header>
-      <main id="page" key=${now}><${View} st=${st} up=${up} crowd=${crowd} soc=${soc} p=${p} g=${g} look=${look} rw=${rw} go=${go} say=${say} setDone=${setDone} open=${now === 'coach' || now === 'learn' ? setDemo : setPop} hit=${hit} fit=${fit} setFit=${setFit} log=${log} setLog=${setLog} talk=${talk} tip=${tip} plan=${next} opts=${opts} cloud=${cloud} onPal=${setPal} wish=${wish} setWish=${setWish} tell=${tell} setPop=${setPop} pen=${pen} /></main>`}</section>
+    <section class=${`card ${tab ? 'on' : ''}`} inert=${!tab} aria-label=${PAGES[now]?.[0]}>${View && html`<header class=${`cap ${TALL.includes(now) ? `tall ${now}` : ''}`} onPointerDown=${e => pull(e, () => go(''))}>${now === 'crowd' ? html`<${Inside} n=${data.n} word=${word} note=${ncu ? crowd.word : ''} open=${!ncu || crowd.open} me=${look.me} pet=${look.pet} />` : now === 'shop' ? html`<${ShopCap} st=${st} g=${g} rw=${rw} fit=${fit} setFit=${setFit} />` : now === 'coach' ? html`<${CoachCap} st=${st} talk=${talk} />` : html`<${Cap} key=${now} spot=${now} d=${{ ...look, pals: data.pals }} deps=${[JSON.stringify([st.wear, g]), data.pals.length]} />`}<h1>${PAGES[now][0]}</h1><button aria-label="收起來，回到地圖" onClick=${() => go('')}><${Icon} n="down" size=${22} /></button></header>
+      <main id="page" key=${now}><${View} st=${st} up=${up} crowd=${crowd} soc=${soc} p=${p} g=${g} look=${look} rw=${rw} go=${go} say=${say} setDone=${setDone} open=${['coach', 'learn', 'moves'].includes(now) ? setDemo : setPop} hit=${hit} fit=${fit} setFit=${setFit} log=${log} setLog=${setLog} talk=${talk} tip=${tip} plan=${next} opts=${opts} cloud=${cloud} onPal=${setPal} wish=${wish} setWish=${setWish} tell=${tell} setPop=${setPop} pen=${pen} aim=${aim} /></main>`}</section>
     <nav class="pill" aria-label="主選單">${TABS.map(k => html`<button aria-current=${tab === k || (k === 'log' && tab === 'stats') ? 'page' : null} onClick=${() => go(tab === k ? '' : k)}><${Icon} n=${k} size=${23} />${PAGES[k][0]}${(k === 'train' && st.active && html`<i title="訓練中"></i>`) || (k === 'friends' && soc.pairs.some(q => q.state === 'ask' && q.by !== soc.user?.uid) && html`<i title="有好友邀請"></i>`)}</button>`)}</nav>
     <button class="add" aria-label=${lift ? '完成這一組' : st.active ? '回到訓練' : '記一組'} onClick=${add}><${Icon} n=${lift ? 'ok' : st.active ? 'train' : 'pen'} size=${30} /></button>
     ${pop === 'pad' && html`<${Pad} st=${st} up=${up} say=${say} crowd=${crowd} init=${ink} onMeal=${() => { setPop(''); go('body'); }} onTell=${() => tell('')} onMore=${f => setMore(() => f)} onClose=${() => setPop('')} />`}${more && html`<${Picker} st=${st} up=${up} onPick=${id => { more(id); setMore(null); }} onClose=${() => setMore(null)} />`}
     ${pop === 'tell' && html`<${Tell} st=${st} up=${up} soc=${soc} say=${say} crowd=${crowd} text=${told} onClose=${() => setPop('')} />`}${pop === 'machine' && html`<${Machine} st=${st} up=${up} soc=${soc} say=${say} go=${go} open=${setDemo} onClose=${() => setPop('')} />`}
-    ${pop === 'dex' && html`<${Dex} st=${st} up=${up} say=${say} onVisit=${id => { setPop(''); if (tab && !big) go(''); setVisit({ id }); }} onClose=${() => setPop('')} />`}${friend && html`<${Pal} f=${friend} soc=${soc} onClose=${() => setPal('')} />`}${pop === 'lib' && html`<${Picker} st=${st} look onPick=${setDemo} onClose=${() => setPop('')} />`}${demo && html`<${Demo} id=${demo} g=${g} onClose=${() => setDemo('')} />`}
+    ${pop === 'dex' && html`<${Dex} st=${st} up=${up} say=${say} onVisit=${id => { setPop(''); if (tab && !big) go(''); setVisit({ id }); }} onClose=${() => setPop('')} />`}${friend && html`<${Pal} f=${friend} soc=${soc} onClose=${() => setPal('')} />`}${demo && html`<${Demo} id=${demo} g=${g} onClose=${() => setDemo('')} />`}
     ${done && html`<${Done} d=${done} st=${st} up=${up} say=${say} pen=${pen} onClose=${() => { setDone(null); go(''); }} />`}
     ${toast}`;
 }

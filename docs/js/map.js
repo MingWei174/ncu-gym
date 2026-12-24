@@ -160,9 +160,9 @@ const hour = () => { const d = new Date(); return d.getHours() + d.getMinutes() 
 const HOME = [...P(RING - .72, RING - .72), Math.min(1.6, Math.max(1, Math.min(innerWidth / 620, innerHeight / 700)))];   // 一打開看到的地方：重訓室和擂台中間。螢幕大就拉近一點
 export const nameOf = part => HALL[part][0];
 
-// 把鎮的一角畫成一張不會動的圖：各頁的橫幅、第一次打開的背景、分享圖。[x, y, 放大, 往上看多少]
-const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], log: [1.3, -1.4, 1.2, 30], feats: [1, -4, 1.05, 44], learn: [RING + .1, RING - .1, 1.7, 40], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
-export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks, data.soon), tone: spot === 'share' || spot === 'hello' ? 'day' : T.toneAt(hour()) }, 2.2); }
+// 把鎮的一角畫成一張不會動的圖：第一次打開的背景、分享圖。[x, y, 放大, 往上看多少]
+const SPOT = { hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
+export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks, data.soon), tone: 'day' }, 2.2); }
 export function Scene({ spot, data, w, h, label }) {
   const ref = useRef();
   useEffect(() => { const cv = ref.current, k = Math.min(devicePixelRatio, 2); let off, on = false; const go = () => { if (off) return; cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); picture(c, spot, w, h, k, data); if (!on && !brand()) { on = true; logo.addEventListener('load', go); } }; go(); document.fonts.load('700 18px GoRound', '人').then(go, () => {}); const stop = T.back(cv, go); return () => { off = true; stop(); }; }, [spot, w, h, data.list.length, data.n, data.word, data.look]);

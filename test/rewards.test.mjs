@@ -137,7 +137,7 @@ test('阿鐵：先擋受傷、不舒服、極端節食；認得動作名稱；�
   assert.equal(findMove(s, '臥推上次多重'), 'bench'); assert.equal(findMove(s, '引體向上怎麼做'), 'pullup'); assert.equal(findMove(s, '今天天氣好嗎'), ''); assert.match(say('臥推上次多重'), /60 kg × 8/); assert.match(say('引體向上怎麼做'), /重點：/);
   assert.match(say('現在人多嗎？'), /12 人/); assert.equal(answer(s, '推薦一部電影', ctx), null);
   // 問道理就翻觀念；問自己的紀錄、會痛，都不能被觀念蓋掉
-  assert.match(say('練背沒感覺怎麼辦'), /練背/); assert.deepEqual(answer(s, '練背沒感覺怎麼辦', ctx).acts[0][1], { go: 'learn', id: 'tip-back' }); assert.match(say('痠痛要休息多久'), /痠/); assert.match(say('練背的時候下背好痛'), /會痛就先停/); assert.match(say('蛋白質還差多少'), /還差|已經夠/); assert.match(answer(st(), ASK.grow, ctx).text, /還沒有紀錄/); assert.match(answer(st(), ASK.protein, ctx).text, /InBody/);
+  assert.match(say('練背沒感覺怎麼辦'), /練背/); assert.deepEqual(answer(s, '練背沒感覺怎麼辦', ctx).acts[0][1], { go: 'learn', id: 'tip-feel' }); assert.match(say('痠痛要休息多久'), /痠/); assert.match(say('練背的時候下背好痛'), /會痛就先停/); assert.match(say('蛋白質還差多少'), /還差|已經夠/); assert.match(answer(st(), ASK.grow, ctx).text, /還沒有紀錄/); assert.match(answer(st(), ASK.protein, ctx).text, /InBody/);
   // 講這次練了什麼就幫忙記，講今天的狀況就幫忙改課表；只是提到器材不算
   assert.deepEqual(answer(s, '臥推 60 三組八下', ctx).acts[0][1], { tell: '臥推 60 三組八下' }); for (const q of ['今天只有半小時', '不想練腿', '胸推機有人在用怎麼辦', '想練胸', '只有啞鈴可以練嗎']) assert.deepEqual(answer(s, q, ctx).acts[0][1], { wish: q }, q);
   for (const q of ['腿推機怎麼用', '跑步機可以減肥嗎', '划船機划不動', '飛輪跟跑步機哪個好', '瑜珈墊要帶嗎', '練 40 分鐘夠嗎', '重訓室有人嗎', '龍門架可以練什麼']) assert.ok(!answer(s, q, ctx)?.acts.some(a => a[1].wish || a[1].tell), q); assert.match(say('膝蓋痛，今天只有 30 分鐘'), /先停/);

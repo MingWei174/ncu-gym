@@ -135,13 +135,13 @@ const parse = async (text, prompt, shape, read) => { try { return read((await ei
 export const askLog = text => parse(text, `把這句話裡做過的重訓和有氧整理出來。id 從清單選最接近的動作代號，清單沒有的就略過。kg 是重量（啞鈴填單支，沒講填 0），reps 是一組幾下（有氧填分鐘、棒式填秒數），sets 是幾組。沒有講次數的略過，不要自己編。\n動作：${MOVES()}`, ({ t, n, rows }) => rows({ id: t, kg: n, reps: n, sets: n }), readLog);
 export const askWish = text => parse(text, `使用者想臨時改今天的訓練。從這句話整理條件，沒講到的就留空或填 0，不要自己加。minutes 是有幾分鐘；only 是只能用的器材代號；avoid 是不能用的器材代號；off 是今天不練的部位代號；mix 是想練哪一份的代號。\n器材：${names(EQUIP)}\n部位：${names(MUSCLES)}\n課表：${names(MIX)}`, ({ t, n, row, list }) => row({ minutes: n, only: list, avoid: list, off: list, mix: t }), readWish);
 const why = (e, say) => stop(e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (navigator.onLine ? say : '現在沒有網路'));
-// 聊天：past 是前幾句，facts 是使用者的近況。這次的問題放最後
-export async function chat(q, past, facts) {
+// 聊天：past 是前幾句，facts 是使用者的近況，notes 是跟問題有關的觀念。這次的問題放最後
+export async function chat(q, past, facts, notes) {
   try {
     const [a, ai] = await gate();
     // 對話要從使用者開始、一人一句輪流，剛才那句還沒回答的先拿掉
     const turns = []; for (const m of past) { const role = m.me ? 'user' : 'model'; if (role !== (turns.at(-1)?.role || 'model')) turns.push({ role, parts: [{ text: m.text }] }); } if (turns.at(-1)?.role === 'user') turns.pop();
-    const say = m => a.getGenerativeModel(ai, { model: m, systemInstruction: SYSTEM, generationConfig: { maxOutputTokens: 2048 } }).startChat({ history: turns }).sendMessage(`使用者的近況（給你參考，不用重複）：\n${facts}\n\n他現在問：${q}`);
+    const say = m => a.getGenerativeModel(ai, { model: m, systemInstruction: SYSTEM, generationConfig: { maxOutputTokens: 2048 } }).startChat({ history: turns }).sendMessage(`筆記：\n${notes || '這題沒有對到的筆記'}\n\n使用者的近況（給你參考，不用重複）：\n${facts}\n\n他現在問：${q}`);
     const text = (await either(say, LITE, SMART)).response.text().trim(); if (!text) throw 0; return text.slice(0, 900);
   } catch (e) { throw why(e, '現在連不上 AI，等一下再問'); }
 }

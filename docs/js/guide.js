@@ -1,13 +1,13 @@
 // 跟練：松鼠示範、出聲數。做完的徒手動作會記成一次訓練。
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { guideAt } from './core.js';
-import { EQUIP, EX } from './data.js';
+import { EQUIP, EX, MUSCLES } from './data.js';
 import { cuesOf, demoOf, drawDemo, repSec, SIZE } from './demo.js';
 import { Tip } from './learn.js';
 import { tipFor } from './tips.js';
 import { Art, beep, Icon, quiet, Sheet, speak, unlock, vibrate } from './ui.js';
 
-const NAME = { jack: '開合跳', armcircle: '手臂繞圈', catcow: '貓牛式', birddog: '鳥狗式', child: '嬰兒式', downdog: '下犬式', cobra: '眼鏡蛇式', hipflex: '髖屈肌伸展', hamstring: '大腿後側伸展', quad: '大腿前側伸展', chestopen: '胸口伸展', sidebend: '體側伸展' };
+export const NAME = { jack: '開合跳', armcircle: '手臂繞圈', catcow: '貓牛式', birddog: '鳥狗式', child: '嬰兒式', downdog: '下犬式', cobra: '眼鏡蛇式', hipflex: '髖屈肌伸展', hamstring: '大腿後側伸展', quad: '大腿前側伸展', chestopen: '胸口伸展', sidebend: '體側伸展' };
 const nameOf = m => EX[m]?.name || NAME[m];
 // 動作:次數，或 動作:秒數s@補充。輪數、每個動作前的準備秒數
 const ROUTINES = [
@@ -20,13 +20,19 @@ const ROUTINES = [
 const stepsOf = ([, , rounds, ready, text]) => Array.from({ length: rounds }, () => text.split(' ')).flat().map((x, i) => { const [m, v, side = ''] = x.split(/[:@]/), n = v.endsWith('s') ? 0 : +v; return { m, n, side, len: n ? n * repSec(m) : parseInt(v), ready: i ? ready : 6 }; });
 const mins = s => Math.round(s.reduce((a, x) => a + x.ready + x.len, 0) / 60);
 
-const Stage = ({ m, clock, g, deps, label }) => html`<div class="demo"><${Art} w=${SIZE.w} h=${SIZE.h} live deps=${deps} label=${label} draw=${(ctx, w, h, t) => drawDemo(ctx, m, clock ? clock() : t, g)} /></div>`;
+// 左右滑可以轉著看
+function Stage({ m, clock, g, deps, label }) {
+  const s = useRef({ turn: 0 }).current;
+  const down = e => { let x = e.clientX; const move = q => { s.turn += (q.clientX - x) * .7; x = q.clientX; }, end = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); }; addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); };
+  return html`<div class="demo" onPointerDown=${down}><${Art} w=${SIZE.w} h=${SIZE.h} live deps=${deps} label=${label} draw=${(ctx, w, h, t) => drawDemo(ctx, m, clock ? clock() : t, g, s.turn)} /></div>`;
+}
 const Cues = ({ m }) => html`<ol class="cues">${cuesOf(m).map(x => html`<li>${x}</li>`)}</ol>`;
 
 // 單一動作的示範。onCount：在訓練中打開時，可以請松鼠帶著數
 export function Demo({ id, g, onCount, onClose }) {
-  const e = EX[id], m = demoOf(id), t = tipFor(e), from = useRef(performance.now());
+  const e = EX[id] || { name: NAME[id], also: [] }, m = demoOf(id), t = EX[id] && tipFor(e), from = useRef(performance.now());
   return html`<${Sheet} title=${e.name} onClose=${onClose}><${Stage} m=${m} g=${g} clock=${() => (performance.now() - from.current) / 1000} deps=${[m]} label=${`果果示範${e.name}`} />
+    <p class="soft">${e.main && e.main !== 'cardio' ? `主要練${MUSCLES[e.main]}${e.also.length ? `，也會用到${e.also.map(k => MUSCLES[k]).join('、')}` : ''}。紅色是最用力的地方，` : ''}左右滑可以轉著看。</p>
     <${Cues} m=${id} />${onCount && html`<button class="btn big" onClick=${() => { unlock(true); onCount(); }}>果果帶我數</button>`}
     ${t && html`<${Tip} t=${t} />`}
     <p class="soft">${EQUIP[e.equip] ? `器材：${EQUIP[e.equip]}。` : ''}圖是示意，第一次做最好請教練看一下。會痛就停。</p><//>`;

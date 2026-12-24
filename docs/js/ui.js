@@ -23,6 +23,10 @@ const ICONS = {
   merge: 'M6 20v-4.2L12 10l6 5.8V20M12 10V3.6M8.6 7 12 3.6 15.4 7',
   move: 'M12 3.4v17.2M3.4 12h17.2M9.4 6 12 3.4 14.6 6M9.4 18l2.6 2.6 2.6-2.6M6 9.4 3.4 12 6 14.6M18 9.4l2.6 2.6-2.6 2.6',
   book: 'M12 6.4C10 4.8 7.4 4.2 4 4.4v14c3.4-.2 6 .4 8 2 2-1.6 4.6-2.2 8-2v-14c-3.4-.2-6 .4-8 2zM12 6.4v14',
+  bulb: 'M9 17.6h6M10.2 20.8h3.6M12 3.2a6.2 6.2 0 0 0-3.8 11.1c.6.5.9 1.1.9 1.9v1.4h5.8v-1.4c0-.8.3-1.4.9-1.9A6.2 6.2 0 0 0 12 3.2z',
+  food: 'M7 3.5v5.8a2.3 2.3 0 0 0 4.6 0V3.5M9.3 3.5v17M17 3.5c-2.1 1-3 3.2-3 6.2 0 1.8 1 2.8 3 2.8zM17 12.5v8',
+  machine: 'M4 20.6h12M7 11.2V3.6h10v5.4M13.6 9h6.8M4 11.4h6v6.2H4zM4 14.5h6M7 17.6v3',
+  moon: 'M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.2 8.6v6.8l5.4-3.4z',
   follow: 'M12.6 5.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8zM7 11l3.6-2.8 3.2 1.6 2 2.6h3M12.4 9.6l-1.6 5 3.4 2.6.6 4.6M10.6 15.2 8.8 19H5',
   log: 'M6.4 3.8h11.2A1.8 1.8 0 0 1 19.4 5.6v12.8a1.8 1.8 0 0 1-1.8 1.8H6.4a1.8 1.8 0 0 1-1.8-1.8V5.6a1.8 1.8 0 0 1 1.8-1.8zM8.4 8.6h.1M11.6 8.6h4M8.4 12h.1M11.6 12h4M8.4 15.4h.1M11.6 15.4h4',
@@ -56,6 +60,7 @@ export const listen = () => new Promise((ok, no) => { const r = new Voice(); r.l
 export const DEAF = { 'not-allowed': '要允許使用麥克風才能用說的', 'service-not-allowed': '這個版本的瀏覽器不能語音輸入，改用 Safari 或 Chrome 直接打開', network: '語音辨識要有網路', 'no-speech': '沒聽到聲音，再按一次' };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let used = 0; addEventListener('pointerdown', () => { used = performance.now(); }, true);   // 45 秒沒碰，裝飾的圖就畫慢一點，省電
 // 會動的插圖。w、h 是畫的單位，實際大小跟著版面，多大都清楚；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
 export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
   const ref = useRef();
@@ -63,8 +68,9 @@ export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
     const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true, seen = true, wait = every;
     const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
     const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; }); const off = back(cv, () => { dirty = true; });
+    const under = () => !cv.closest('dialog') && document.querySelector('dialog[open]');   // 有視窗蓋在上面，後面的圖先停，省電
     const still = () => calm.matches && !live;
-    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < wait))) return;   // 看不到就不畫，省電
+    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < (live || t - used < 45e3 ? wait : wait * 4) || under()))) return;   // 看不到就不畫，省電
       last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); draw(ctx, w, h, still() ? .4 : t / 1000); wait = Math.max(every, (performance.now() - from) * 3); };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); off(); };

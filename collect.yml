@@ -1,0 +1,73 @@
+name: 收集重訓室人數
+
+# 開館時間每 5 分鐘抓一次，存到獨立的 data 分支，所以不會跟你 push 程式碼互相衝突。
+# GitHub 的排程常常晚到，忙的時候會直接跳過，所以一天多叫幾次：已經有人在收就馬上結束，沒有才接手。
+# 一個工作最長 6 小時：跑 5.5 小時就自動接力，21:10 收工。
+on:
+  workflow_dispatch:           # 手動按 Run workflow，或上一輪接力
+  push:
+    branches: [main]           # 你 push 的時候也順便看一下有沒有在收
+  schedule:
+    - cron: "8,23,38,53 0-12 * * *"   # 台灣 08:08 到 20:53，每 15 分鐘看一次
+
+permissions:
+  contents: write              # 存資料
+  actions: write               # 接力下一輪
+
+jobs:
+  look:
+    name: 需要接手嗎
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Taipei
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" --jq .commit.committer.date 2>/dev/null) || last=1970-01-01
+          idle=$(( ($(date +%s) - $(date -d "$last" +%s)) / 60 )); now=$(date +%H%M)
+          echo "上次存資料是 $idle 分鐘前"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { [ "$idle" -ge 12 ] && [ "$now" -ge 800 ] && [ "$now" -lt 2110 ]; }; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
+  collect:
+    name: 收集
+    needs: look
+    if: needs.look.outputs.go == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    concurrency:
+      group: collect
+      cancel-in-progress: false    # 同時只會有一輪在跑
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 接上 data 分支（第一次會自動建立）
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          if git fetch -q --depth 1 origin data:refs/remotes/origin/data; then
+            git worktree add -q -B data data origin/data
+          else
+            git worktree add -q --orphan -B data data
+          fi
+
+      - name: 每 5 分鐘收一次
+        run: |
+          end=$(( $(date +%s) + 19800 ))
+          while :; do
+            python3 collect.py || echo "這次抓取失敗，5 分鐘後再試"
+            git -C data add -A
+            git -C data commit -qm "data $(date '+%m/%d %H:%M')" && git -C data push -q origin data || echo "這次沒上傳，下次一起"
+            if [ "$(date +%s)" -ge "$end" ] || [ "$(date +%H%M)" -ge 2110 ]; then break; fi
+            sleep 300
+          done
+
+      - name: 還沒閉館就接力下一輪
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref main; fi

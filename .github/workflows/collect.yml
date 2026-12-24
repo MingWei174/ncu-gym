@@ -1,25 +1,45 @@
 name: 收集重訓室人數
 
 # 開館時間每 5 分鐘抓一次，存到獨立的 data 分支，所以不會跟你 push 程式碼互相衝突。
-# GitHub 一個工作最長 6 小時：跑 5.5 小時就自動接力，21:10 收工，隔天早上由排程叫醒。
+# GitHub 的排程常常晚到，忙的時候會直接跳過，所以一天多叫幾次：已經有人在收就馬上結束，沒有才接手。
+# 一個工作最長 6 小時：跑 5.5 小時就自動接力，21:10 收工。
 on:
-  workflow_dispatch:           # 第一次手動按 Run workflow
+  workflow_dispatch:           # 手動按 Run workflow，或上一輪接力
+  push:
+    branches: [main]           # 你 push 的時候也順便看一下有沒有在收
   schedule:
-    - cron: "43 0 * * *"       # 台灣 08:43
-    - cron: "13 2 * * *"       # 台灣 10:13，早上那次沒被叫醒時的備援
+    - cron: "8,23,38,53 0-12 * * *"   # 台灣 08:08 到 20:53，每 15 分鐘看一次
 
 permissions:
   contents: write              # 存資料
   actions: write               # 接力下一輪
 
-concurrency:
-  group: collect
-  cancel-in-progress: false    # 同時只會有一輪在跑
-
 jobs:
+  look:
+    name: 需要接手嗎
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Taipei
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" --jq .commit.committer.date 2>/dev/null) || last=1970-01-01
+          idle=$(( ($(date +%s) - $(date -d "$last" +%s)) / 60 )); now=$(date +%H%M)
+          echo "上次存資料是 $idle 分鐘前"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { [ "$idle" -ge 12 ] && [ "$now" -ge 800 ] && [ "$now" -lt 2110 ]; }; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
   collect:
+    name: 收集
+    needs: look
+    if: needs.look.outputs.go == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    concurrency:
+      group: collect
+      cancel-in-progress: false    # 同時只會有一輪在跑
     env:
       TZ: Asia/Taipei
     steps:
@@ -50,4 +70,4 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref ${{ github.ref_name }}; fi
+        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref main; fi

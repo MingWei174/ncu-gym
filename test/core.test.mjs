@@ -34,13 +34,19 @@ test('想練哪裡：每一份都排得出來，只用這間有的器材，時�
 });
 
 test('觀念：每則都有原片，課表和動作都找得到對應的那一則', async () => {
-  const { TIPS, TIP, TITLE, KINDS, OF, findTip, tipFor, today } = await import('../docs/js/tips.js');
+  const { TIPS, TIP, TITLE, KINDS, OF, START, findTip, near, notes, tipFor, today } = await import('../docs/js/tips.js'), { demoOf } = await import('../docs/js/demo.js');
   assert.equal(new Set(TIPS.map(t => t.id)).size, TIPS.length);
   for (const t of TIPS) { assert.ok(KINDS[t.kind] && t.lead && t.points.length > 1 && t.from.length, t.id); for (const v of t.from) assert.ok(TITLE[v], `${t.id} 的影片 ${v}`); }
   assert.deepEqual(Object.keys(OF), Object.keys(MIX)); assert.ok(Object.values(OF).every(k => TIP[k]));
   for (const e of LIST) if (e.pat !== 'calf') assert.ok(tipFor(e), e.name);
   assert.equal(findTip('有氧會不會掉肌肉').id, 'cardio', '先講到的主題優先'); assert.equal(findTip('推薦一部電影'), undefined);
   assert.notEqual(today(MON).id, today(MON + C.DAY).id);
+  for (const t of TIPS) for (const m of t.moves) assert.ok(EX[m] && demoOf(m), `${t.id} 要看的示範 ${m}`); assert.ok(START.every(k => TIP[k])); assert.deepEqual(Object.keys(TITLE).filter(v => !TIPS.some(t => t.from.includes(v))), [], '每支影片都有用到');
+  // 大家常問的話，要找到對的那一則
+  const ASKED = { 我是新手第一天去健身房要做什麼: 'new', 深蹲一直蹲不下去: 'squat', 胸推機跟臥推哪個好: 'chestpress', 我想要練出倒三角: 'back', 怎麼讓手臂變粗: 'arms', 可以每天都練嗎: 'split', 今天練胸明天可以練背嗎: 'split', 練完一定要喝乳清嗎: 'whey', 晚餐可以不吃飯嗎: 'carb', 減脂一天要吃多少蛋白質: 'protein', '我體脂 22% 該先減脂還是增肌': 'which', 為什麼我體重都沒變: 'stall', 跑步會掉肌肉嗎: 'cardio', 減脂會掉肌肉嗎: 'lose', 拉背的時候手臂先痠: 'feel', 側平舉一直聳肩: 'side', 離心要多慢: 'ecc', 組間要休息幾分鐘: 'pause', 一組要做幾下: 'weight', 器材跟自由重量哪個好: 'free', 女生練重訓會變壯嗎: 'girl', 生理期可以練嗎: 'girl', 睡不好可以重訓嗎: 'after', 考試週很忙怎麼練: 'two', 滑輪下拉要拉到哪裡: 'pulldown', 划船要用什麼握把: 'rowgrip', 引體向上怎麼進步: 'pullup', 腹肌怎麼練出來: 'core', 屁股沒感覺: 'glute', 肌酸怎麼吃: 'creatine', 練腿隔天鐵腿還能練嗎: 'sore', 要不要戴腰帶: 'belt', 'InBody 要多久量一次': 'fat', 外食怎麼選: 'out', 便利商店可以吃什麼: 'out', 宵夜吃什麼不會胖: 'myth', 喝酒會影響增肌嗎: 'after', 左邊胸比較小怎麼辦: 'body', 怎麼知道有沒有練到力竭: 'fail', 超級組怎麼做: 'tricks', 教練說要換動作對嗎: 'slow', 為什麼我練不大: 'wrong', 可以邊減脂邊增肌嗎: 'which', 基因不好練得起來嗎: 'body', 小腿怎麼練: 'lag', 深蹲可以用史密斯嗎: 'smith', 背一直沒感覺: 'feel', 有氧要放前面還後面: 'cardio', 要練多久才會有效果: 'long', 多久才會瘦: 'expect', 感冒可以重訓嗎: 'after', 臥推一直卡關: 'stuck', 痠痛要休息多久: 'sore', 深蹲膝蓋可以超過腳尖嗎: 'squat', 長肌肉會變易瘦體質嗎: 'metab', 練背沒感覺怎麼辦: 'feel', 我爸爸六十歲可以重訓嗎: 'old', 受傷了要冰敷嗎: 'hurt', 練之前要拉筋嗎: 'stretch', 圓肩怎麼改善: 'round', 推薦一部電影: undefined, 幫我寫作業: undefined, 你好嗎: undefined };
+  for (const [q, id] of Object.entries(ASKED)) assert.equal(findTip(q)?.id, id, q);
+  // 給 AI 的筆記：最多四則、整則都在；跟健身無關的問題就沒有筆記
+  assert.ok(notes('離心要做幾秒').startsWith(`【${TIP.ecc.title}】${TIP.ecc.lead}`)); assert.ok(notes('練背沒感覺').split('\n').length <= 4); assert.equal(notes('推薦一部電影'), ''); assert.equal(near('下拉的口訣', TIP.back).split('\n').length, 4);
 });
 
 test('輔助機：插越重越輕鬆，用那天的體重減掉輔助', () => {
