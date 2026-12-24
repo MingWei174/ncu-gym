@@ -5,7 +5,7 @@ import { HALL, MUSCLES } from './data.js';
 import { drawDoll, still } from './doll.js';
 import { ready } from './figure.js';
 import { DRAW } from './marks.js';
-import { MARKS, rewards } from './rewards.js';
+import { inRegion, MARKS, REGIONS, rewards } from './rewards.js';
 import { BOSS, BOSSES, drawBoss } from './sprite.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
@@ -27,14 +27,14 @@ function lot(n) {
 }
 
 // ---------- 鎮上有什麼：有變動才重算 ----------
-// 蓋到哪，跑道就鋪到哪；還沒輪到的地先長著樹。marks：解鎖的地標，離得遠的會鋪一條路過去
-export function layout(list, marks = []) {
+// 蓋到哪，跑道就鋪到哪；還沒輪到的地先長著樹。marks：解鎖的地標，離得遠的會鋪一條路過去；soon：快蓋好的 [代號, 進度]
+export function layout(list, marks = [], soon = []) {
   const used = new Map(list.map(b => [b.at, b])), n = Math.ceil((Math.max(12, ...used.keys()) + 4) / 4) * 4, roads = new Map(), items = [], add = (x, y, o) => items.push({ x, y, d: x + y, ...o });
-  lot(n - 1); const R = Math.max(...LOTS.slice(0, n).map(l => far(l.i, l.j))), on = (i, j) => roads.has(`${i},${j}`), open = new Set(marks), pave = (i, j) => { const id = SITE[`${i},${j}`]; if (!on(i, j)) roads.set(`${i},${j}`, { i, j, kind: open.has(id) ? 'mark' : kind(i, j), id }); };
+  lot(n - 1); const R = Math.max(...LOTS.slice(0, n).map(l => far(l.i, l.j))), on = (i, j) => roads.has(`${i},${j}`), open = new Set([...marks, ...soon.map(x => x[0])]), half = new Map(soon), pave = (i, j) => { const id = SITE[`${i},${j}`]; if (!on(i, j)) roads.set(`${i},${j}`, { i, j, kind: open.has(id) ? 'mark' : kind(i, j), id }); };
   for (const [i, j] of [[0, 0], [1, 1], [2, 2], [-1, -1], ...LOTS.slice(0, n).map(l => [l.i, l.j])]) pave(i, j);
   for (let i = 1 - R; i < R; i++) for (let j = 1 - R; j < R; j++) pave(i, j);   // 被包在鎮裡面的公園
   const built = new Set(roads.keys()); let E = R;
-  for (const id of marks) { const [, , , i, j] = MARKS[id], f = far(i, j); E = Math.max(E, f); for (let k = f; k > 0; k--) pave(Math.round(i * k / f), Math.round(j * k / f)); }
+  for (const id of open) { const [, , , i, j] = MARKS[id], f = far(i, j); E = Math.max(E, f); for (let k = f; k > 0; k--) pave(Math.round(i * k / f), Math.round(j * k / f)); }
   let next = 0; while (used.has(next)) next++;
   const wood = (x, y, s) => add(x, y, { tree: Math.sin(x * .55 + 1) + Math.cos(y * .5) > .2 + (rand(s) - .5) ? 2 + Math.floor(rand(s + 7) * 3) : Math.floor(rand(s + 9) * 2) });
   for (let q = 0; q < n; q++) {
@@ -43,7 +43,7 @@ export function layout(list, marks = []) {
     else for (const [x, y, s] of [[.3, .34, q], [.7, .68, q + 90]]) if (rand(s * 3.3) > .22) wood(l.x + x, l.y + y, s);
   }
   for (const { i, j, kind: k, id } of roads.values()) {
-    if (k === 'mark') add(i * PITCH + 1, j * PITCH + 1, { mark: id, i, j });
+    if (k === 'mark') add(i * PITCH + 1, j * PITCH + 1, { mark: id, i, j, half: half.get(id) });
     if (k === 'site') { add(i * PITCH + 1, j * PITCH + 1.1, { site: id }); for (const [x, y, s] of [[.3, .4, 1], [1.7, .4, 2], [.4, 1.7, 3]]) wood(i * PITCH + x, j * PITCH + y, i * 5 + j * 11 + s); }
     if (k === 'lots' && !built.has(`${i},${j}`)) for (let q = 0; q < 8; q++) if (rand(i * 31 + j * 7 + q) > .2) wood(i * PITCH + .3 + q % 2 + (q > 3 ? .36 : 0), j * PITCH + .34 + (q >> 1) % 2 + (q > 3 ? .34 : 0), i * 13 + j * 5 + q);   // 只是路過的地方：樹林
   }
@@ -136,8 +136,16 @@ export function drawTown(ctx, v, d, t) {
   }
   function mark(o, [cx, cy]) {
     const f = d.fx?.[`mark:${o.mark}`], k = f ? (T0 - f.t0) / 1000 : 9, q = at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
-    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]); show(c, [q[0], q[1] - up]); hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
+    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]); hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
+    if (o.half) return build(c, q, o.half); show(c, [q[0], q[1] - up]);
     if (k > .48 && k < 1.2) { const e = ease((k - .48) / .7); ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (64 + 46 * e) * z, cy + Math.sin(a) * (32 + 22 * e) * z, (12 - 6 * e) * z, 0, 7); ctx.fill(); } }
+  }
+  // 還沒解鎖、但進度過半的地標：照進度只蓋到一部分，外面搭鷹架，上面寫幾 %
+  function build(c, [a, b], k) {
+    const high = (26 + k * 104) * z, E = [[-96, 48], [-48, 72], [0, 96], [48, 72], [96, 48]].map(([x, y]) => [a + x * .86 * z, b + (y - 8) * z]), pole = (pts, w, s) => { ctx.strokeStyle = s; ctx.lineWidth = w * z; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+    ctx.save(); ctx.beginPath(); ctx.rect(a - 130 * z, b + 40 * z - high, 260 * z, 400 * z); ctx.clip(); show(c, [a, b]); ctx.restore();
+    for (const [x, y] of E) pole([[x, y], [x, y - high]], 2.4, '#C98B3A'); for (let h = 22 * z; h < high; h += 24 * z) { pole(E.map(([x, y]) => [x, y - h]), 2, '#F6A034'); pole([[E[0][0], E[0][1] - h], [E[1][0], E[1][1] - Math.min(high, h + 22 * z)]], 1.3, '#E3C08A'); pole([[E[4][0], E[4][1] - h], [E[3][0], E[3][1] - Math.min(high, h + 22 * z)]], 1.3, '#E3C08A'); }
+    if (z > .6) pill(ctx, a, b + 62 * z, `蓋了 ${Math.round(k * 100)}%`, '#F6A034', '#2A2140');
   }
   function foe({ boss: b }, [x, y]) {
     const s = .84 * z, f = d.fx?.boss, k = f ? (T0 - f.t0) / 1000 : 9, dead = !b.left, sh = k < .45 ? Math.sin(k * 60) * 4 * z * (1 - k / .45) : 0;
@@ -153,7 +161,7 @@ export const nameOf = part => HALL[part][0];
 
 // 把鎮的一角畫成一張不會動的圖：各頁的橫幅、第一次打開的背景、分享圖。[x, y, 放大, 往上看多少]
 const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], feats: [1, -4, 1.05, 44], learn: [RING + .1, RING - .1, 1.7, 40], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
-export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks), tone: spot === 'share' || spot === 'hello' ? 'day' : T.toneAt(hour()) }, 2.2); }
+export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks, data.soon), tone: spot === 'share' || spot === 'hello' ? 'day' : T.toneAt(hour()) }, 2.2); }
 export function Scene({ spot, data, w, h, label }) {
   const ref = useRef();
   useEffect(() => { const cv = ref.current, k = Math.min(devicePixelRatio, 2); let off, on = false; const go = () => { if (off) return; cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); picture(c, spot, w, h, k, data); if (!on && !brand()) { on = true; logo.addEventListener('load', go); } }; go(); document.fonts.load('700 18px GoRound', '人').then(go, () => {}); return () => { off = true; }; }, [spot, w, h, data.list.length, data.n, data.word, data.look]);
@@ -181,7 +189,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Ma
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
 export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
   const cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(false), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
-  const { list, marks } = data, sig = list.map(b => `${b.k}${b.lv}@${b.at}`).join() + marks, map = useMemo(() => layout(list, marks), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(LOTS[a.at], LOTS[cur.at]) - near(LOTS[b.at], LOTS[cur.at]))[0];
+  const { list, marks } = data, sig = `${list.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}`, map = useMemo(() => layout(list, marks, data.soon), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(LOTS[a.at], LOTS[cur.at]) - near(LOTS[b.at], LOTS[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
   const look = b => { const l = LOTS[b.at], [x, y] = P(l.x + .5, l.y + .5); fly(x, y - 20, Math.max(HOME[2], W.z)); };
@@ -269,7 +277,7 @@ export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
     ${cur && !moving && html`<div class="tip" ref=${tip}><div><b>${nameOf(cur.part)}</b><span>Lv.${cur.lv}</span></div><div class="row"><button onClick=${() => setInfo(true)}><${Icon} n="info" />看紀錄</button><button class=${twin ? 'hot' : ''} onClick=${join}><${Icon} n="merge" />合成</button><button onClick=${() => setMoving(true)}><${Icon} n="move" />搬家</button></div></div>`}
     ${moving && html`<div class="hint">點一塊地，${nameOf(cur?.part || 'tree')}就搬過去<button class="link" onClick=${() => setMoving(false)}>取消</button></div>`}
     ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
-    ${place && html`<${Place} st=${st} id=${place} onClose=${() => setPlace('')} />`}
+    ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onClose=${() => setPlace('')} />`}
     ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row top"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${cur.part === 'tree' ? '蛋白質吃夠的日子種的：' : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><ul>${cur.from.map(([d, n]) => html`<li class="num">${d.slice(5).replace('-', '/')}${cur.part === 'tree' ? '' : cur.part === 'cardio' ? '' : `，${n} 組`}</li>`)}</ul></div></div>
       <p class="soft">${cur.lv < C.TOP ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，屋頂都是金的。'}</p>${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
 }
@@ -281,17 +289,18 @@ export function Sight({ id, size = 120, dim }) {
 }
 const count = n => (n >= 1e4 ? `${Math.floor(n / 1e3) / 10} 萬` : n.toLocaleString());
 export const Goal = ({ f }) => html`<div class="goal"><div class="meter"><i style=${`width:${Math.min(100, f.n / f.goal * 100)}%`}></i></div><small class="num">${count(Math.min(f.n, f.goal))} / ${count(f.goal)} ${f.unit}</small></div>`;
-function Place({ st, id, onClose }) {
-  const [name, where, note] = MARKS[id], f = rewards(st).feats.find(x => x.id === id);
+function Place({ st, id, look, say, onClose }) {
+  const [name, where, note] = MARKS[id], f = rewards(st).feats.find(x => x.id === id), [busy, setBusy] = useState(false);
+  const post = async () => { setBusy(true); try { await (await import('./report.js')).postcard(st, id, look, say); } catch (e) { console.warn(e); say('圖片做不出來，等一下再試'); } finally { setBusy(false); } };
   return html`<${Sheet} title=${f.lv ? name : '地標預定地'} onClose=${onClose}><div class="sight"><${Sight} id=${id} size=${220} dim=${!f.lv} /></div>
-    ${f.lv ? html`<p><b>${where}</b>　${note}</p><p class="soft">${f.how}解鎖的。圖是簡化過的樣子。</p>` : html`<p>${f.how}，這裡就會蓋一座地標。</p><${Goal} f=${f} />`}<//>`;
+    ${f.lv ? html`<p><b>${where}</b>　${note}</p><p class="soft">${f.how}解鎖的。圖是簡化過的樣子。</p><button class="btn" disabled=${busy} onClick=${post}>寄一張明信片</button>` : f.hint ? html`<p>這裡會蓋什麼還是秘密。提示：${f.hint}。</p>` : html`<p>${f.how}，這裡就會蓋一座地標。</p><${Goal} f=${f} />`}<//>`;
 }
 
 // 圖鑑：房子五級，蓋過的才有顏色，也可以一次合成；地標解鎖的可以按過去看
 export function Dex({ st, up, say, onVisit, onClose }) {
   const [tab, setTab] = useState('house'), list = C.town(st), pairs = C.mergeAll(structuredClone(st)), feats = Object.fromEntries(rewards(st).feats.map(f => [f.id, f])), ids = Object.keys(MARKS), got = ids.filter(id => feats[id].lv).length;
   return html`<${Sheet} title="圖鑑" onClose=${onClose}><div class="chips">${[['house', '房子'], ['mark', `地標 ${got}/${ids.length}`]].map(([k, t]) => html`<button class="chip" aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}</button>`)}</div>
-    ${tab === 'mark' ? html`${[['中央大學', ids.slice(0, 7)], ['環島一圈', ids.slice(7)]].map(([t, group]) => html`<div key=${t}><h3>${t}</h3><div class="sights">${group.map(id => { const f = feats[id]; return html`<button disabled=${!f.lv} onClick=${() => onVisit(id)}><${Sight} id=${id} size=${104} dim=${!f.lv} /><b>${f.lv ? MARKS[id][0] : '？'}</b><small>${f.lv ? MARKS[id][1] : f.how}</small></button>`; })}</div></div>`)}`
+    ${tab === 'mark' ? html`${Object.keys(REGIONS).map(r => [r, inRegion(r)]).map(([t, group]) => html`<div key=${t}><h3>${t} <small class="num">${group.filter(id => feats[id].lv).length}/${group.length}</small></h3><div class="sights">${group.map(id => { const f = feats[id]; return html`<button disabled=${!f.lv} onClick=${() => onVisit(id)}><${Sight} id=${id} size=${104} dim=${!f.lv} /><b>${f.lv ? MARKS[id][0] : '？'}</b><small>${f.lv ? MARKS[id][1] : f.hint || f.how}</small></button>`; })}</div></div>`)}`
     : html`<p>一天練一個部位蓋一棟，那天做 4 組直接 Lv.2，8 組直接 Lv.3。兩棟一樣的可以合成高一級。</p>
     ${pairs > 0 && html`<button class="btn big" onClick=${() => { up(s => { C.mergeAll(s); }); say(`合成了 ${pairs} 次`); }}>全部合成（${pairs} 次）</button>`}
     ${Object.entries(HALL).map(([p, [name]]) => { const mine = list.filter(b => b.part === p), top = Math.max(0, ...mine.map(b => b.lv)); return html`<div class="dex"><p><b>${name}</b><small>${p === 'tree' ? '蛋白質吃夠的日子' : `練${MUSCLES[p]}`}</small></p>${[1, 2, 3, 4, 5].map(lv => { const n = mine.filter(b => b.lv === lv).length; return html`<span><${House} part=${p} lv=${lv} size=${56} dim=${lv > top} /><small class="num">${n ? `Lv.${lv} × ${n}` : `Lv.${lv}`}</small></span>`; })}</div>`; })}`}<//>`;

@@ -52,6 +52,33 @@ test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const spots = ids.map(id => R.MARKS[id].slice(3)); assert.equal(new Set(spots.map(String)).size, ids.length); assert.ok(spots.every(([i, j]) => i % 2 === 0 && j % 2 === 0 && !(i === 0 && j === 0) && !(i === 2 && j === 2)));
 });
 
+test('練出來的地標、隱藏成就：部位、時段、時間各算各的，事後補記的不算時段', () => {
+  const at = (d, h, sets, more) => ses(d, sets, { start: +new Date(`${d}T${String(h).padStart(2, '0')}:00`), end: +new Date(`${d}T${String(h + 1).padStart(2, '0')}:00`), ...more });
+  const s = st({ sessions: times(10, i => at(day(i), 19, times(10, () => set('bench')))) }); assert.equal(feat(s, 'fort').lv, 1); assert.equal(feat(s, 'truss').n, 0); assert.equal(feat(s, 'snack').lv, 1); assert.equal(feat(s, 'turtle').n, 0); assert.equal(feat(s, 'salt').n, 10);
+  s.sessions.forEach(x => { x.end = null; }); assert.equal(feat(s, 'snack').n, 0); assert.equal(feat(s, 'salt').n, 0);
+  s.sessions = times(5, i => at(day(i), 9, [set('squat')])); assert.equal(feat(s, 'turtle').lv, 1);
+  for (const [id, sessions] of [['tropic', [at(day(1), 12, [set('squat')])]], ['lantern', [at('2026-01-03', 15, [set('squat')])]], ['friday', [at('2026-12-18', 20, [set('squat')])]], ['back', [at(day(0), 15, [set('squat')]), at(day(22), 15, [set('squat')])]], ['fivehundred', [at(day(1), 15, [set('squat', 50, 10)])]]]) {
+    s.sessions = []; assert.equal(feat(s, id).lv, 0, id); assert.ok(feat(s, id).hint, `${id} 要有提示`); s.sessions = sessions; assert.equal(feat(s, id).lv, 1, id); }
+  s.sessions = [at('2026-12-18', 18, [set('squat')]), at('2026-12-19', 20, [set('squat')])]; assert.equal(feat(s, 'friday').n, 0);
+});
+
+test('請假卡：連續 4 週送一張、最多 2 張，沒練的那週自動用掉', () => {
+  const run = list => R.tally(st({ sessions: list.map(w => ses(day(w * 7), [set('squat')])) }), +new Date(day(list.at(-1) * 7) + 'T20:00'));
+  let r = run([0, 1, 2, 3]); assert.deepEqual([r.run, r.leave, r.streak], [4, 1, 4]);
+  r = run([0, 1, 2, 3, 5]); assert.deepEqual([r.run, r.leave, r.streak], [5, 0, 5], '少一週，用掉一張');
+  r = run([0, 1, 2, 3, 6]); assert.deepEqual([r.run, r.leave, r.streak], [1, 0, 4], '少兩週，只有一張不夠用');
+  r = run([0, 2]); assert.deepEqual([r.run, r.streak], [1, 1]); r = run(times(16, i => i)); assert.deepEqual([r.run, r.leave], [16, 2]);
+  const late = R.tally(st({ sessions: times(3, i => ses(day(i * 7), [set('squat')])) }), +new Date(day(21) + 'T20:00')); assert.equal(late.run, 3, '這週還沒過完，不算斷掉');
+});
+
+test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
+  const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域');
+  const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
+  assert.equal(east.goal, 3); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').lv, 1);
+  assert.ok(!R.rewards(st(), NOW).soon.length);
+});
+
 test('三年份的紀錄也算得動', () => {
   const s = st({ inbody: [{ date: '2023-12-01', kg: 70 }], sessions: times(470, i => ses(C.ymd(NOW - (470 - i) * 2.33 * C.DAY), times(18, k => set(['bench', 'squat', 'latpull', 'ohp', 'dbcurl', 'crunch'][k % 6], 40 + i / 10)))), food: Object.fromEntries(times(1095, i => [C.ymd(NOW - i * C.DAY), { goal: 110, items: [{ name: '雞胸', p: 60, k: 300 }, { name: '蛋', p: 60, k: 80 }] }])) });
   C.settle(s); const t = performance.now(); R.rewards(s, NOW); const ms = performance.now() - t; console.log(`# 三年份：成就 ${Math.round(ms)} ms，存檔 ${Math.round(JSON.stringify(s).length / 1024)} KB`); assert.ok(ms < 1500);
@@ -111,4 +138,7 @@ test('阿鐵：先擋受傷、不舒服、極端節食；認得動作名稱；�
   assert.match(say('現在人多嗎？'), /12 人/); assert.equal(answer(s, '推薦一部電影', ctx), null);
   // 問道理就翻觀念；問自己的紀錄、會痛，都不能被觀念蓋掉
   assert.match(say('練背沒感覺怎麼辦'), /練背/); assert.deepEqual(answer(s, '練背沒感覺怎麼辦', ctx).acts[0][1], { go: 'learn', id: 'tip-back' }); assert.match(say('痠痛要休息多久'), /痠/); assert.match(say('練背的時候下背好痛'), /會痛就先停/); assert.match(say('蛋白質還差多少'), /還差|已經夠/); assert.match(answer(st(), ASK.grow, ctx).text, /還沒有紀錄/); assert.match(answer(st(), ASK.protein, ctx).text, /InBody/);
+  // 講這次練了什麼就幫忙記，講今天的狀況就幫忙改課表；只是提到器材不算
+  assert.deepEqual(answer(s, '臥推 60 三組八下', ctx).acts[0][1], { tell: '臥推 60 三組八下' }); for (const q of ['今天只有半小時', '不想練腿', '胸推機有人在用怎麼辦', '想練胸', '只有啞鈴可以練嗎']) assert.deepEqual(answer(s, q, ctx).acts[0][1], { wish: q }, q);
+  for (const q of ['腿推機怎麼用', '跑步機可以減肥嗎', '划船機划不動', '飛輪跟跑步機哪個好', '瑜珈墊要帶嗎', '練 40 分鐘夠嗎', '重訓室有人嗎', '龍門架可以練什麼']) assert.ok(!answer(s, q, ctx)?.acts.some(a => a[1].wish || a[1].tell), q); assert.match(say('膝蓋痛，今天只有 30 分鐘'), /先停/);
 });

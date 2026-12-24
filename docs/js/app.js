@@ -10,9 +10,11 @@ import { Learn, Tip } from './learn.js';
 import { Dex, House, Inside, nameOf, Scene, Town } from './map.js';
 import { Pad } from './pad.js';
 import { Charts, Coach, CoachCap, Feats, Money, Shop, ShopCap } from './pages.js';
+import { AI, Machine, Snap, Tell } from './quick.js';
 import { Report } from './report.js';
 import { gained, MARKS, oldGear, rewards, WAGE } from './rewards.js';
 import * as S from './social.js';
+import { hurt, warn } from './coach.js';
 import { BOSS, BOSSES, drawBoss } from './sprite.js';
 import { OF, TIP, today as tipToday } from './tips.js';
 import * as T from './town.js';
@@ -169,7 +171,7 @@ function Today({ st, up, crowd, soc, say, p, look, rw, go, open }) {
     <section id="boss"><h2>本週魔王</h2><${Fight} b=${b} /></section>
     <section><div class="row between"><h2>本週任務</h2><${Money} rw=${rw} /></div>
       <div>${qs.map(q => html`<div class=${`quest ${q.done ? 'done' : ''}`}><${Icon} n="ok" /><span>${q.text}</span><span class="num soft">${Math.min(q.now, q.goal)}/${q.goal}</span></div>`)}</div>
-      <p class="soft">完成一項 ${WAGE.quest} 金幣，打贏魔王 ${WAGE.boss} 金幣，自動入帳。</p></section>
+      ${rw.run > 0 && html`<p>連續練了 <b class="num">${rw.run}</b> 週${rw.leave ? `，有 ${rw.leave} 張請假卡` : ''}。</p>`}<p class="soft">完成一項 ${WAGE.quest} 金幣，打贏魔王 ${WAGE.boss} 金幣，自動入帳。每連續 4 週送一張請假卡，哪週沒空就自動用掉，不會從頭算。</p></section>
     <section><h2>今天的觀念</h2><${Tip} t=${tipToday()} /><button class="link" onClick=${() => go('learn')}>看全部觀念</button></section>
     ${st.sessions.length > 0 && html`<${Report} st=${st} say=${say} look=${look} setText=${setText} />`}
     <section><button class="link" onClick=${() => go('more')}>設定、備份、健身房</button></section>`;
@@ -205,11 +207,18 @@ function Train(props) {
   return st.active ? html`<${Session} ...${props} follow=${follow} />` : html`<${Plans} ...${props} follow=${follow} />`;
 }
 
-function Plans({ st, up, crowd, soc, say, go, g, follow }) {
+function Plans({ st, up, crowd, soc, say, go, g, follow, wish, setWish, tell, setPop }) {
   const [demo, setDemo] = useState(''), [tpl, setTpl] = useState(null);
   const n = SPLIT[st.days].length, [i, setI] = useState(() => C.nextIndex(st) % n), [mix, setMix] = useState(''), [busy, setBusy] = useState(null), [past, setPast] = useState(''), [open, setOpen] = useState(null);
   const lifts = useMemo(() => C.lifts(st), [st]), [pickLift, setLift] = useState(''), lift = lifts.includes(pickLift) ? pickLift : lifts[0];
-  const gym = st.gyms[st.gym], opts = planOpts(st, crowd, soc, busy), few = opts.busy, p = mix ? C.mix(st, mix, opts) : C.plan(st, i, opts), stuck = useMemo(() => C.stalls(st), [st]);
+  const gym = st.gyms[st.gym], opts = planOpts(st, crowd, soc, busy), few = opts.busy, [w, setW] = useState(null), p = w ? C.wishPlan(st, i, w, opts) : mix ? C.mix(st, mix, opts) : C.plan(st, i, opts), stuck = useMemo(() => C.stalls(st), [st]);
+  // 臨時改課表：先用手機裡的規則讀，讀不懂、也同意過用 AI，才問 AI
+  const [asking, setAsking] = useState(false), [ear, setEar] = useState(false), change = async q => {
+    if (!q.trim()) return; const stop = warn(q), got = C.parseWish(q); if (stop) { say(stop.slice(0, stop.indexOf('。') + 1)); if (!got?.off || !hurt(q)) return; } if (got) return setW(got);   // 「肩膀痛」就排一份不練肩的，也提醒要停
+    if (!AI || !soc.user || !st.chat) return say('沒聽懂。說幾分鐘、有什麼器材、想練或不想練哪裡'); setAsking(true); try { const x = await S.askWish(q); x ? setW(x) : say('沒聽懂，換個說法'); } catch (e) { say(e.say); } finally { setAsking(false); }
+  };
+  useEffect(() => { if (wish) { change(wish); setWish(''); } }, [wish]);
+  const hear = async () => { setEar(true); try { await change((await listen())[0]); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const start = (items, name, plan) => {
     unlock();
     navigator.storage?.persist?.();
@@ -218,17 +227,19 @@ function Plans({ st, up, crowd, soc, say, go, g, follow }) {
     document.getElementById('page')?.scrollTo(0, 0);
   };
   return html`<section><h2>今天練什麼</h2>
-      <p class="soft">照順序輪，每個部位都練得到</p><div class="chips">${SPLIT[st.days].map((d, k) => html`<button class="chip" aria-pressed=${!mix && k === i} onClick=${() => { setI(k); setMix(''); }}>${d.name}</button>`)}</div>
-      <p class="soft">或是今天想練哪裡</p><div class="chips">${Object.entries(MIX).map(([k, d]) => html`<button class="chip" aria-pressed=${mix === k} onClick=${() => setMix(mix === k ? '' : k)}>${d.name}</button>`)}</div>
+      <p class="soft">照順序輪，每個部位都練得到</p><div class="chips">${SPLIT[st.days].map((d, k) => html`<button class="chip" aria-pressed=${!w && !mix && k === i} onClick=${() => { setI(k); setMix(''); setW(null); }}>${d.name}</button>`)}</div>
+      <p class="soft">或是今天想練哪裡</p><div class="chips">${Object.entries(MIX).map(([k, d]) => html`<button class="chip" aria-pressed=${!w && mix === k} onClick=${() => { setMix(mix === k && !w ? '' : k); setW(null); }}>${d.name}</button>`)}</div>
+      ${w ? html`<p class="note">照你說的排：${[w.minutes && `${w.minutes} 分鐘`, w.only && `只用${w.only.map(k => EQUIP[k]).join('、')}`, w.avoid && `不用${w.avoid.map(k => EQUIP[k]).join('、')}`, w.off && `不練${w.off.map(m => MUSCLES[m]).join('、')}`, w.mix && `練${MIX[w.mix].name}`].filter(Boolean).join('，')}。<button class="link" onClick=${() => setW(null)}>改回來</button></p>`
+        : html`<form class="row" onSubmit=${e => { e.preventDefault(); const f = e.target; change(f.q.value); f.reset(); }}><input class="in grow" name="q" maxlength="100" aria-label="臨時改課表" placeholder="只有 30 分鐘和啞鈴" autocomplete="off" />${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || asking} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}<button class="btn alt" disabled=${asking}>${asking ? '讀取中' : '重排'}</button></form>`}
       <${Exam} st=${st} up=${up} type=${crowd.day?.type} />
       ${opts.avoid.length > 0 && html`<p class="note">有人回報在排隊：${opts.avoid.map(k => EQUIP[k]).join('、')}。課表先避開了。</p>`}
       ${gym.crowd && crowd.n != null && html`<div class="row between wrap"><span>現在 ${crowd.n} 人，${crowd.word}。</span><button class="btn alt" onClick=${() => setBusy(!few)}>${few ? '改回一般課表' : '換成少排隊版'}</button></div>`}
       ${gym.crowd && !gym.ok && html`<p class="note">中大的器材清單只勾了官網看得到的，到現場請<button class="link" onClick=${() => go('more')}>勾一次</button>，課表會更準。</p>`}
-      ${mix && html`<p>${MIX[mix].why}</p>`}<p class="soft">點動作，果果做給你看。</p>
+      ${!w && mix && html`<p>${MIX[mix].why}</p>`}<p class="soft">點動作，果果做給你看。</p>
       <div>${p.items.map(x => html`<button class="item" onClick=${() => demoOf(x.ex) && setDemo(x.ex)}><b>${EX[x.ex].name}</b><span class="num">${x.sets} 組 × ${x.lo === x.hi ? x.lo : `${x.lo}–${x.hi}`} ${{ min: '分鐘', sec: '秒' }[EX[x.ex].load] || '下'}</span><small>${MUSCLES[EX[x.ex].main]}，${EQUIP[EX[x.ex].equip]}${x.rest ? `，休 ${x.rest} 秒` : ''}</small></button>`)}</div>
-      ${mix && html`<${Tip} key=${mix} t=${TIP[OF[mix]]} />`}
-      <button class="btn big go" onClick=${() => start(p.items, p.name, p.index)}>開始${mix ? '練' : ''}${p.name}，約 ${p.mins} 分鐘</button>
-      <div class="row between wrap"><button class="btn alt" onClick=${() => start([], '自由訓練', null)}>自己選動作</button><button class="btn alt" onClick=${() => go('learn')}>訓練觀念</button>
+      ${!w && mix && html`<${Tip} key=${mix} t=${TIP[OF[mix]]} />`}
+      ${p.items.length ? html`<button class="btn big go" onClick=${() => start(p.items, p.name, p.index)}>開始${p.index == null ? '練' : ''}${p.name}，約 ${p.mins} 分鐘</button>` : html`<p class="soft">這樣沒有動作可以排，放寬一點再試。</p>`}
+      <div class="row wrap"><button class="btn alt" onClick=${() => start([], '自由訓練', null)}>自己選動作</button><button class="btn alt" onClick=${() => tell('')}>一句話記整次</button>${AI && html`<button class="btn alt" onClick=${() => setPop('machine')}>拍器材</button>`}<button class="btn alt" onClick=${() => go('learn')}>訓練觀念</button>
         <label class="row" style="font-size:14px">補記過去 <input class="in" style="width:auto;padding:6px 8px" type="date" max=${C.ymd()} value=${past} onChange=${e => setPast(e.target.value)} /></label></div>
       ${past && past < C.ymd() && html`<p class="soft">接下來開始的訓練會記在 ${past}，不計休息時間。</p>`}
     </section>
@@ -344,8 +355,8 @@ const dayName = d => `${d.slice(5).replace('-', '/')}（${'日一二三四五六
 // 貼上的網頁裡的表格 → 一格一格的字，合併的格子攤開，每一格都有字
 const cells = table => { const g = []; [...table.rows].forEach((tr, y) => { let x = 0; for (const c of tr.cells) { while (g[y]?.[x] !== undefined) x++; const t = c.innerText ?? c.textContent; for (let a = 0; a < Math.min(c.rowSpan || 1, 30); a++) for (let b = 0; b < Math.min(c.colSpan || 1, 10); b++) (g[y + a] ||= [])[x + b] = t.trim(); } }); return g.map(r => Array.from(r, t => t ?? '')); };
 // 空堂 × 人潮
-function FreeTime({ st, up, crowd, say }) {
-  const n = Object.values(st.classes).join('').length, [open, setOpen] = useState(!n), days = ['1', '2', '3', '4', '5', ...['6', '0'].filter(k => st.classes[k])];
+function FreeTime({ st, up, crowd, say, soc, go }) {
+  const n = Object.values(st.classes).join('').length, [open, setOpen] = useState(!n), [snap, setSnap] = useState(false), days = ['1', '2', '3', '4', '5', ...['6', '0'].filter(k => st.classes[k])];
   const slots = n && crowd.hist ? C.freeSlots(st, crowd.hist.days, crowd.n) : [], top = slots[0]?.avg != null ? slots[0] : null;
   const use = got => { const k = Object.values(got).join('').length; if (k) { up(s => { s.classes = got; }); say(`讀到 ${k} 節課，看一下格子對不對`); } return k; };
   const paste = ev => { ev.preventDefault(); const f = ev.target; use(C.parseClasses(new FormData(f).get('t'))) ? f.reset() : say('沒讀到節次，格式像「一234 三56」'); };
@@ -360,8 +371,9 @@ function FreeTime({ st, up, crowd, say }) {
     <button class="btn alt" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? '收起課表' : `改課表（${n} 節）`}</button>
     ${open && html`<form class="row" onSubmit=${paste}><input class="in grow" name="t" required placeholder="貼上課表，或打 一234 三56" aria-label="貼上課表或節次" onPaste=${grab} /><button class="btn alt">讀取</button></form>
       <details><summary>怎麼從學校複製過來</summary><p>電腦打開 Portal → 選課系統 → 個人功能表 → 選課結果（或 A4 版課表），按 Ctrl + A 全選、Ctrl + C 複製，再到這格按 Ctrl + V。手機是長按、全選、複製，再長按這格貼上。</p><p class="soft">只會讀出星期和節次，課名、姓名、學號都不會存。</p></details>
-      <p class="soft">也可以直接點有課的格子：</p>
+      ${AI && html`<button class="btn alt" onClick=${() => setSnap(true)}>用課表截圖匯入</button>`}<p class="soft">也可以直接點有課的格子：</p>
       <div class="tt" style=${`--n:${days.length}`}><span></span>${days.map(d => html`<b>${'日一二三四五六'[d]}</b>`)}${[...PERIODS].map(c => html`<span class="num">${c} <small>${C.hm(C.CLASS_START[c])}</small></span>${days.map(d => { const on = !!st.classes[d]?.includes(c); return html`<button aria-pressed=${on} aria-label=${`星期${'日一二三四五六'[d]}第 ${c} 節`} onClick=${() => flip(d, c)}></button>`; })}`)}</div>`}
+    ${snap && html`<${Snap} st=${st} up=${up} soc=${soc} say=${say} go=${go} title="用課表截圖匯入" hint="先把姓名和學號裁掉，只留格子。課表會傳給 Google 的 AI 讀，只拿回星期和節次。" none="讀不到課表，截清楚一點再試" job=${f => S.timetable(f).then(x => (Object.keys(x).length ? x : null))} onClose=${() => setSnap(false)}>${got => html`<p>讀到 ${Object.values(got).join('').length} 節：${Object.entries(got).map(([d, p]) => `${'日一二三四五六'[d]}${p}`).join('、')}。</p><button class="btn big" onClick=${() => { use(got); setSnap(false); }}>匯入</button>`}<//>`}
     <p class="soft">寒暑假不看課表。課表只存在這支手機。</p></section>`;
 }
 
@@ -383,25 +395,35 @@ function Crowd({ st, up, crowd, soc, say, go }) {
       <${CrowdChart} today=${today} usual=${usual} ahead=${ahead} nowM=${now} live=${n} />
       ${usual.length > 0 ? html`<p class="soft">平常曲線是過去 ${day.n} 天（${day.type === '學期' ? '學期中' : day.type}）的中位數。考試週、寒暑假和學期分開算。</p>` : html`<p class="note">歷史資料還在收集${hist ? `，目前 ${hist.collected} 天` : ''}。學期、考試週、寒暑假的人潮不同，會分開算；同一種日子滿 2 天才會畫平常曲線和預測，在那之前先看即時人數。</p>`}
       ${(today.length > 0 || usual.length > 0) && html`<details><summary>看數字</summary><table><tr><th>時間</th><th>今天</th><th>預測</th><th>平常</th></tr>${Array.from({ length: 25 }, (_, i) => 540 + i * 30).map(m => { const f = (a, d = 15) => { const q = a.find(x => Math.abs(x[0] - m) < d); return q ? Math.round(q[1]) : ''; }; return html`<tr class="num"><td>${C.hm(m)}</td><td>${f(today)}</td><td>${f(ahead, 6)}</td><td>${f(usual, 6)}</td></tr>`; })}</table></details>`}</section>
-    <${FreeTime} st=${st} up=${up} crowd=${crowd} say=${say} />
+    <${FreeTime} st=${st} up=${up} crowd=${crowd} say=${say} soc=${soc} go=${go} />
     <${Queues} st=${st} soc=${soc} go=${go} />
     ${hist?.days?.some(d => d.curve.length) && html`<section><h2>這幾天什麼時候去</h2><div>${hist.days.filter(d => d.date >= C.ymd()).map(d => { const q = [['白天', 540, 1020], ['晚上', 1020, 1260]].map(([t, a, z]) => [t, C.quietest(d.curve, null, 0, a, z)]).filter(x => x[1]); return html`<div class="item" style="cursor:default"><b style="white-space:nowrap">${dayName(d.date)}</b><span class="num" style="text-align:right">${d.type === '閉館' ? '閉館' : d.type === '放假' ? '國定假日，看公告' : q.length ? q.map(([t, x]) => html`<span style="display:inline-block;margin-left:12px">${t} ${C.hm(x.from)}，${x.avg} 人</span>`) : '資料不夠'}</span></div>`; })}</div><p class="soft">白天和晚上各自最空的一小時，從幾點開始、大約幾人。</p></section>`}
     <section><h2>為什麼跟官網不一樣</h2><p>官網的數字大約每 5 分鐘才更新一次，而且只有「當下」。你走過去的那段時間剛好下課，人就變多了。這裡會多告訴你「等你到的時候」大概幾人。</p><p class="soft">人數來自<a href="https://pe.ncu.edu.tw/about/66.html" target="_blank" rel="noopener">體育室公開頁面</a>，這不是學校官方的 app。</p></section>`;
 }
 
 // ---------- 身體 ----------
+const FIELD = { kg: '體重', smm: '骨骼肌重', pbf: '體脂率', bmr: '基礎代謝率' };
 function Body({ st, up, say, soc, go }) {
-  const key = C.ymd();
+  const key = C.ymd(), form = useRef(), [busy, setBusy] = useState(false), [read, setRead] = useState(null);
+  // 拍報告：在這台裝置裡讀，填進下面的格子，看過再存
+  const shoot = async ev => {
+    const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; setBusy(true); setRead(null);
+    try { const { readReport } = await import('./ocr.js'), r = await readReport(f), box = form.current?.elements; if (!r) return say('讀不清楚。攤平、拍正、不要有陰影，再拍一次'); if (!box) return; for (const k in FIELD) box[k].value = r[k] ?? ''; if (r.date && r.date <= key) box.date.value = r.date; setRead(Object.keys(FIELD).filter(k => r[k] == null).map(k => FIELD[k])); }
+    catch (e) { console.warn(e); say(e.say || (navigator.onLine ? '辨識程式載不起來，先自己填' : '第一次要有網路，才能下載辨識程式')); } finally { setBusy(false); }
+  };
   const save = ev => {
     ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)), n = k => (f[k] ? +f[k] : null), r = { date: f.date, ...Object.fromEntries(['kg', 'smm', 'pbf', 'bmr', 'arm', 'trunk', 'leg'].map(k => [k, n(k)])) };
     if (r.smm && r.smm >= r.kg * .7) return say('骨骼肌重看起來太高，檢查一下是不是填到除脂體重');
     const top = Math.max(0, ...st.inbody.map(i => i.smm || 0));
     up(s => { s.inbody = [...s.inbody.filter(i => i.date !== r.date), r].sort((a, b) => a.date.localeCompare(b.date)); });
-    ev.target.reset(); say(r.smm > top ? `角色進化！戰力 +${Math.round((r.smm - top) * 10)}` : '已存好這次 InBody');
+    ev.target.reset(); setRead(null); say(r.smm > top ? `角色進化！戰力 +${Math.round((r.smm - top) * 10)}` : '已存好這次 InBody');
   };
   const num = (name, label, min, max, req) => html`<label class="f">${label}<input type="number" name=${name} step="0.1" min=${min} max=${max} required=${req} inputmode="decimal" /></label>`;
   return html`<${Food} st=${st} up=${up} say=${say} soc=${soc} go=${go} />
-    <section><h2>登錄 InBody</h2><form class="grid2" onSubmit=${save}><label class="f full">日期<input type="date" name="date" max=${key} defaultValue=${key} required /></label>${num('kg', '體重 kg', 25, 250, true)}${num('smm', '骨骼肌重 kg', 5, 90)}${num('pbf', '體脂率 %', 2, 70)}${num('bmr', '基礎代謝率 kcal', 500, 5000)}<details class="full"><summary>部位肌肉分析（填了角色會更像你）</summary><div class="grid2">${num('arm', '上肢發達率 %', 40, 250)}${num('trunk', '軀幹發達率 %', 40, 250)}${num('leg', '下肢發達率 %', 40, 250)}</div><p class="soft">報告上每個部位旁邊的百分比，左右取平均就好。</p></details><button class="btn full">存起來</button></form></section>
+    <section id="inbody"><h2>登錄 InBody</h2>
+      <label class=${`btn alt ${busy ? 'wait' : ''}`} tabindex="0">${busy ? '讀取中，大約 10 到 20 秒' : '拍報告，自動填'}<input type="file" accept="image/*" disabled=${busy} onChange=${shoot} class="hide" /></label>
+      ${read ? html`<p class="note">讀到了，跟報告對一下再存。${read.length ? `${read.join('、')}沒讀到，要自己填。` : ''}</p>` : html`<p class="soft">報告攤平、整張拍進去。照片只在這台裝置裡讀，不會傳出去。第一次會下載約 7 MB 的辨識程式。</p>`}
+      <form class="grid2" ref=${form} onSubmit=${save}><label class="f full">日期<input type="date" name="date" max=${key} defaultValue=${key} required /></label>${num('kg', '體重 kg', 25, 250, true)}${num('smm', '骨骼肌重 kg', 5, 90)}${num('pbf', '體脂率 %', 2, 70)}${num('bmr', '基礎代謝率 kcal', 500, 5000)}<details class="full"><summary>部位肌肉分析（填了角色會更像你）</summary><div class="grid2">${num('arm', '上肢發達率 %', 40, 250)}${num('trunk', '軀幹發達率 %', 40, 250)}${num('leg', '下肢發達率 %', 40, 250)}</div><p class="soft">報告上每個部位旁邊的百分比，左右取平均就好。</p></details><button class="btn full">存起來</button></form></section>
     ${st.inbody.length > 0 && html`<section><h2>體態變化</h2>${[['kg', '體重', 'kg'], ['smm', '骨骼肌', 'kg'], ['pbf', '體脂率', '%']].map(([k, name, unit]) => { const pts = st.inbody.filter(i => i[k]).map(i => ({ d: i.date, v: i[k] })); return pts.length ? html`<${Trend} name=${name} unit=${unit} points=${pts} />` : null; })}
       <details><summary>看表格或刪除</summary><table><tr><th>日期</th><th>體重</th><th>骨骼肌</th><th>體脂</th><th></th></tr>${[...st.inbody].reverse().map(i => html`<tr class="num"><td>${i.date}</td><td>${i.kg}</td><td>${i.smm ?? ''}</td><td>${i.pbf ?? ''}</td><td><button class="link" onClick=${() => confirm(`刪掉 ${i.date} 的 InBody？`) && up(s => { s.inbody = s.inbody.filter(x => x.date !== i.date); })}>刪除</button></td></tr>`)}</table></details></section>`}`;
 }
@@ -509,7 +531,7 @@ function pull(e, close) {
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 function App() {
-  const [st, setSt] = useState(load), [tab, setTab] = useState(() => (st?.active ? 'train' : hash())), [page, setPage] = useState(tab), [msg, setMsg] = useState(''), [done, setDone] = useState(null), [pop, setPop] = useState(''), [demo, setDemo] = useState(''), [more, setMore] = useState(null), [big, setBig] = useState(wide.matches), [fit, setFit] = useState({ who: 'me', slot: 'hat', on: '' }), [log, setLog] = useState([]), [pal, setPal] = useState(''), [visit, setVisit] = useState(null), talk = useRef(false), crowd = useCrowd(), timer = useRef(), hit = useRef(), cur = useRef(); cur.current = st;
+  const [st, setSt] = useState(load), [tab, setTab] = useState(() => (st?.active ? 'train' : hash())), [page, setPage] = useState(tab), [msg, setMsg] = useState(''), [done, setDone] = useState(null), [pop, setPop] = useState(''), [demo, setDemo] = useState(''), [more, setMore] = useState(null), [big, setBig] = useState(wide.matches), [fit, setFit] = useState({ who: 'me', slot: 'hat', on: '' }), [log, setLog] = useState([]), [pal, setPal] = useState(''), [visit, setVisit] = useState(null), [wish, setWish] = useState(''), [told, setTold] = useState(''), talk = useRef(false), crowd = useCrowd(), timer = useRef(), hit = useRef(), cur = useRef(); cur.current = st;
   useEffect(() => { const f = e => e.key === KEY && setSt(load()); addEventListener('storage', f); return () => removeEventListener('storage', f); }, []);   // 另一個分頁改了就跟著更新，才不會互相蓋掉
   // #pad：長按主畫面圖示的「記一組」
   useEffect(() => { const back = () => { setTab(hash()); if (location.hash === '#pad') { history.replaceState(null, '', location.pathname + location.search); cur.current?.active ? setTab('train') : setPop('pad'); } }, size = () => setBig(wide.matches); if (location.hash === '#pad') back(); addEventListener('popstate', back); wide.addEventListener('change', size); return () => { removeEventListener('popstate', back); wide.removeEventListener('change', size); }; }, []);
@@ -533,11 +555,12 @@ function App() {
   const toast = html`<div role="status">${msg && html`<div class="toast" key=${msg} popover="manual" ref=${el => { try { el?.showPopover(); } catch { /* 舊瀏覽器沒有，或已經開著 */ } }}>${msg}</div>`}</div>`;
   if (!st) return html`<${Hello} say=${say} onStart=${v => { const s = { ...C.fresh(), ...v }; up(() => s); }} />${toast}`;
 
+  const tell = text => { setTold(text); setPop('tell'); }, opts = planOpts(st, crowd, soc);
   const ncu = st.gyms[st.gym].crowd, now = tab || page, View = PAGES[now]?.[1], lift = st.active && tab === 'train' && st.active.cur, add = () => (lift ? hit.current?.() : st.active ? go('train') : setPop('pad'));
   const word = !ncu ? st.gyms[st.gym].name : !crowd.open ? (crowd.day?.type === '閉館' ? '今天閉館' : '休息中') : crowd.n == null ? (crowd.fail ? '讀不到' : '讀取中') : `${crowd.n} 人`;
   const look = { me: { who: 'me', g, wear: st.wear.me, name: st.name || '果果' }, pet: { who: 'pet', wear: st.wear.pet, name: '阿鐵' } };
   const pals = [...soc.pals].sort((a, b) => b.on - a.on || (b.seen || 0) - (a.seen || 0));
-  const data = { list, marks: rw.marks, visit, n: ncu ? crowd.n || 0 : 0, word, ...look, look: JSON.stringify(st.wear), boss: C.boss(st, thisWeek), pals: pals.map(palLook) }, tip = tipOf(st, crowd), next = C.plan(st, C.nextIndex(st), planOpts(st, crowd, soc)), friend = soc.pals.find(f => f.uid === pal);
+  const data = { list, marks: rw.marks, soon: rw.soon, visit, n: ncu ? crowd.n || 0 : 0, word, ...look, look: JSON.stringify(st.wear), boss: C.boss(st, thisWeek), pals: pals.map(palLook) }, tip = tipOf(st, crowd), next = C.plan(st, C.nextIndex(st), opts), friend = soc.pals.find(f => f.uid === pal);
   const sets = [...st.sessions, ...(st.active ? [st.active] : [])].filter(s => C.ymd(s.start) === C.ymd()).reduce((n, s) => n + s.sets.length, 0), goal = C.proteinGoal(st), d = new Date();
   return html`<${Town} st=${st} up=${up} say=${say} data=${data} go=${go} onAdd=${add} onPal=${setPal} away=${(!!tab && !big) || !!pop || !!done} side=${tab && big ? 484 : 0} />
     <div class="hud" inert=${!!tab && !big}><div class="left"><button class="me" onClick=${() => go('today', 'me')} aria-label=${`${look.me.name}，等級 ${p.level}`}><${Face} d=${look.me} size=${48} /><span><b>${look.me.name}</b><small>Lv.${p.level}</small><i><i style=${`width:${p.bar * 100}%`}></i></i></span></button>
@@ -547,10 +570,11 @@ function App() {
     <button class="slip" inert=${!!tab && !big} onClick=${() => go(st.active ? 'train' : 'today')}><span class="row between"><b>${d.getMonth() + 1}/${d.getDate()} 週${'日一二三四五六'[d.getDay()]}</b><span class="num">${sets} 組${goal ? `，蛋白質 ${C.intake(st.food[C.ymd()]?.items || []).p}/${goal} g` : ''}</span></span>
       <span class="soft">${st.active ? '訓練進行中，點這裡回去' : !list.length ? '按右下角的 ＋ 記第一組，鎮上就會蓋第一棟房子' : tip || `下次練${next.name}`}</span></button>
     <section class=${`card ${tab ? 'on' : ''}`} inert=${!tab} aria-label=${PAGES[now]?.[0]}>${View && html`<header class=${`cap ${TALL.includes(now) ? `tall ${now}` : ''}`} onPointerDown=${e => pull(e, () => go(''))}>${now === 'crowd' ? html`<${Inside} n=${data.n} word=${word} note=${ncu ? crowd.word : ''} open=${!ncu || crowd.open} me=${look.me} pet=${look.pet} />` : now === 'shop' ? html`<${ShopCap} st=${st} g=${g} rw=${rw} fit=${fit} setFit=${setFit} />` : now === 'coach' ? html`<${CoachCap} st=${st} talk=${talk} />` : html`<${Scene} key=${now} spot=${now} data=${data} w=${460} h=${112} />`}<h1>${PAGES[now][0]}</h1><button aria-label="收起來，回到地圖" onClick=${() => go('')}><${Icon} n="down" size=${22} /></button></header>
-      <main id="page" key=${now}><${View} st=${st} up=${up} crowd=${crowd} soc=${soc} p=${p} g=${g} look=${look} rw=${rw} go=${go} say=${say} setDone=${setDone} open=${now === 'coach' || now === 'learn' ? setDemo : setPop} hit=${hit} fit=${fit} setFit=${setFit} log=${log} setLog=${setLog} talk=${talk} tip=${tip} plan=${next} cloud=${cloud} onPal=${setPal} /></main>`}</section>
+      <main id="page" key=${now}><${View} st=${st} up=${up} crowd=${crowd} soc=${soc} p=${p} g=${g} look=${look} rw=${rw} go=${go} say=${say} setDone=${setDone} open=${now === 'coach' || now === 'learn' ? setDemo : setPop} hit=${hit} fit=${fit} setFit=${setFit} log=${log} setLog=${setLog} talk=${talk} tip=${tip} plan=${next} opts=${opts} cloud=${cloud} onPal=${setPal} wish=${wish} setWish=${setWish} tell=${tell} setPop=${setPop} /></main>`}</section>
     <nav class="pill" aria-label="主選單">${TABS.map(k => html`<button aria-current=${tab === k ? 'page' : null} onClick=${() => go(tab === k ? '' : k)}><${Icon} n=${k} size=${23} />${PAGES[k][0]}${(k === 'train' && st.active && html`<i title="訓練中"></i>`) || (k === 'friends' && soc.pairs.some(q => q.state === 'ask' && q.by !== soc.user?.uid) && html`<i title="有好友邀請"></i>`)}</button>`)}</nav>
     <button class="add" aria-label=${lift ? '完成這一組' : st.active ? '回到訓練' : '記一組'} onClick=${add}><${Icon} n=${lift ? 'ok' : st.active ? 'train' : 'pen'} size=${30} /></button>
-    ${pop === 'pad' && html`<${Pad} st=${st} up=${up} say=${say} crowd=${crowd} setText=${setText} onMeal=${() => { setPop(''); go('body'); }} onMore=${f => setMore(() => f)} onClose=${() => setPop('')} />`}${more && html`<${Picker} st=${st} up=${up} onPick=${id => { more(id); setMore(null); }} onClose=${() => setMore(null)} />`}
+    ${pop === 'pad' && html`<${Pad} st=${st} up=${up} say=${say} crowd=${crowd} setText=${setText} onMeal=${() => { setPop(''); go('body'); }} onTell=${() => tell('')} onMore=${f => setMore(() => f)} onClose=${() => setPop('')} />`}${more && html`<${Picker} st=${st} up=${up} onPick=${id => { more(id); setMore(null); }} onClose=${() => setMore(null)} />`}
+    ${pop === 'tell' && html`<${Tell} st=${st} up=${up} soc=${soc} say=${say} crowd=${crowd} text=${told} onClose=${() => setPop('')} />`}${pop === 'machine' && html`<${Machine} st=${st} up=${up} soc=${soc} say=${say} go=${go} open=${setDemo} onClose=${() => setPop('')} />`}
     ${pop === 'dex' && html`<${Dex} st=${st} up=${up} say=${say} onVisit=${id => { setPop(''); if (tab && !big) go(''); setVisit({ id }); }} onClose=${() => setPop('')} />`}${friend && html`<${Pal} f=${friend} soc=${soc} onClose=${() => setPal('')} />`}${pop === 'lib' && html`<${Picker} st=${st} look onPick=${setDemo} onClose=${() => setPop('')} />`}${demo && html`<${Demo} id=${demo} g=${g} onClose=${() => setDemo('')} />`}
     ${done && html`<${Done} d=${done} st=${st} up=${up} say=${say} onClose=${() => { setDone(null); go(''); }} />`}
     ${toast}`;

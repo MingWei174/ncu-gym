@@ -3,14 +3,17 @@ import { html, useMemo, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
 import { picture as town } from './map.js';
-import { rewards } from './rewards.js';
+import { MARKS, rewards } from './rewards.js';
+import { DRAW } from './marks.js';
+import { still } from './doll.js';
+import * as T from './town.js';
 import { SetBars } from './ui.js';
 
 const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 async function picture(st, r, title, look, best) {
   const cv = canvas(1080, 1350), x = cv.getContext('2d'), px = canvas(1080, 590), y = px.getContext('2d'), logo = new Image();
-  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), marks: rewards(st).marks, n: 0, word: '健好就瘦', ...look }); x.drawImage(px, 0, 0);
+  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), marks: rewards(st).marks, soon: [], n: 0, word: '健好就瘦', ...look }); x.drawImage(px, 0, 0);
   x.fillStyle = '#FFF0D6'; x.fillRect(0, 590, 1080, 760);
   const text = (t, X, Y, size, color = '#2A2140', align = 'left') => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, 1080 - 144); };
   await document.fonts.load('700 60px GoRound', title).catch(() => {});
@@ -24,14 +27,31 @@ async function picture(st, r, title, look, best) {
   return new Promise(ok => cv.toBlob(ok, 'image/png'));
 }
 
+// 把圖交給使用者：能分享就分享，不行就存檔
+async function give(blob, name, say) {
+  const file = new File([blob], name, { type: 'image/png' }), save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
+  navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
+}
+// 地標明信片：左邊是地標和你們兩個，右邊像真的明信片，有郵戳
+export async function postcard(st, id, look, say) {
+  const W = 1500, H = 1000, cv = canvas(W, H), x = cv.getContext('2d'), [name, where] = MARKS[id], day = C.ymd().replace(/-/g, '.'), days = rewards(st).days, logo = new Image();
+  const text = (t, X, Y, size, color = '#2A2140', align = 'left', w = 480) => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, w); };
+  await document.fonts.load('700 60px GoRound', name + where).catch(() => {});
+  x.fillStyle = '#FFFDF8'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.rect(40, 40, 900, 920); x.clip(); const g = x.createLinearGradient(0, 40, 0, 960); g.addColorStop(0, '#A9DDF3'); g.addColorStop(.62, '#E3F4F7'); g.addColorStop(.62, '#97D187'); g.addColorStop(1, '#7FC173'); x.fillStyle = g; x.fillRect(40, 40, 900, 920);
+  x.fillStyle = 'rgba(255,255,255,.8)'; for (const [a, b, r] of [[170, 190, 46], [230, 172, 60], [300, 196, 44], [720, 130, 38], [775, 116, 50], [832, 136, 36]]) { x.beginPath(); x.ellipse(a, b, r, r * .62, 0, 0, 7); x.fill(); }
+  T.put(x, T.sprite(`mark-${id}`, 250, 310, 125, 196, 3, 'day', DRAW[id]), 490, 560, 2.7); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still({ who: 'pet', wear: look.pet?.wear || {} }, { h: 270, turn: 16 }), 640, 930); x.restore();
+  text(name, 990, 160, 74); text(where, 990, 220, 38, '#675D7E'); text(`累積練了 ${days} 天，`, 990, 420, 44); text('我們走到這裡了。', 990, 482, 44); text(`${st.name || '果果'}和阿鐵`, 990, 580, 40, '#7A3B9A');
+  x.strokeStyle = '#E0D9EB'; x.lineWidth = 3; for (const y of [660, 730, 800]) { x.beginPath(); x.moveTo(990, y); x.lineTo(1460, y); x.stroke(); }
+  // 郵戳
+  x.save(); x.translate(1360, 286); x.rotate(-.2); x.strokeStyle = 'rgba(122,59,154,.75)'; x.lineWidth = 5; for (const r of [84, 62]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } text('健好就瘦', 0, -6, 24, 'rgba(122,59,154,.85)', 'center'); text(day, 0, 24, 21, 'rgba(122,59,154,.85)', 'center'); x.restore();
+  logo.src = 'icons/logo.svg'; try { await logo.decode(); x.drawImage(logo, 990, 860, 88 * logo.width / logo.height, 88); } catch { text('健好就瘦', 990, 930, 50, '#7A3B9A'); }
+  await give(await new Promise(ok => cv.toBlob(ok, 'image/png')), `${name}明信片.png`, say);
+}
+
 export function Report({ st, say, look, setText }) {
   const [kind, setKind] = useState(() => (C.report(st, 'week').total ? 'week' : 'last')), r = useMemo(() => C.report(st, kind), [st, kind]), [now, was] = C.PERIOD[kind], best = r.prs[0] && `${EX[r.prs[0].id].name} ${setText(r.prs[0].best)}`;
   const share = async () => {
-    try {
-      const file = new File([await picture(st, r, `${now}的${st.name || '果果'}`, look, best)], `健好就瘦_${C.ymd()}.png`, { type: 'image/png' });
-      const save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
-      navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
-    } catch { say('圖片做不出來，等一下再試'); }
+    try { await give(await picture(st, r, `${now}的${st.name || '果果'}`, look, best), `健好就瘦_${C.ymd()}.png`, say); } catch { say('圖片做不出來，等一下再試'); }
   };
   const row = (name, a, b, unit) => html`<tr><th scope="row">${name}</th><td class="num"><b>${a.toLocaleString()}</b> ${unit}</td><td class="num soft">${was} ${b.toLocaleString()}</td></tr>`;
   return html`<section><div class="row between"><h2>成果報告</h2><div class="chips">${Object.entries(C.PERIOD).map(([k, [t]]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => setKind(k)}>${t}</button>`)}</div></div>

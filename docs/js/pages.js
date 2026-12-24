@@ -7,7 +7,7 @@ import { MUSCLES } from './data.js';
 import { drawDoll, Stage, still } from './doll.js';
 import { ready } from './figure.js';
 import { Goal, Sight } from './map.js';
-import { buy, MARKS, owns, WAGE, wear } from './rewards.js';
+import { buy, inRegion, MARKS, owns, WAGE, wear } from './rewards.js';
 import * as S from './social.js';
 import { chart, KIND } from './stats.js';
 import * as T from './town.js';
@@ -71,13 +71,15 @@ export function Shop({ st, up, say, g, rw, fit, setFit, go }) {
 
 // ---------- 成就 ----------
 export function Feats({ st, rw, go, say }) {
-  const stops = rw.feats.filter(f => f.name.startsWith('環島')), mine = rw.feats.filter(f => f.mark && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark), { next } = rw, ref = useRef();
+  const secret = rw.feats.filter(f => f.hint), stops = rw.feats.filter(f => f.name.startsWith('環島')), sets = rw.feats.filter(f => f.region), ncu = inRegion('中大'), mine = rw.feats.filter(f => ncu.includes(f.id)), far = rw.feats.filter(f => f.mark && !f.hint && !mine.includes(f) && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark && !f.hint && !f.region), { next } = rw, ref = useRef();
   useEffect(() => { ref.current?.querySelector('.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
   const row = f => html`<div class=${`feat ${f.done ? 'done' : ''}`}><span class="badge" data-lv=${f.lv}>${f.mark ? html`<${Sight} id=${f.id} size=${52} dim=${!f.lv} />` : html`<${Icon} n="cup" size=${26} />`}</span><div><div class="row between"><b>${f.name}${f.goals.length > 1 && f.lv ? ` ${'ⅠⅡⅢ'[f.lv - 1]}` : ''}</b><span class="gems">${f.done ? '完成' : html`<${Gem} size=${15} />+${f.gems[f.lv]}`}</span></div><small>${f.how}${f.mark ? `，蓋${MARKS[f.id][0]}` : ''}</small>${!f.done && html`<${Goal} f=${f} />`}</div></div>`;
   return html`<section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
       <div class="route" ref=${ref}>${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
       <button class="btn alt" onClick=${() => go('shop')}>去衣櫃花掉</button></section>
-    <section><h2>中大的地標</h2>${mine.map(row)}</section><section><h2>其他成就</h2>${rest.map(row)}<p class="soft">達成就自動拿到，不用按領取。</p></section>`;
+    <section><h2>各地收集</h2><p class="soft">一個區域的地標全部蓋好，再多給一次鑽石。</p>${sets.map(row)}</section>
+    <section><h2>中大的地標</h2>${mine.map(row)}</section><section><h2>練出來的地標</h2><p class="soft">每個部位、每種習慣各有一座，進度過半就會在地圖上搭鷹架。</p>${far.map(row)}</section><section><h2>其他成就</h2>${rest.map(row)}<p class="soft">達成就自動拿到，不用按領取。</p></section>
+    <section><h2>隱藏成就</h2><p class="soft">拿到之前只有提示。</p>${secret.map(f => (f.lv ? row(f) : html`<div class="feat"><span class="badge" data-lv="0"><b>？</b></span><div><b>？？？</b><small>提示：${f.hint}</small></div></div>`))}</section>`;
 }
 
 // ---------- 跟阿鐵聊天 ----------
@@ -96,9 +98,9 @@ export function CoachCap({ st, talk }) {
     if (!ready()) { x.fillStyle = '#FFFFFF'; x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'center'; x.fillText('這台裝置畫不出立體的阿鐵，問問題不受影響', X, 60); }
   }} /></button>`;
 }
-export function Coach({ st, up, say, crowd, soc, tip, plan, go, open, talk, log, setLog }) {
+export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop }) {
   const [busy, setBusy] = useState(false), [shown, setShown] = useState(0), [ear, setEar] = useState(false), end = useRef(), last = log.at(-1), full = last?.dog && last.text ? last.text.length : 0, typing = shown < full;
-  const ncu = st.gyms[st.gym].crowd, ai = RECAPTCHA && soc.user, ctx = { tip, plan, crowd: ncu ? crowd : {} };
+  const ncu = st.gyms[st.gym].crowd, ai = RECAPTCHA && soc.user, ctx = { tip, plan, opts, crowd: ncu ? crowd : {} };
   // 一個字一個字冒出來，嘴巴跟著動
   useEffect(() => { if (!last?.dog || last.seen) { setShown(full); return; } setShown(0); const t = setInterval(() => setShown(n => { if (n + 2 >= full) { clearInterval(t); last.seen = 1; } return n + 2; }), matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 34); return () => clearInterval(t); }, [log.length]);
   useEffect(() => { talk.current = typing; return () => { talk.current = false; }; }, [typing]);
@@ -113,17 +115,17 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, go, open, talk, log,
     catch (e) { add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
-    if (a.go) return go(a.go, a.id); if (a.demo) return open(a.demo);
+    if (a.go) return go(a.go, a.id); if (a.demo) return open(a.demo); if (a.tell) return tell(a.tell); if (a.wish) { setWish(a.wish); return go('train'); }
     if (a.copy) { try { await navigator.clipboard.writeText(C.aiPrompt(st, a.copy, ncu ? crowd.n : null)); say('複製好了，貼到 ChatGPT、Gemini 或 Claude'); } catch { say('這個瀏覽器不能自動複製'); } }
     if (a.consent) add({ dog: 1, consent: a.consent, seen: 1 });
   };
   const hear = async () => { setEar(true); try { ask((await listen())[0], true); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const send = e => { e.preventDefault(); const f = e.target; ask(f.q.value); f.reset(); };
-  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是阿鐵，你的健身教練。問我今天練什麼、哪裡練太少，或直接打動作名稱。</p></div>
+  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是阿鐵，你的健身教練。問我今天練什麼、哪裡練太少，或直接打動作名稱。也可以跟我說「臥推 60 三組八下」，我幫你記；說「只有 30 分鐘和啞鈴」，我幫你重排。</p></div>
       ${log.map((m, i) => { const now = i === log.length - 1; return m.me ? html`<p class="mine">${m.text}</p>` : m.consent ? html`<div class="dog"><p>沒看過的問題，我會問 Google 的 AI（Gemini 免費版）。會傳出去的有：你的問題、前幾句對話、目標、器材、最近的訓練和飲食，不含名字和 InBody。照 Google 的條款，免費版收到的內容可能用來改進產品，也可能有真人看到，所以不要打姓名、電話或病歷。要滿 18 歲才能用。</p><div class="row wrap"><button class="btn" onClick=${() => { up(s => { s.chat = true; }); setLog(l => l.filter(x => x !== m)); say('好了，再問一次就會問 AI'); }}>我滿 18 歲，同意</button><button class="btn alt" onClick=${() => setLog(l => l.filter(x => x !== m))}>不要</button></div></div>`
         : html`<div class="dog"><p>${now && typing ? m.text.slice(0, shown) : m.text}</p>${m.ai && !(now && typing) && html`<small>AI 回答的，可能會錯。</small>`}${m.acts?.filter(Boolean).length > 0 && !(now && typing) && html`<div class="row wrap">${m.acts.filter(Boolean).map(([t, a]) => html`<button class="btn alt" onClick=${() => act(a)}>${t}</button>`)}</div>`}</div>`; })}
       ${busy && html`<div class="dog"><p>想一下</p></div>`}<span ref=${end}></span></section>
-    <section class="ask"><div class="chips one">${Object.values(ASK).map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>
+    <section class="ask"><div class="chips one">${ai && html`<button class="chip" onClick=${() => setPop('machine')}><${Icon} n="photo" size=${17} /> 這台怎麼用</button>`}${Object.values(ASK).map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>
       <form class="row" onSubmit=${send}><input class="in grow" name="q" maxlength="200" aria-label="問阿鐵" placeholder="例如：臥推上次多重" autocomplete="off" enterkeyhint="send" />${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}<button class="btn icon2" aria-label="送出" disabled=${busy}><${Icon} n="send" size=${22} /></button></form>
       ${st.chat && html`<p class="soft">可以自由聊天。<button class="link" onClick=${() => { up(s => { s.chat = false; }); say('關掉了，之後只用你的紀錄回答'); }}>關掉 AI</button></p>`}</section>`;
 }

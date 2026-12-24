@@ -2,7 +2,8 @@
 // 朋友看得到的只有 core.js 的 card() 和 live()；整份紀錄只有自己打開雲端備份才會上傳，而且只有自己讀得到。
 import { FIREBASE, RECAPTCHA } from './config.js';
 import { SYSTEM } from './coach.js';
-import { card, live, readCard, readLive, readMeal } from './core.js';
+import { card, live, readCard, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish } from './core.js';
+import { EQUIP, LIST, MIX, MUSCLES } from './data.js';
 
 // 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
 let sdk, F, eye;
@@ -99,32 +100,40 @@ export async function erase() {
   await F.deleteUser(user);
 }
 
-// ---------- AI：Firebase AI Logic 的免費 Gemini。拍照算營養、跟阿鐵聊天 ----------
+// ---------- AI：Firebase AI Logic 的免費 Gemini。看照片（食物、菜單、器材、課表）、讀句子、跟阿鐵聊天 ----------
 // 免費額度是整個專案一起用，每個模型分開算：輕量的一天大約 500 次，聰明的大約 20 次。其中一個用完、太忙或停用，就換另一個。
 // 兩個都停用時，到 firebase.google.com/docs/ai-logic/models 挑寫著 billing not required 的
 const LITE = 'gemini-3.5-flash-lite', SMART = 'gemini-4-hydrogen';
 const either = async (job, a, b) => { try { return await job(a); } catch (e) { if (![404, 429, 503].includes(e.customErrorData?.status)) throw e; return job(b); } };
-const PROMPT = '這是一餐的照片。列出看得到的每樣食物，用台灣習慣的中文名稱，估計可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。照片裡沒有食物就回傳空陣列。';
+const MEAL = '這是一餐的照片。列出看得到的每樣食物，用台灣習慣的中文名稱，估計可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。照片裡沒有食物就回傳空陣列。';
 const gate = () => eye ||= load().then(() => get('ai', 'app-check')).then(([a, c]) => {
   c.initializeAppCheck(F.app, { provider: new c.ReCaptchaEnterpriseProvider(RECAPTCHA), isTokenAutoRefreshEnabled: true });
   return [a, a.getAI(F.app, { backend: new a.GoogleAIBackend() })];
 }).catch(e => { eye = null; throw e; });
-const lens = model => gate().then(([a, ai]) => {
-  const n = a.Schema.number();
-  return a.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema: a.Schema.array({ items: a.Schema.object({ properties: { name: a.Schema.string(), grams: n, kcal: n, protein: n, fat: n, carbs: n } }) }) } });
-});
-// 縮到 1024 再重新存成 JPEG：傳得快，也順便拿掉照片裡的拍攝地點
-async function small(file) {
-  const img = await createImageBitmap(file).catch(() => { throw stop('這個檔案打不開，換一張照片'); }), k = Math.min(1, 1024 / Math.max(img.width, img.height)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+// shape：要 AI 照什麼格式回。文字 t、數字 n，一列一列的用 rows
+const lens = (model, shape) => gate().then(([a, ai]) => { const { Schema: S } = a, t = S.string(), n = S.number(), row = properties => S.object({ properties }); return a.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema: shape({ t, n, row, rows: p => S.array({ items: row(p) }), list: S.array({ items: t }) }) } }); });
+// 縮小再重新存成 JPEG：傳得快，也順便拿掉照片裡的拍攝地點
+async function small(file, px) {
+  const img = await createImageBitmap(file).catch(() => { throw stop('這個檔案打不開，換一張照片'); }), k = Math.min(1, px / Math.max(img.width, img.height)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
   cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
   return cv.toDataURL('image/jpeg', .82).split(',')[1];
 }
 const WHY = { 401: '登入過期了，到「好友」重新登入', 403: 'App Check 沒過：檢查 reCAPTCHA 金鑰的網域，還有 App Check 有沒有註冊這個 App', 404: 'AI 模型停用了，要換 social.js 裡的 LITE 和 SMART', 429: '免費額度用完了。等一分鐘再試，還是不行就要等下午四點重新計算', 503: 'Google 那邊太忙，等一下再試' };
-export async function photo(file) {
-  const data = await small(file);
-  try { return readMeal((await either(async m => (await lens(m)).generateContent([PROMPT, { inlineData: { data, mimeType: 'image/jpeg' } }]), SMART, LITE)).response.text()); }
+// 看照片：px 是最長邊縮到多大；read：回來的一律再檢查一次
+const see = async (file, px, prompt, shape, read) => {
+  const data = await small(file, px);
+  try { return read((await either(async m => (await lens(m, shape)).generateContent([prompt, { inlineData: { data, mimeType: 'image/jpeg' } }]), SMART, LITE)).response.text()); }
   catch (e) { throw why(e, e instanceof SyntaxError ? 'AI 回的內容看不懂，再拍一次' : '辨識失敗，等一下再試'); }
-}
+};
+const names = o => Object.entries(o).map(([k, v]) => `${k}=${v.name || v}`).join('、'), MOVES = () => LIST.filter(e => e.pat || e.equip).map(e => `${e.id}=${e.name}`).join('、');
+export const photo = file => see(file, 1024, MEAL, ({ t, n, rows }) => rows({ name: t, grams: n, kcal: n, protein: n, fat: n, carbs: n }), readMeal);
+export const machine = file => see(file, 1024, `這是健身房裡的一台器材或訓練用品。equip 從器材清單選最像的一台填代號，都不像就填空字串。moves 從動作清單挑這台能做的，填代號，最多 6 個。part 填主要練的部位代號。name 用台灣健身房常講的中文名稱。照片裡沒有器材就全部留空。\n器材：${names(EQUIP)}\n動作：${MOVES()}\n部位：${names(MUSCLES)}`, ({ t, row, list }) => row({ name: t, equip: t, moves: list, part: t }), readMachine);
+export const menu = file => see(file, 1600, '這是餐廳或攤販的菜單。列出看得到、可以當一餐主食或主菜的品項，最多 30 個，飲料和甜點不用。name 照菜單上的字，price 是價錢（看不到就填 0），再用台灣一般份量估計一份的熱量（大卡）和蛋白質（公克）。不是菜單就回傳空陣列。', ({ t, n, rows }) => rows({ name: t, price: n, kcal: n, protein: n }), readMenu);
+export const timetable = file => see(file, 1600, '這是大學的課表。一天一行，列出有課的節次，格式是星期的國字加節次代號，例如「一234」「三56」。節次代號只有 1 2 3 4 Z 5 6 7 8 9 A B C，對應 8 點到 20 點每小時一節，Z 是 12 點，5 是 13 點，A 是 18 點。課名、老師、姓名、學號都不要回。不是課表就回傳空陣列。', ({ list }) => list, readTable);
+// 看句子：手機裡的規則讀不懂時才問
+const parse = async (text, prompt, shape, read) => { try { return read((await either(async m => (await lens(m, shape)).generateContent(`${prompt}\n\n句子：${text.slice(0, 400)}`), LITE, SMART)).response.text()); } catch (e) { throw why(e, '現在連不上 AI，換個說法試試'); } };
+export const askLog = text => parse(text, `把這句話裡做過的重訓和有氧整理出來。id 從清單選最接近的動作代號，清單沒有的就略過。kg 是重量（啞鈴填單支，沒講填 0），reps 是一組幾下（有氧填分鐘、棒式填秒數），sets 是幾組。沒有講次數的略過，不要自己編。\n動作：${MOVES()}`, ({ t, n, rows }) => rows({ id: t, kg: n, reps: n, sets: n }), readLog);
+export const askWish = text => parse(text, `使用者想臨時改今天的訓練。從這句話整理條件，沒講到的就留空或填 0，不要自己加。minutes 是有幾分鐘；only 是只能用的器材代號；avoid 是不能用的器材代號；off 是今天不練的部位代號；mix 是想練哪一份的代號。\n器材：${names(EQUIP)}\n部位：${names(MUSCLES)}\n課表：${names(MIX)}`, ({ t, n, row, list }) => row({ minutes: n, only: list, avoid: list, off: list, mix: t }), readWish);
 const why = (e, say) => stop(e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (navigator.onLine ? say : '現在沒有網路'));
 // 聊天：past 是前幾句，facts 是使用者的近況。這次的問題放最後
 export async function chat(q, past, facts) {

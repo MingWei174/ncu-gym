@@ -1,0 +1,54 @@
+// 省時間的幾個入口：拍照問 AI（食物、菜單、器材、課表共用同一個視窗）、一句話記整次訓練
+import { html, useState } from '../vendor/preact-htm.js';
+import { FIREBASE, RECAPTCHA } from './config.js';
+import * as C from './core.js';
+import { EQUIP, EX, MUSCLES } from './data.js';
+import { demoOf } from './demo.js';
+import * as S from './social.js';
+import { DEAF, Icon, listen, Sheet, Voice } from './ui.js';
+
+export const AI = !!(FIREBASE && RECAPTCHA);   // 有開通才顯示拍照鈕
+
+// 拍一張照片問 AI：先登入、先同意，才會選照片。job(照片) 回傳結果；children(結果, 重拍) 畫結果，空的就當沒看到
+export function Snap({ title, hint, none, job, st, up, soc, say, go, onClose, children }) {
+  const [busy, setBusy] = useState(false), [got, setGot] = useState(null);
+  const send = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; setBusy(true); try { const x = await job(f); (Array.isArray(x) ? x.length : x) ? setGot(x) : say(none); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
+  const body = !soc.user ? html`<p>拍照辨識用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
+    : !st.ai ? html`<p>照片會傳給 Google 的 AI（Gemini 免費版）辨識，App 不會存下來。</p><p><b>Google 可能用這些照片改進產品，也可能有真人看到。</b>所以不要拍到人、證件，或有姓名的文件。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
+    : got ? children(got, () => setGot(null))
+    : html`<p>${hint}</p><label class=${`btn big ${busy ? 'wait' : ''}`} tabindex="0">${busy ? '辨識中' : '拍照或選照片'}<input type="file" accept="image/*" disabled=${busy} onChange=${send} class="hide" /></label>`;
+  return html`<${Sheet} title=${title} onClose=${onClose}>${body}<//>`;
+}
+
+// 拍器材：認出是哪台、練哪裡，點動作看示範。open(動作)：打開示範
+export function Machine(props) {
+  const { st, up, say, open } = props, gym = st.gyms[st.gym];
+  return html`<${Snap} ...${props} title="這台怎麼用" hint="把整台器材拍進去，不要拍到其他人。認得出來就告訴你練哪裡、怎麼做。" none="看不出是哪一台，換個角度再拍一次" job=${f => S.machine(f).then(m => (m.name || m.moves.length ? m : null))}>${(m, again) => html`
+    <h3>${EQUIP[m.equip] || m.name}</h3>${m.part && html`<p>主要練${MUSCLES[m.part]}。${m.moves.length ? '點動作，果果做給你看：' : ''}</p>`}
+    ${m.moves.length ? html`<div class="chips">${m.moves.map(id => html`<button class="chip" disabled=${!demoOf(id)} onClick=${() => open(id)}>${EX[id].name}</button>`)}</div>` : html`<p>這台不在 App 的清單裡，問一下現場的教練怎麼用。</p>`}
+    ${m.equip && (gym.equip.includes(m.equip) ? html`<p class="soft">${gym.name}的器材清單已經有這台。</p>` : html`<button class="btn" onClick=${() => { up(s => { const g = s.gyms[s.gym]; g.equip.push(m.equip); g.ok = true; }); say(`加進${gym.name}了，之後排課表會用到`); }}>加進${gym.name}的器材清單</button>`)}
+    <p class="note">AI 用看的認，可能會認錯。第一次用請先看器材上的說明貼紙，或問現場的教練。</p><button class="btn alt" onClick=${again}>再拍一台</button>`}<//>`;
+}
+
+// 一句話記整次：先用手機裡的規則讀，讀不懂、也同意過用 AI，才問 AI。記之前一定讓你看過
+export function Tell({ st, up, soc, say, crowd, text = '', onClose }) {
+  const [t, setT] = useState(text), [list, setList] = useState(() => (text ? C.parseLog(st, text) : [])), [ear, setEar] = useState(false), [busy, setBusy] = useState(false), ago = C.daysAgo(t), heavy = o => ['kg', 'db'].includes(EX[o.ex].load);
+  const read = async x => {
+    const got = C.parseLog(st, x); if (got.length) return setList(got);
+    if (!AI || !soc.user || !st.chat) return say('沒聽懂。這樣說：臥推 60 公斤三組八下');
+    setBusy(true); try { const g = await S.askLog(x); g.length ? setList(g) : say('沒讀到動作和次數，換個說法'); } catch (e) { say(e.say); } finally { setBusy(false); }
+  };
+  const hear = async () => { setEar(true); try { const x = (await listen())[0]; setT(x); await read(x); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
+  const edit = (i, f) => setList(l => l.map((o, k) => (k === i ? { ...o, sets: f(o.sets), guess: false } : o)).filter(o => o.sets.length)), kg = (i, d) => edit(i, s => s.map(x => ({ ...x, kg: Math.max(0, Math.round((x.kg + d) * 100) / 100) })));
+  const unit = { min: '分鐘', sec: '秒' }, show = o => { const w = [...new Set(o.sets.map(x => x.kg))], u = unit[EX[o.ex].load] || '下'; return w.length === 1 ? `${w[0] || heavy(o) ? `${w[0]} kg × ` : ''}${o.sets.map(x => x.reps).join('、')} ${u}` : o.sets.map(x => `${x.kg} kg × ${x.reps}`).join('、'); };
+  const n = list.reduce((a, o) => a + o.sets.length, 0), blank = list.find(o => heavy(o) && o.sets.some(x => !x.kg)), ncu = st.gyms[st.gym].crowd;
+  const save = () => { up(s => { C.logAll(s, list, ago, ncu ? crowd.n ?? null : null, !!(ncu && crowd.quiet)); }); say(`記好了：${list.length} 個動作，${n} 組`); onClose(); };
+  return html`<${Sheet} title="一句話記整次" onClose=${onClose}><form class="block" style="padding:0;margin:0" onSubmit=${e => { e.preventDefault(); if (t.trim()) read(t); }}>
+      <textarea class="in" rows="3" maxlength="400" aria-label="這次練了什麼" placeholder="臥推 60 三組八下，划船 50 三組十下" value=${t} onInput=${e => setT(e.target.value)}></textarea>
+      <div class="row"><button class="btn grow" disabled=${busy}>${busy ? '讀取中' : '讀出來'}</button>${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}</div></form>
+    ${list.length ? html`<div>${list.map((o, i) => html`<div class="tpl" key=${i}>${o.alt ? html`<select class="in" aria-label="換成別的動作" value=${o.ex} onChange=${e => { const ex = e.target.value; setList(l => l.map((x, k) => (k === i ? { ...x, ex } : x))); }}>${o.alt.map(id => html`<option value=${id}>${EX[id].name}</option>`)}</select>` : html`<b>${EX[o.ex].name}</b>`}<span class="num">${o.sets.length} 組</span><small>${show(o)}${o.guess ? '（沒聽到重量，先帶上次的）' : ''}</small>
+        <div class="row wrap">${heavy(o) && html`<button type="button" class="btn alt" aria-label="重量減一點" onClick=${() => kg(i, EX[o.ex].load === 'db' ? -1 : -2.5)}>− kg</button><button type="button" class="btn alt" aria-label="重量加一點" onClick=${() => kg(i, EX[o.ex].load === 'db' ? 1 : 2.5)}>＋ kg</button>`}<button type="button" class="btn alt" onClick=${() => edit(i, s => s.slice(0, -1))}>少一組</button><button type="button" class="btn alt" onClick=${() => edit(i, s => [...s, { ...s.at(-1) }])}>多一組</button><button type="button" class="link" onClick=${() => edit(i, () => [])}>刪掉</button></div></div>`)}</div>
+      ${blank && html`<p class="note">${EX[blank.ex].name}還沒有重量，按 ＋ kg 補上，或在句子裡加「60 公斤」再讀一次。</p>`}
+      <button class="btn big go" disabled=${!!blank} onClick=${save}>${ago ? `記到${ago > 1 ? '前天' : '昨天'}` : '全部記下來'}，${n} 組</button>`
+      : html`<p class="soft">講動作、重量、組數和次數就好，一次講完全部。說「昨天」會補記到昨天。</p>`}<//>`;
+}

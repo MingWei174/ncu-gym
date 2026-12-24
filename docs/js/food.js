@@ -1,9 +1,9 @@
 // 飲食：找食物、掃條碼、拍照，記熱量和三大營養素
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { FIREBASE, RECAPTCHA } from './config.js';
 import * as C from './core.js';
 import { FOODS } from './data.js';
-import { photo } from './social.js';
+import { AI, Snap } from './quick.js';
+import { menu, photo } from './social.js';
 import { Icon, SetBars, Sheet, Step } from './ui.js';
 
 const one = x => Math.round(x * 10) / 10;
@@ -56,16 +56,19 @@ function Scan({ onCode, onClose }) {
     <form class="row" onSubmit=${typed}><input class="in grow num" name="c" required inputmode="numeric" pattern="[0-9 ]{8,16}" placeholder="或輸入條碼數字" aria-label="條碼數字" /><button class="btn alt">查</button></form><//>`;
 }
 
-// 拍照：要登入，也要先同意照片會怎麼被使用
-function Shot({ st, up, soc, say, onAdd, onClose, go }) {
-  const [busy, setBusy] = useState(false), [items, setItems] = useState(null);
-  const send = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; setBusy(true); try { const got = await photo(f); got.length ? setItems(got) : say('照片裡沒看到食物，再拍一次'); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
-  const body = !soc.user ? html`<p>拍照辨識用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
-    : !st.ai ? html`<p>照片會傳給 Google 的 AI（Gemini 免費版）辨識，App 不會存下來。</p><p><b>Google 可能用這些照片改進產品，也可能有真人看到。</b>所以只拍食物，不要拍到人、證件或文件。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
-    : items ? html`<div>${items.map((x, i) => html`<div class="item" style="cursor:default"><b>${x.name}${x.g ? ` ${Math.round(x.g)}g` : ''}</b><button class="link" style="padding:0" onClick=${() => setItems(items.filter((_, k) => k !== i))}>刪掉</button><small>${brief(x)}、脂肪 ${x.f} g、碳水 ${x.c} g</small></div>`)}</div>
-      <p class="note">AI 用看的估，份量可能差很多。看起來不對就刪掉，改用搜尋。</p><button class="btn big" disabled=${!items.length} onClick=${() => onAdd(...items.map(({ g, name, ...x }) => ({ name: `${name}${g ? ` ${Math.round(g)}g` : ''}`, ...x })))}>加入 ${items.length} 樣，共 ${C.intake(items).k} 大卡</button>`
-    : html`<p>整盤都拍進去，旁邊放筷子或湯匙，份量會比較準。</p><label class=${`btn big ${busy ? 'wait' : ''}`} tabindex="0">${busy ? '辨識中' : '拍照或選照片'}<input type="file" accept="image/*" disabled=${busy} onChange=${send} class="hide" /></label>`;
-  return html`<${Sheet} title="拍照算熱量" onClose=${onClose}>${body}<//>`;
+// 拍食物：一樣一樣列出來，看過再加
+function Shot(props) {
+  const [off, setOff] = useState([]);
+  return html`<${Snap} ...${props} title="拍照算熱量" hint="整盤都拍進去，旁邊放筷子或湯匙，份量會比較準。" none="照片裡沒看到食物，再拍一次" job=${photo}>${got => { const items = got.filter(x => !off.includes(x)); return html`
+      <div>${items.map(x => html`<div class="item" style="cursor:default"><b>${x.name}${x.g ? ` ${Math.round(x.g)}g` : ''}</b><button class="link" style="padding:0" onClick=${() => setOff([...off, x])}>刪掉</button><small>${brief(x)}、脂肪 ${x.f} g、碳水 ${x.c} g</small></div>`)}</div>
+      <p class="note">AI 用看的估，份量可能差很多。看起來不對就刪掉，改用搜尋。</p><button class="btn big" disabled=${!items.length} onClick=${() => props.onAdd(...items.map(({ g, name, ...x }) => ({ name: `${name}${g ? ` ${Math.round(g)}g` : ''}`, ...x })))}>加入 ${items.length} 樣，共 ${C.intake(items).k} 大卡</button>`; }}<//>`;
+}
+// 拍菜單：照今天還差多少蛋白質排，夠的排前面
+function Menu(props) {
+  return html`<${Snap} ...${props} title="拍菜單選餐" hint="把菜單拍正、字拍清楚，不要拍到人。會照你今天還差的蛋白質，挑出比較適合的。" none="讀不到品項，拍近一點再試一次" job=${menu}>${(got, again) => { const { want, list } = C.rankMenu(props.st, got); return html`
+      <p>${C.proteinGoal(props.st) ? `今天這餐先抓 ${want} g 蛋白質。` : '先抓一餐 30 g 蛋白質；登錄體重之後會照你的目標算。'}${props.st.goal === 'cut' ? '你在減脂，同樣熱量蛋白質比較多的排前面。' : ''}</p>
+      <div>${list.map((x, i) => html`<div class="item" style="cursor:default"><b>${x.name}${i < 3 && x.p >= want * .8 ? html` <span class="hot">推薦</span>` : ''}</b><button class="link" style="padding:0" onClick=${() => props.onAdd({ name: x.name, k: x.k, p: x.p })}>吃這個</button><small>${brief(x)}${x.price ? `，${x.price} 元` : ''}</small></div>`)}</div>
+      <p class="note">數字是 AI 照一般份量估的，可能差很多。只會記熱量和蛋白質，不含脂肪和碳水。</p><button class="btn alt" onClick=${again}>換一張菜單</button>`; }}<//>`;
 }
 
 export function Food({ st, up, say, soc, go }) {
@@ -87,10 +90,10 @@ export function Food({ st, up, say, soc, go }) {
   return html`<section><div class="row between"><h2>${day === today ? '今天吃的' : '昨天吃的'}</h2><button class="btn alt" onClick=${() => setDay(day === today ? C.ymd(Date.now() - C.DAY) : today)}>${day === today ? '補記昨天' : '回到今天'}</button></div>
       <div>${bar('k', '熱量', '大卡')}${bar('p', '蛋白質', 'g')}${bar('c', '碳水', 'g')}${bar('f', '脂肪', 'g')}</div>
       ${!goal ? html`<p class="soft">先在下面登錄體重，就會算出每天要吃幾克蛋白質。</p>` : e.p >= goal ? html`<p>蛋白質達標，果果的腮幫子塞滿了。</p>` : html`<p>蛋白質還差 ${goal - e.p} g${C.combo(goal - e.p).length ? `，可以補：${C.combo(goal - e.p).join('、')}` : ''}。</p>`}
-      <div class="row"><input class="in grow" type="search" value=${q} onInput=${ev => setQ(ev.target.value)} placeholder="找食物，例如雞胸、豆漿" aria-label="找食物" /><button class="btn alt icon" aria-label="掃條碼" onClick=${() => setSheet('scan')}><${Icon} n="code" size=${22} /></button>${FIREBASE && RECAPTCHA && html`<button class="btn alt icon" aria-label="拍照算熱量" onClick=${() => setSheet('photo')}><${Icon} n="photo" size=${22} /></button>`}</div>
+      <div class="row"><input class="in grow" type="search" value=${q} onInput=${ev => setQ(ev.target.value)} placeholder="找食物，例如雞胸、豆漿" aria-label="找食物" /><button class="btn alt icon" aria-label="掃條碼" onClick=${() => setSheet('scan')}><${Icon} n="code" size=${22} /></button>${AI && html`<button class="btn alt icon" aria-label="拍照算熱量" onClick=${() => setSheet('photo')}><${Icon} n="photo" size=${22} /></button>`}</div>
       ${q.trim() ? html`<div>${found.map(f => html`<button class="item" onClick=${() => setPick({ name: f[0], per: f.slice(3), note: [f[2] === '生' ? '以生重計算' : f[2] === '熟' ? '以熟重計算' : '', f[1] && `又叫${f[1].split('、').slice(0, 4).join('、')}`].filter(Boolean).join('。') })}><b>${f[0]}</b><span class="num">${f[3]} 大卡</span><small>每 100 g，蛋白質 ${f[4]} g${f[2] ? `，${f[2]}的` : ''}</small></button>`)}</div>${list.length > 0 && !found.length && html`<p class="soft">找不到「${q}」，換個說法，或按「自己輸入」。</p>`}`
         : html`<div class="chips">${past.map(({ n, d, ...i }) => html`<button class="chip" onClick=${() => add(i)}>${i.name}</button>`)}${FOODS.filter(f => !past.some(i => i.name === f[0])).map(([name, p, k, f, c]) => html`<button class="chip" onClick=${() => add({ name, p, k, f, c })}>${name}</button>`)}</div>`}
-      <button class="btn alt" onClick=${() => setSheet('own')}>自己輸入</button>
+      <div class="row wrap"><button class="btn alt" onClick=${() => setSheet('own')}>自己輸入</button>${AI && html`<button class="btn alt" onClick=${() => setSheet('menu')}>拍菜單選餐</button>`}<button class="btn alt" onClick=${() => go('learn', 'kind-food')}>飲食觀念</button></div>
       ${log.length > 0 && html`<div>${log.map((i, k) => html`<div class="item" style="cursor:default"><b>${i.name}</b><button class="link" style="padding:0" aria-label=${`刪除${i.name}`} onClick=${() => up(s => { s.food[day].items.splice(k, 1); })}>刪除</button><small>${brief(i)}</small></div>`)}</div>`}
       ${week.some(d => d.n) && html`<details><summary>最近 7 天的蛋白質</summary><${SetBars} rows=${week} goal=${goal} unit="g" label="每天蛋白質" /></details>`}
       <details><summary>目標怎麼算的</summary>${goal && html`<p>蛋白質：體重 ${C.weightOf(st)} kg × 每公斤 ${st.perKg} g，分成 4 餐大約一餐 ${Math.round(goal / 4)} g。研究整理發現超過 1.6 g 之後，對增肌沒有更多幫助（Morton 2018）。倍數可以在「設定」改。</p>`}
@@ -99,5 +102,5 @@ export function Food({ st, up, say, soc, go }) {
     ${pick && html`<${Amount} food=${pick} onAdd=${add} onClose=${shut} />`}
     ${(sheet === 'own' || sheet?.own) && html`<${Own} code=${sheet.own} onAdd=${add} onClose=${shut} />`}
     ${sheet === 'scan' && html`<${Scan} onCode=${code} onClose=${shut} />`}${sheet === 'wait' && html`<${Sheet} title="查詢中" onClose=${shut}><p class="soft">正在問 Open Food Facts。</p><//>`}
-    ${sheet === 'photo' && html`<${Shot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}`;
+    ${sheet === 'photo' && html`<${Shot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}${sheet === 'menu' && html`<${Menu} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}`;
 }

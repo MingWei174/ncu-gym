@@ -1,5 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { EX, LIST, MIX, MUSCLES, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS } from './data.js';
+import { EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS } from './data.js';
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
@@ -133,8 +133,8 @@ export const planMinutes = items => 5 + sum(items.map(i => EX[i.ex].kind === 't'
 export const examOn = (st, type) => st.exam === 'on' || (st.exam === 'auto' && type === '考試週');
 
 // 照格子填動作。格子可以是動作模式（squat），或 [候選動作, 組數]：候選前面的優先，這間沒有的器材就換下一個
-// busy：現場人多；exam：考試週；avoid：有人回報在排隊的器材；only、minutes：臨時改課表用
-function fill(st, slots, turn, { busy = false, exam = false, avoid = [], only = null, minutes: most } = {}) {
+// busy：現場人多；exam：考試週；avoid：盡量不用的器材（有人在排隊）；only、ban、off、minutes：臨時改課表用，只用這些器材、完全不用、不練的部位、幾分鐘
+function fill(st, slots, turn, { busy = false, exam = false, avoid = [], only = null, ban = [], off = [], minutes: most } = {}) {
   const minutes = most || (exam ? Math.min(30, st.minutes) : st.minutes);
   const gym = only ? { equip: only } : st.gyms[st.gym], used = new Set();
   const cost = e => (avoid.includes(e.equip) ? 200 : 0) + (busy && !FEW_QUEUES.includes(e.equip) ? 100 : 0) + LIST.indexOf(e) / 1000;
@@ -142,7 +142,7 @@ function fill(st, slots, turn, { busy = false, exam = false, avoid = [], only = 
   const run = LIST.find(e => e.kind === 't' && has(gym, e)), cardio = st.goal === 'cut' && minutes >= 50 && run ? 10 : 0;
   const items = [];
   for (const slot of slots) {
-    const [ids, sets] = Array.isArray(slot) ? slot : [], rank = ids?.split(' '), every = (rank ? rank.map(id => EX[id]) : LIST.filter(e => e.pat === slot)).filter(e => has(gym, e) && !used.has(e.id)), good = every.filter(e => !skip(e, rank));
+    const [ids, sets] = Array.isArray(slot) ? slot : [], rank = ids?.split(' '), every = (rank ? rank.map(id => EX[id]) : LIST.filter(e => e.pat === slot)).filter(e => has(gym, e) && !used.has(e.id) && !ban?.includes(e.equip) && !off?.includes(e.main)), good = every.filter(e => !skip(e, rank));
     const c = (good.length ? good : every).sort((a, b) => (rank ? cost(a) - cost(b) + (rank.indexOf(a.id) - rank.indexOf(b.id)) + (LIST.indexOf(b) - LIST.indexOf(a)) / 1000 : cost(a) - cost(b)));
     if (!c.length) continue;
     // 同一種動作在不同天輪流換；人多時只取不用排隊的；練力量固定做最重的那個
@@ -260,11 +260,95 @@ function chinese(s) {   // 六十二點五、兩百、一百二、六零
 }
 // 「六十公斤八下」「22.5公斤半…」「100磅10下」「30秒」→ { kg, reps }；聽不懂就是 null
 export function parseSet(text) {
-  const t = text.normalize('NFKC').toLowerCase().replace(/\s|左右|大概/g, '').replace(/兩/g, '二').replace(/〇/g, '零').replace(/[零一二三四五六七八九十百]+(點[零一二三四五六七八九]+)?/g, chinese)
-    .replace(/(\d+)(公斤|kg|k)半/g, (_, n) => `${+n + .5}公斤`).replace(/(\d+(?:\.\d+)?)(磅|lb)/g, (_, n) => `${round(n * .4536, .5)}公斤`);
+  const t = digits(text.replace(/\s/g, ''));
   const kg = t.match(/(\d+(?:\.\d+)?)(公斤|kg|k)/), reps = t.replace(kg?.[0] || '', ' ').match(/(\d+)(下|次|個|遍|秒|分)/), bare = kg || reps ? null : t.match(/^(\d+(?:\.\d+)?)[x*乘,、](\d+)$/);
   const out = { kg: kg ? +kg[1] : bare ? +bare[1] : null, reps: reps ? +reps[1] : bare ? +bare[2] : null };
   return (out.kg == null && out.reps == null) || out.kg > 600 || out.reps > 999 || out.reps === 0 ? null : out;
+}
+
+// 數字和單位統一：國字變數字、全形變半形、磅換公斤。sp：國字數字前後要不要留空白（整句用，「60三組」才不會黏成 603）
+const digits = (t, sp = '') => t.normalize('NFKC').toLowerCase().replace(/左右|大概|大約/g, '').replace(/兩/g, '二').replace(/〇/g, '零').replace(/[零一二三四五六七八九十百]+(點[零一二三四五六七八九]+)?/g, m => `${sp}${chinese(m)}${sp}`)
+  .replace(/(\d+)\s*(公斤|kg|k)\s*半/g, (_, n) => `${+n + .5}公斤`).replace(/(\d+(?:\.\d+)?)\s*(磅|lbs?)/g, (_, n) => `${round(n * .4536, .5)}公斤`)
+  .replace(/(\d+)\s*個?\s*半\s*(小時|鐘頭)/g, (_, n) => `${n * 60 + 30}分`).replace(/半\s*個?\s*(小時|鐘頭)/g, '30分').replace(/(\d+)\s*個?\s*(小時|鐘頭)(半)?/g, (_, n, u, h) => `${n * 60 + (h ? 30 : 0)}分`);
+// 一句話裡提到哪些動作：從左到右，同一個位置取最長的名字
+const tight = t => t.normalize('NFKC').toLowerCase().replace(/(?<=[\p{L}])\s+(?=\p{Script=Han})/gu, '');
+export function spot(text) {
+  const names = [...LIST.map(e => [tight(e.name).replace(/\s/g, ''), [e.id]]), ...SAID].sort((a, b) => b[0].length - a[0].length), out = [];
+  for (let i = 0; i < text.length;) { const hit = names.find(([n]) => text.startsWith(n, i)); if (hit) out.push({ ids: hit[1], at: i, end: i += hit[0].length }); else i++; }
+  return out;
+}
+// 同一個說法可能是好幾種動作（「划船」）：先挑你常做的、這間有器材的；有講重量就避開差太多的
+function pick(st, ids, kg = 0) {
+  const gym = st.gyms[st.gym], score = (id, i) => { const e = EX[id], old = st.sessions.flatMap(s => s.sets.filter(x => x.ex === id)), top = Math.max(0, ...old.map(x => x.kg || 0)), odd = kg && (top ? kg > top * 1.7 || kg < top * .3 : e.load === 'db' && kg > 40); return Math.min(99, old.length) * 10 + (!e.equip || has(gym, e) ? 9 : 0) - i - (odd ? 1e3 : 0); };
+  return ids.map((id, i) => [id, score(id, i)]).sort((a, b) => b[1] - a[1])[0][0];
+}
+// 一個動作後面那串數字 → 每一組。「60公斤三組八下」「80x5x3」「60 8 8 6」「60公斤8下兩組 70公斤5下」
+function setsIn(text, e) {
+  const load = e.load, time = load === 'min' || load === 'sec', groups = [], open = kg => { groups.push({ kg, reps: [], sets: null }); return groups.at(-1); };
+  let g = null, t = digits(text, ' ');
+  // 重量×次數×組數；兩個數字的，前面大的當重量，不然就是幾組乘幾下
+  t = t.replace(/(\d+(?:\.\d+)?)\s*(?:公斤|kg)?\s*[x*×乘]\s*(\d+)\s*(?:下|次)?\s*[x*×乘]\s*(\d+)\s*組?/g, (_, a, b, c) => ` ${a}公斤 ${+b > 6 || +c > 6 ? Math.max(b, c) : b}下 ${+b > 6 || +c > 6 ? Math.min(b, c) : c}組 `)
+    .replace(/(\d+(?:\.\d+)?)\s*(公斤|kg)?\s*[x*×乘]\s*(\d+)\s*(?:下|次)?/g, (_, a, u, b) => (!time && load !== 'bw' && (u || +a > 12) ? ` ${a}公斤 ${b}下 ` : ` ${Math.min(a, b)}組 ${Math.max(a, b)}下 `));
+  for (const [, v, u = ''] of t.matchAll(/(\d+(?:\.\d+)?)\s*(公斤|kg|k(?![a-z])|組|下|次|個|遍|秒|分鐘|分)?/g)) {
+    let n = +v;
+    if (/公斤|k/.test(u)) { if (!g || g.kg != null) g = open(n); else g.kg = n; }
+    else if (u === '組') {
+      if (n > 20) { const s = n % 10; g = open((n - s) / (n > 99 ? 10 : 1)); n = s; }   // 「六十三組」是 60 公斤做 3 組
+      if (!g) g = open(null); else if (g.sets != null) g = open(g.kg); g.sets = n;
+    } else {
+      if (!u && !time && load !== 'bw' && (!g || (g.kg == null && !g.reps.length))) { if (g) g.kg = n; else g = open(n); continue; }   // 沒講單位的第一個數字是重量
+      if (load === 'sec' && u[0] === '分') n *= 60; if (load === 'min' && u === '秒') continue;
+      (g ||= open(null)).reps.push(n);
+    }
+  }
+  return groups.flatMap(({ kg, reps, sets }) => (reps.length && sets !== 0 && (sets || 1) <= 20 && (kg || 0) <= 600 && reps.every(r => r > 0 && r < 1000) ? Array.from({ length: sets || reps.length }, (_, i) => ({ kg: time ? 0 : kg, reps: Math.round(reps[Math.min(i, reps.length - 1)]) })) : []));
+}
+// 一句話記整次：「臥推 60 三組八下，划船 50 三組十下」→ [{ ex, sets }]。沒講重量就帶上次的，guess 是 true；同一個說法還有別的可能就放在 alt；一個都讀不到就是空的
+export function parseLog(st, text) {
+  const t = tight(text), found = spot(t), parts = [];
+  // 一小段只講一個動作的，數字放前面放後面都算它的；沒講動作的小段算前一個的
+  let from = 0; for (const c of [...t.split(/(?<=[，,。;；\n]|然後|接著|再來|還有)/)]) { const to = from + c.length, here = found.filter(f => f.at >= from && f.at < to); if (here.length === 1) parts.push([here[0].ids, `${t.slice(from, here[0].at)} ${t.slice(here[0].end, to)}`]); else if (here.length) here.forEach((f, i) => parts.push([f.ids, t.slice(f.end, here[i + 1]?.at ?? to)])); else if (parts.length) parts.at(-1)[1] += ` ${c}`; from = to; }
+  const out = [];
+  for (let [ids, s] of parts) {
+    if (ids[0] === 'rower' && /公斤|kg|下|組/.test(s)) ids = ['rowm'];   // 「划船機」有公斤的是重訓那台
+    const first = pick(st, ids), rough = setsIn(s, EX[first]), ex = pick(st, ids, Math.max(0, ...rough.map(x => x.kg || 0))), e = EX[ex], sets = e.load === EX[first].load ? rough : setsIn(s, e); if (!sets.length) continue;
+    const guess = sets.some(x => x.kg == null) && e.load !== 'bw', last = guess ? suggest(st, ex).last.at(-1)?.kg || 0 : 0, was = out.find(o => o.ex === ex), full = sets.map(x => ({ kg: x.kg ?? last, reps: x.reps }));
+    was ? was.sets.push(...full) : out.push({ ex, sets: full, ...(guess && { guess }), ...(ids.length > 1 && { alt: ids }) });
+  }
+  return out;
+}
+// 句子裡講的是哪一天：昨天、前天，其他都當今天
+export const daysAgo = t => (/前天/.test(t) ? 2 : /昨天|昨晚/.test(t) ? 1 : 0);
+// 整次一起記：正在訓練就加進去；講昨天的補成昨天；其他跟右下角的 ＋ 一樣算在今天
+export function logAll(st, list, ago = 0, crowd = null, quiet = false, now = Date.now()) {
+  const sets = list.flatMap(o => o.sets.map(x => ({ ex: o.ex, kg: x.kg || 0, reps: x.reps })));
+  if (ago) st.sessions.push({ start: +new Date(ymd(now - ago * DAY) + 'T12:00'), end: null, gym: st.gym, plan: null, name: '補記', crowd: null, quiet: false, sets: sets.map(x => ({ ...x, rest: null, t: null })) });
+  else if (st.active && !st.active.past) { st.active.sets.push(...sets.map(x => ({ ...x, rest: null, t: now }))); for (const o of list) if (!st.active.items.some(i => i.ex === o.ex)) st.active.items.push({ ex: o.ex, sets: o.sets.length, ...target(st, o.ex) }); }
+  else for (const x of sets) jot(st, x, crowd, quiet, now);
+}
+
+// 臨時改課表：「今天只有 30 分鐘和啞鈴」「不想練腿」「沒有槓鈴」→ 條件；一樣都沒聽到就是 null
+const GEAR = { db: /啞鈴/, rack: /槓鈴|臥推架|深蹲架/, smith: /史密斯/, cable: /滑輪機|繩索|cable|龍門/, bar: /單槓|雙槓/, mat: /徒手|沒有?器材|瑜珈墊|瑜伽墊|地板/, lat: /下拉機/, row: /划船機/, chest: /胸推機/, fly: /蝴蝶機/, shoulder: /肩推機/, legpress: /腿推機/, legext: /腿伸展機/, legcurl: /腿彎舉機/, assist: /輔助引體/, tread: /跑步機/, bike: /飛輪|健身車/ };
+const WANT = [['upper', /上半身|上身/], ['lower', /下半身|下身/], ['two', /全身/], ['glute', /臀|屁股|腿後/], ['quad', /腿前|股四頭/], ['arms', /手臂|二頭|三頭/], ['core', /腹|核心|肚子/], ['chest', /胸/], ['back', /背/], ['shoulder', /肩/], ['legs', /腿/]], MAIN = { chest: 'chest', back: 'back', shoulder: 'shoulder', arms: 'arms', core: 'core', legs: 'legs', quad: 'legs', glute: 'legs' };
+export function parseWish(text) {
+  const t = digits(text).replace(/\s/g, ''), min = sum([...t.matchAll(/(\d+)分/g)].map(m => +m[1])), out = {}; if (min) out.minutes = Math.min(180, Math.max(10, min));
+  // 一小段一小段看，才知道「沒有」「不想」是在講哪一個
+  const only = new Set(), avoid = new Set(), off = new Set(); let mix = '';
+  for (const c of t.split(/[，,。;；、\n]|但是?|可是|還有|而且/)) {
+    const no = /沒有|沒|不要|不想|不能|不練|避開|跳過|壞|佔|占|排隊|有人|人太?多|滿了|休息|[痠酸痛]|受傷|拉傷|扭到|閃到|不舒服|才練|練過/.test(c);
+    for (const k in GEAR) { const m = c.match(GEAR[k]); if (m) k !== 'mat' && no && !/只有|只剩|只能/.test(c) ? avoid.add(k) : only.add(k); }
+    const rest = Object.values(GEAR).reduce((x, r) => x.replace(r, ''), c), skip = no && (rest === c || !/(?<!不)[想要]練/.test(rest));   // 「腿推機壞了」是器材壞了，不是不練腿
+    for (const [k, r] of WANT) if (r.test(rest)) { if (skip) MAIN[k] && off.add(MAIN[k]); else mix ||= k; break; }
+  }
+  if (/在家|家裡|宿舍|房間/.test(t)) only.add('mat'); if (only.has('db') || only.has('bar')) only.add('mat');
+  if (only.size) out.only = [...only]; if (avoid.size) out.avoid = [...avoid]; if (off.size) out.off = [...off]; if (mix) out.mix = mix;
+  return Object.keys(out).length ? out : null;
+}
+// 照條件重排：今天那份排不出三個動作，就換別天的、上半身、下半身，挑排得最滿的
+export function wishPlan(st, index, w, opts) {
+  const o = { ...opts, ...(w.minutes && { minutes: w.minutes, exam: false }), ...(w.only && { only: w.only }), avoid: [...(opts?.avoid || []), ...(w.avoid || [])], ban: w.avoid, off: w.off }; if (w.mix) return mix(st, w.mix, o);
+  const all = [plan(st, index, o), ...SPLIT[st.days].map((_, i) => plan(st, i, o)), ...['upper', 'lower', 'home', 'core'].map(k => mix(st, k, o))];
+  return all.find(p => p.items.length > 2) || all.sort((a, b) => b.items.length - a.items.length)[0];
 }
 
 // ---------- 跟練時間軸：從開始算第幾秒，現在該做什麼 ----------
@@ -457,6 +541,55 @@ export function readProduct(d) {
 }
 export function readMeal(text) {
   return JSON.parse(text).slice(0, 12).map(x => ({ name: String(x.name || '').slice(0, 16), g: amount(x.grams, 3000), k: amount(x.kcal, 5000), p: amount(x.protein, 300), f: amount(x.fat, 500) ?? 0, c: amount(x.carbs, 1000) ?? 0 })).filter(x => x.name && x.k != null && x.p != null);
+}
+// 下面幾個也是：AI 回的都再檢查一次，清單裡沒有的代號、離譜的數字都丟掉
+const rowsOf = text => { const d = JSON.parse(text); return Array.isArray(d) ? d : []; };
+export function readMachine(text) {
+  const d = Object(JSON.parse(text)), equip = EQUIP[d.equip] ? d.equip : '', all = LIST.filter(e => e.equip === equip && equip).map(e => e.id), moves = [...new Set([].concat(d.moves || []))].filter(id => EX[id] && (!equip || EX[id].equip === equip));
+  return { name: String(d.name || '').slice(0, 20), equip, moves: (moves.length ? moves : all).slice(0, 8), part: MUSCLES[d.part] ? d.part : EX[moves[0] || all[0]]?.main || '' };
+}
+export const readMenu = text => rowsOf(text).slice(0, 40).map(x => ({ name: String(x.name || '').slice(0, 20), price: amount(x.price, 5000) || null, k: amount(x.kcal, 5000), p: amount(x.protein, 300) })).filter(x => x.name && x.k > 0 && x.p != null);
+export const readTable = text => parseClasses(rowsOf(text).join(' '));
+export const readLog = text => rowsOf(text).slice(0, 20).flatMap(x => { const e = EX[x.id], n = Math.round(amount(x.sets, 20) || 1), reps = Math.round(amount(x.reps, 999) || 0); return e && reps ? [{ ex: e.id, sets: Array.from({ length: Math.max(1, n) }, () => ({ kg: e.load === 'min' || e.load === 'sec' ? 0 : amount(x.kg, 600) || 0, reps })) }] : []; });
+export function readWish(text) {
+  const d = Object(JSON.parse(text)), pick = (v, ok) => { const a = [...new Set([].concat(v || []))].filter(k => ok[k]); return a.length ? a : null; }, min = amount(d.minutes, 300), out = {};
+  if (min) out.minutes = Math.min(180, Math.max(10, min)); const only = pick(d.only, EQUIP), avoid = pick(d.avoid, EQUIP), off = pick(d.off, MUSCLES); if (only) out.only = only; if (avoid) out.avoid = avoid; if (off) out.off = off; if (MIX[d.mix]) out.mix = d.mix;
+  return Object.keys(out).length ? out : null;
+}
+// 菜單怎麼排：一餐先抓該補的蛋白質（剩下的除以今天還有幾餐），夠的排前面；減脂看同樣熱量有多少蛋白質
+export function rankMenu(st, items, now = Date.now()) {
+  const goal = proteinGoal(st), left = goal ? Math.max(0, goal - intake(st.food[ymd(now)]?.items || []).p) : 0, h = new Date(now).getHours(), want = Math.round(Math.min(50, Math.max(20, goal ? left / (h < 10 ? 3 : h < 15 ? 2 : 1) : 30)));
+  const score = x => (x.p >= want * .8 ? 1e3 : 0) + (st.goal === 'cut' ? x.p / x.k * 400 : Math.min(x.p, want * 1.4) + x.p / x.k * 100);
+  return { want, list: [...items].sort((a, b) => score(b) - score(a)) };
+}
+
+// ---------- InBody 報告：從一堆數字裡挑出對的 ----------
+// 報告上的數字會互相對得起來：體脂率 = 體脂肪重 ÷ 體重；基礎代謝率 = 370 + 21.6 ×（體重 − 體脂肪重），是 Cunningham 1991 的公式；身體總水分大約是除脂體重的 73%。
+// 體重和體脂肪重在表格和長條圖各印一次，骨骼肌重剛好夾在長條圖的體重和體脂肪重中間。所以不用看懂中文標題，數字對得上就是它；證據不夠的寧可說讀不到。
+// reads：同一張讀好幾次，每次是 { text, words: [{ t, x, y }] }，位置用圖片高度當 1
+export function solveInbody(reads) {
+  const one = [], kcal = new Set(), tidy = t => t.normalize('NFKC').replace(/(\d)\s*[.,·:]\s*(?=\d)/g, '$1.'), spots = [];
+  for (const { text, words = [] } of reads) {
+    const seen = new Map(), add = (v, w) => seen.set(v, (seen.get(v) || 0) + w); one.push(seen);
+    for (const [, a, b] of tidy(text).matchAll(/(\d+)(?:\.(\d+))?/g)) {
+      if (b?.length === 1) add(+`${a}.${b}`, 1); else if (!b && a.length === 3 && !seen.has(a / 10)) add(a / 10, .4);   // 都是一位小數；小數點沒認出來的先打折，刻度 100、115 這種重複很多次的也只算一次
+      if (!b && a.length === 4) kcal.add(+a); else if (b?.length === 3 && a.length === 1) kcal.add(+(a + b));   // 1,515
+    }
+    for (const w of words) { const m = tidy(w.t).match(/(\d+)(?:\.(\d))?(?!\d)/); if (m && (m[2] || m[1].length === 3)) spots.push({ v: m[2] ? +`${m[1]}.${m[2]}` : m[1] / 10, x: w.x, y: w.y }); }
+  }
+  const most = v => Math.min(2, Math.max(...one.map(s => s.get(v) || 0))), nums = [...new Set(one.flatMap(s => [...s.keys()]))], near = (v, d) => nums.filter(x => Math.abs(x - v) <= d).sort((a, b) => most(b) - most(a) || Math.abs(a - v) - Math.abs(b - v))[0];
+  // 上面是體重、下面是體脂肪重、間隔差不多，中間那個就是骨骼肌重
+  const between = (kg, fat, v) => spots.some(m => m.v === v && spots.some(a => a.v === kg && a.y < m.y && m.y - a.y < .08 && Math.abs(a.x - m.x) < .3 && spots.some(b => b.v === fat && b.y > m.y && Math.abs(b.y - m.y - (m.y - a.y)) < (m.y - a.y) * .4)));
+  const all = [];
+  for (const kg of nums) if (kg >= 25 && kg <= 250) for (const fat of nums) if (fat >= 1 && fat < kg * .65) {
+    const lean = kg - fat, want = fat / kg * 100, bmr = [...kcal].find(v => Math.abs(v - 370 - 21.6 * lean) <= 2.5); let pbf = near(want, .12); if (pbf === fat && most(fat) < 2) pbf = undefined;
+    if (!bmr && !pbf) continue;
+    const mid = nums.filter(v => v > lean * .5 && v < lean * .62 && v !== fat && v !== pbf), sure = mid.find(v => between(kg, fat, v)), score = (bmr ? 5 : 0) + (most(kg) + most(fat)) * 1.5 + (pbf ? 2 : 0) + (near(lean * .733, lean * .012) ? 1 : 0) + (sure ? 3 : 0);
+    if (score >= (pbf ? 12 : 14)) all.push({ score, fat, kg, pbf: pbf ?? Math.round(want * 10) / 10, smm: sure ?? null, bmr: bmr ?? null });   // 位置對不上的骨骼肌不猜，留給你自己填
+  }
+  const [best, next] = all.sort((a, b) => b.score - a.score); if (!best || next?.score > best.score - 1.5) return null;   // 有兩組都說得通，就當作讀不到
+  const d = reads.map(r => r.text).join(' ').normalize('NFKC').match(/(20\d\d)\s*[.\-/年]\s*(\d{1,2})\s*[.\-/月]\s*(\d{1,2})/), { score, fat, ...r } = best;
+  return { ...r, date: d && +d[2] > 0 && +d[2] < 13 && +d[3] > 0 && +d[3] < 32 ? `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : '' };
 }
 
 // ---------- 條碼（EAN-13）：從一條橫線的亮度讀出 13 碼 ----------

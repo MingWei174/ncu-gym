@@ -316,6 +316,63 @@ test('隨手記：三小時內算同一次，隔太久或跨天就另外開', ()
   C.jot(s, x, null, false, t0 + 6 * 36e5 - 1); assert.equal(s.sessions.length, 2); C.jot(s, x, null, false, t0 + 6 * 36e5 + 1); assert.equal(s.sessions.length, 3);
 });
 
+test('一句話記整次：動作、重量、組數、次數都讀得對，讀不懂就是空的', () => {
+  const read = (t, s = st()) => C.parseLog(s, t).map(o => `${o.ex} ${o.sets.map(x => `${x.kg}x${x.reps}`).join(' ')}${o.guess ? ' ?' : ''}`).join(' / ');
+  for (const [t, want] of [
+    ['臥推 60 三組八下，划船 50 三組十下', 'bench 60x8 60x8 60x8 / cablerow 50x10 50x10 50x10'],
+    ['深蹲 100x5x3', 'squat 100x5 100x5 100x5'], ['臥推 60 8 8 6', 'bench 60x8 60x8 60x6'], ['臥推60公斤8下兩組 70公斤5下', 'bench 60x8 60x8 70x5'],
+    ['今天做了滑輪下拉四十公斤十二下兩組然後二頭彎舉十公斤十下兩組', 'latpull 40x12 40x12 / dbcurl 10x10 10x10'], ['60公斤臥推做了兩組八下', 'bench 60x8 60x8'],
+    ['臥推六十三組八下', 'bench 60x8 60x8 60x8'], ['啞鈴臥推 20 磅 兩組十下', 'dbbench 9x10 9x10'],
+    ['跑步機 30 分鐘', 'tread 0x30'], ['飛輪半小時', 'bike 0x30'], ['棒式 60 秒兩組', 'plank 0x60 0x60'], ['引體向上 8 下 兩組', 'pullup 0x8 0x8'],
+    ['划船機 45 公斤 12 下 2 組', 'rowm 45x12 45x12'], ['划船機 20 分鐘', 'rower 0x20'], ['今天天氣很好', ''], ['臥推', ''], ['臥推 9999 公斤 8 下', ''],
+  ]) assert.equal(read(t), want, t);
+  assert.equal(read('臥推三組八下', st({ sessions: [ses(0, [set('bench', 55)])] })), 'bench 55x8 55x8 55x8 ?', '沒講重量就帶上次的');
+  const mine = st({ sessions: [ses(0, times(3, () => set('dbrow', 22)))] }); assert.equal(read('划船 24 一組十下', mine), 'dbrow 24x10', '先當作你常做的那個'); assert.equal(read('划船 50 一組十下', mine), 'cablerow 50x10', '重量差太多就換一個'); assert.ok(C.parseLog(mine, '划船 50 一組十下')[0].alt.includes('dbrow'), '可以自己換回來');
+  assert.deepEqual(['昨天深蹲 80 公斤 5 下', '前天練胸', '臥推 60'].map(C.daysAgo), [1, 2, 0]);
+});
+
+test('整次一起記：訓練中就加進去，講昨天就補在昨天', () => {
+  const list = [{ ex: 'bench', sets: [{ kg: 60, reps: 8 }, { kg: 60, reps: 8 }] }, { ex: 'squat', sets: [{ kg: 80, reps: 5 }] }], now = +new Date('2026-12-23T20:00');
+  let s = st(); C.logAll(s, list, 0, 20, true, now); assert.equal(s.sessions.length, 1); assert.deepEqual([s.sessions[0].sets.length, s.sessions[0].crowd, s.sessions[0].quiet], [3, 20, true]);
+  s = st(); C.logAll(s, list, 1, 20, true, now); assert.deepEqual([C.ymd(s.sessions[0].start), s.sessions[0].end, s.sessions[0].crowd, s.sessions[0].sets.length], ['2026-12-22', null, null, 3]);
+  s = st({ active: { start: now, sets: [], items: [{ ex: 'bench', sets: 3 }] } }); C.logAll(s, list, 0, null, false, now); assert.equal(s.sessions.length, 0); assert.equal(s.active.sets.length, 3); assert.deepEqual(s.active.items.map(i => i.ex), ['bench', 'squat']);
+});
+
+test('臨時改課表：聽得懂時間、器材、不想練的部位，排出來的真的照做', () => {
+  for (const [t, want] of [
+    ['今天只有 30 分鐘和啞鈴', { minutes: 30, only: ['db', 'mat'] }], ['不想練腿', { off: ['legs'] }], ['沒有槓鈴', { avoid: ['rack'] }], ['一個半小時', { minutes: 90 }],
+    ['今天想練胸，但是史密斯有人在用', { avoid: ['smith'], mix: 'chest' }], ['腿推機壞了', { avoid: ['legpress'] }], ['肩膀痠，跳過', { off: ['shoulder'] }], ['肩膀痛', { off: ['shoulder'] }], ['在宿舍 20 分鐘', { minutes: 20, only: ['mat'] }],
+    ['半小時練屁股', { minutes: 30, mix: 'glute' }], ['不想練腿也沒有槓鈴', { avoid: ['rack'], off: ['legs'] }], ['今天好累', null], ['', null],
+  ]) assert.deepEqual(C.parseWish(t), want, t);
+  const s = st(); s.gyms.ncu.equip = NCU_EQUIP;
+  for (const t of ['今天只有 30 分鐘和啞鈴', '在宿舍 20 分鐘', '不想練腿', '沒有槓鈴', '半小時練屁股', '只有單槓']) {
+    const w = C.parseWish(t), p = C.wishPlan(s, 0, w, {}), ex = p.items.map(i => EX[i.ex]); assert.ok(ex.length > 1, `${t} 只排到 ${ex.length} 個`); assert.ok(p.mins <= (w.minutes || 60), `${t} 排了 ${p.mins} 分鐘`);
+    if (w.only) assert.ok(ex.every(e => w.only.includes(e.equip)), t); if (w.avoid) assert.ok(ex.every(e => !w.avoid.includes(e.equip)), t); if (w.off) assert.ok(ex.every(e => !w.off.includes(e.main)), t);
+  }
+});
+
+test('AI 回的東西一律再檢查：清單外的代號、離譜的數字、亂寫的格式都丟掉', () => {
+  assert.deepEqual(C.readMachine('{"name":"腿推機","equip":"legpress","moves":["legpress","no-such","bench"],"part":"legs"}'), { name: '腿推機', equip: 'legpress', moves: ['legpress'], part: 'legs' });
+  assert.deepEqual(C.readMachine('{"name":"<b>不明</b>","equip":"nuke","moves":"bench","part":"x"}'), { name: '<b>不明</b>', equip: '', moves: ['bench'], part: 'chest' }); assert.deepEqual(C.readMachine('null'), { name: '', equip: '', moves: [], part: '' });
+  assert.deepEqual(C.readMenu('[{"name":"雞腿飯","price":100,"kcal":750,"protein":35},{"name":"","kcal":1,"protein":1},{"name":"怪","kcal":-5,"protein":3},{"name":"沒價錢","price":0,"kcal":500,"protein":20}]'), [{ name: '雞腿飯', price: 100, k: 750, p: 35 }, { name: '沒價錢', price: null, k: 500, p: 20 }]); assert.deepEqual(C.readMenu('{}'), []);
+  assert.deepEqual(C.readLog('[{"id":"bench","kg":60,"reps":8,"sets":3},{"id":"hack2","kg":1,"reps":1,"sets":1},{"id":"tread","kg":50,"reps":30,"sets":1},{"id":"squat","kg":80,"reps":0,"sets":2},{"id":"squat","kg":99999,"reps":5,"sets":999}]').map(o => [o.ex, o.sets.length, o.sets[0].kg]), [['bench', 3, 60], ['tread', 1, 0], ['squat', 1, 0]], '離譜的重量變 0，畫面會擋住不給記');
+  assert.deepEqual(C.readWish('{"minutes":30,"only":["db","gun"],"off":["legs"],"mix":"nope"}'), { minutes: 30, only: ['db'], off: ['legs'] }); assert.equal(C.readWish('{"minutes":0,"only":[]}'), null); assert.throws(() => C.readWish('不是 JSON'));
+  assert.deepEqual(C.readTable('["一234","三56","天機"]'), C.parseClasses('一234 三56'));
+});
+
+test('拍菜單：蛋白質夠的排前面，減脂的看同樣熱量有多少蛋白質', () => {
+  const menu = [{ name: '炒飯', price: 80, k: 800, p: 18 }, { name: '雞胸餐', price: 120, k: 480, p: 42 }, { name: '排骨飯', price: 100, k: 950, p: 45 }], noon = +new Date('2026-12-23T12:00');
+  let r = C.rankMenu(st({ inbody: [{ date: '2026-12-01', kg: 60 }] }), menu, noon); assert.equal(r.list.at(-1).name, '炒飯'); assert.ok(r.want >= 20 && r.want <= 50);
+  r = C.rankMenu(st({ goal: 'cut', inbody: [{ date: '2026-12-01', kg: 60 }] }), menu, noon); assert.equal(r.list[0].name, '雞胸餐'); assert.equal(C.rankMenu(st(), menu, noon).want, 30, '還沒填體重就先抓 30 克'); assert.equal(menu[0].name, '炒飯', '不動到原本的');
+});
+
+test('InBody 報告：數字互相對得起來才算讀到，不確定的欄位留空', () => {
+  const words = (kg, smm, fat) => [[kg, .30], [smm, .33], [fat, .36]].map(([t, y], i) => ({ t: String(t), x: .4 + i / 100, y })), text = 'InBody270 2026.12.20 10:35\n42.8 11.6 3.98 12.8 71.3\n71.3\n33.0\n12.8\n22.8\n18.0\n1634 kcal', page = { text, words: words(71.3, '33.0', 12.8) }, all = { kg: 71.3, pbf: 18, smm: 33, bmr: 1634, date: '2026-12-20' };
+  assert.deepEqual(C.solveInbody([page, page]), all); assert.deepEqual(C.solveInbody([{ text: text.replace(/71\.3/g, '713').replace(/12\.8/g, '128'), words: words('713', '330', '128') }, page]), all, '小數點沒認出來');
+  assert.deepEqual(C.solveInbody([{ text, words: [] }]), { ...all, smm: null }, '骨骼肌的位置對不上就不猜'); assert.deepEqual(C.solveInbody([page, page].map(p => ({ ...p, text: text.replace('1634 kcal', '') }))), { ...all, bmr: null });
+  for (const t of ['', '電話 03-4227151 共 3 頁 2026/12/20 18:30', '雞腿飯 100 排骨飯 95 炒飯 80 1200 大卡', '71.3']) assert.equal(C.solveInbody([{ text: t, words: [] }]), null, t);
+});
+
 test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
   const s = st({ name: '阿松', sessions: [ses(0, [set('bench')])], inbody: [{ date: '2026-12-01', kg: 70, smm: 32, pbf: 20, bmr: null }] });
   const r = C.readBackup(JSON.stringify(s));

@@ -113,6 +113,16 @@ export const LIST = ROWS.trim().split('\n').map(r => {
 });
 export const EX = Object.fromEntries(LIST.map(e => [e.id, e]));
 
+// 平常怎麼叫：俗名 → 可能是哪些動作。前面的優先，常做的和這間有的會再往前排
+export const SAID = Object.entries({
+  '臥推 卧推': 'bench dbbench smithbench', '上斜臥推 上斜胸推 上斜推': 'incdb incbb incsmith incm', '胸推 胸推機 推胸': 'chestpress dbbench bench', '夾胸 蝴蝶機 飛鳥': 'flym cablefly dbfly', '伏地挺身 俯臥撐': 'pushup', '雙槓 撐體': 'dip',
+  '肩推 推肩 軍推': 'dbohp shoulderm smithohp ohp', '側平舉 平舉 側舉': 'lateral cablelat', '面拉 臉拉': 'facepull', '後三角 反向飛鳥 反飛': 'rearm cablerear rearfly', '聳肩': 'shrug smithshrug',
+  '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',
+  '深蹲 蹲舉': 'squat smithsquat goblet hack bwsquat', '哈克': 'hack', '高腳杯': 'goblet', '腿推 腿推機 腿舉 蹬腿': 'legpress', '保加利亞 分腿蹲 單腿蹲': 'bss', '硬舉': 'deadlift bbrdl dbrdl', '羅馬尼亞 羅馬尼亞硬舉 rdl': 'bbrdl dbrdl', '臀推': 'hipthrust glutem bridge', '腿伸展機 腿伸屈 腿伸 踢腿': 'legext', '腿彎舉機 腿彎 勾腿': 'legcurl', '外展': 'hipm', '提踵 小腿': 'calf calfm',
+  '彎舉 二頭 二頭彎舉': 'dbcurl bbcurl cablecurl curlm', '錘式 槌式': 'hammer', '牧師椅': 'preacher', '三頭 下壓 三頭下壓': 'pushdown trim', '過頭伸展 法式推舉': 'ohext ohcable',
+  '仰臥起坐': 'crunch', '抬腿 舉腿': 'hangleg benchleg', '平板 平板撐 核心撐': 'plank', '跑步 慢跑 跑': 'tread', '飛輪 腳踏車 踩腳踏車 單車': 'bike', '滑步機': 'ellip', '樓梯機 爬樓梯': 'stair',
+}).flatMap(([k, v]) => k.split(' ').map(n => [n, v.split(' ')]));
+
 // 使用者自己加的動作：沒有動作模式，不會被課表自動選到
 export function addCustom(list) {
   for (const c of list) if (!EX[c.id]) { const e = { ...c, pat: '', also: [], equip: '', kind: c.main === 'cardio' ? 't' : 'i' }; LIST.push(e); EX[c.id] = e; }

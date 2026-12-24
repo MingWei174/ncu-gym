@@ -1,6 +1,6 @@
 // 先抓最新版，沒網路才用上次存的，所以你 push 新版後重新打開就會更新。
-const CACHE = 'gym-7';   // 換圖示或字型時加 1
-const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'foods.json', 'fonts/GoRound.css', 'fonts/GoRound.woff2', 'vendor/preact-htm.js', 'icons/192.png', 'icons/logo.svg', 'icons/logo-dark.svg', 'privacy.html', ...['app', 'cast', 'coach', 'config', 'core', 'data', 'demo', 'doll', 'figure', 'food', 'guide', 'learn', 'map', 'marks', 'pad', 'pages', 'report', 'rewards', 'social', 'sprite', 'stats', 'tips', 'town', 'ui', 'wear'].map(f => `js/${f}.js`)];
+const CACHE = 'gym-8';   // 換圖示或字型時加 1
+const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'foods.json', 'fonts/GoRound.css', 'fonts/GoRound.woff2', 'vendor/preact-htm.js', 'icons/192.png', 'icons/logo.svg', 'icons/logo-dark.svg', 'privacy.html', ...['app', 'cast', 'coach', 'config', 'core', 'data', 'demo', 'doll', 'figure', 'food', 'guide', 'learn', 'map', 'marks', 'ocr', 'pad', 'pages', 'quick', 'report', 'rewards', 'social', 'sprite', 'stats', 'tips', 'town', 'ui', 'wear'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u))))); });
 // 只清自己的舊快取：同一個 github.io 底下可能還有你的其他專案
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gym-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
