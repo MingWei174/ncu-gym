@@ -43,6 +43,39 @@ test('觀念：每則都有原片，課表和動作都找得到對應的那一�
   assert.notEqual(today(MON).id, today(MON + C.DAY).id);
 });
 
+test('輔助機：插越重越輕鬆，用那天的體重減掉輔助', () => {
+  const s = st({ inbody: [{ date: '2026-11-01', kg: 65 }, { date: '2026-12-20', kg: 63 }] }), x = (d, ex = 'asspull') => ({ ex, kg: 20, reps: 8, start: +new Date(d) });
+  assert.equal(C.setText(s, x('2026-12-01')), '45 kg × 8（輔助 20）'); assert.equal(C.setText(s, x('2026-12-24')), '43 kg × 8（輔助 20）'); assert.equal(C.setText(s, x('2026-10-01')), '45 kg × 8（輔助 20）', '比第一筆還早就用第一筆');
+  assert.equal(C.setText(st(), x('2026-12-01')), '輔助 20 kg × 8', '沒填體重就不亂寫');
+  assert.equal(C.volume(s, ses(0, [set('asspull', 20, 8), set('assdip', 25, 10)])), 45 * 8 + 40 * 10);
+  assert.ok(C.strength(set('pullup', 0, 5), 65) > C.strength(set('asspull', 10, 5), 65), '不用輔助的一定比有輔助的強');
+  assert.ok(C.strength(set('asspull', 10, 5), 65) > C.strength(set('asspull', 30, 5), 65));
+});
+
+test('小加重：算進總重，寫得出插幾公斤，下次先加小加重再往下插一格', () => {
+  const s = st(), log = (kg, add) => ({ ...s, sessions: [ses(0, times(3, () => ({ ...set('latpull', kg, 12), ...(add && { add }) })))] }), next = (kg, add, m = log(kg, add)) => { const r = C.suggest(m, 'latpull'); return [r.kg, r.add]; };
+  assert.equal(C.setText(s, { ex: 'latpull', kg: 41.5, add: 1.5, reps: 10 }), '40+1.5 kg × 10'); assert.equal(C.damage({ ex: 'latpull', kg: 41.5, add: 1.5, reps: 10 }), 415);
+  assert.deepEqual([next(40), next(41.5, 1.5), next(43, 3), next(44.5, 4.5), next(100)], [[41.5, 1.5], [43, 3], [44.5, 4.5], [46.5, 1.5], [103, 3]]);
+  const no = log(40); no.gyms = { ncu: { ...s.gyms.ncu, adds: [] } }; assert.deepEqual(next(0, 0, no), [45, 0], '這間沒有小加重就往下插一格');
+  const say = t => C.parseLog(s, t)[0].sets; assert.deepEqual(say('滑輪下拉 40加1.5十下三組')[2], { kg: 41.5, reps: 10, add: 1.5 }); assert.deepEqual(say('滑輪下拉 40+3 公斤 12下 兩組'), times(2, () => ({ kg: 43, reps: 12, add: 3 }))); assert.deepEqual(say('滑輪下拉 40 十下加一組'), [{ kg: 40, reps: 10 }]);
+  const kept = C.readBackup(JSON.stringify({ ...log(41.5, 1.5), gyms: { ncu: { ...s.gyms.ncu, adds: [2.5, 99] } } })); assert.equal(kept.sessions[0].sets[0].add, 1.5); assert.deepEqual(kept.gyms.ncu.adds, [2.5]);
+});
+
+test('改紀錄：改內容、換日期、刪掉、補到過去，房子跟著變', () => {
+  const now = MON + 3 * C.DAY, s = C.settle(st({ sessions: [ses(0, [set('bench', 60, 8), set('latpull', 40, 10)], { name: '上半身 A', end: MON + 36e5 }), ses(1, [set('squat', 80, 5)], { name: '隨手記' })] })), day = d => C.ymd(MON + d * C.DAY);
+  C.fixSet(s, [MON, 0], { ex: 'bench', kg: 62.5, reps: 6 }); assert.deepEqual(s.sessions[0].sets[0], { ex: 'bench', kg: 62.5, reps: 6, rest: 90, t: 0 }, '休息和時間留著');
+  C.fixSet(s, [MON, 1], { ex: 'latpull', kg: 40, reps: 10 }, day(1)); assert.deepEqual(s.sessions.map(x => x.sets.length), [1, 2]); assert.equal(s.sessions[1].sets[1].rest, null, '換到別天就不算休息');
+  C.fixSet(s, [MON, 0], null); assert.equal(s.sessions.length, 1, '刪到沒有，那次也拿掉');
+  C.addSet(s, day(-5), { ex: 'plank', kg: 0, reps: 40 }, { now }); C.addSet(s, day(-5), { ex: 'plank', kg: 0, reps: 50 }, { now }); C.settle(s);
+  assert.deepEqual(C.days(s).map(([d, v]) => [d, v.length, v[0].sets.length]), [[day(1), 1, 2], [day(-5), 1, 2]]); assert.equal(s.sessions[0].name, '補記'); assert.deepEqual(C.town(s).map(b => b.k).sort(), [`${day(-5)}|core`, `${day(1)}|back`, `${day(1)}|legs`].sort());
+  C.addSet(s, day(3), { ex: 'bench', kg: 50, reps: 10 }, { now }); assert.equal(s.sessions.at(-1).name, '隨手記'); assert.equal(s.sessions.at(-1).sets[0].t, now);
+  C.moveVisit(s, s.sessions[1].start, day(-5)); C.settle(s); assert.equal(C.days(s).length, 2); assert.equal(new Set(s.sessions.map(x => x.start)).size, 3, '代號不能重複');
+  const live = st({ active: { start: now, items: [], sets: [set('bench')] } }); C.addSet(live, day(3), { ex: 'bench', kg: 50, reps: 9 }, { now }); C.fixSet(live, [now, 0], null); assert.deepEqual(live.active.sets.map(x => x.reps), [9]); assert.equal(live.sessions.length, 0, '正在練的那次也能改');
+  C.fixSet(s, [123, 0], null); C.fixSet(s, [now, 9], null);   // 已經不在的，不能出錯
+  assert.equal(C.brief([set('bench'), set('bench'), set('tread', 0, 20)]), '槓鈴臥推 2 組、跑步機');
+  assert.equal(C.setLine(s, [set('bench', 60, 8), set('bench', 60, 6), set('bench', 62.5, 5)]).replaceAll('\u00A0', ' '), '60 kg × 8、6，62.5 kg × 5');
+});
+
 test('傷害：啞鈴算兩支、輔助引體扣掉輔助重量', () => {
   assert.equal(C.damage(set('bench', 60, 8)), 480);
   assert.equal(C.damage(set('dbbench', 20, 10)), 400);
@@ -384,9 +417,10 @@ test('備份：匯出再匯入不變，壞資料會被擋掉', () => {
 
 test('給 AI 的文字包含問題與近況', () => {
   const t = C.aiPrompt(st({ sessions: [ses(0, [set('bench')])] }), '怎麼練？', 45);
-  assert.match(t, /怎麼練/); assert.match(t, /現在 45 人/); assert.match(t, /槓鈴臥推 40kg×10/);
+  assert.match(t, /怎麼練/); assert.match(t, /現在 45 人/); assert.match(t, /槓鈴臥推 40 kg × 10/);
   const me = st({ inbody: [{ date: '2026-12-01', kg: 71.3, smm: 33, pbf: 18 }] }), out = C.aiFacts(me, 45, false);
   assert.match(C.aiPrompt(me, '？', 45), /71\.3/); assert.doesNotMatch(out, /InBody|71\.3/); assert.match(out, /目標/);   // 直接送 Gemini 的不能有 InBody
+  const pull = { ...me, sessions: [ses(0, [set('asspull', 20, 8)])] }; assert.match(C.aiFacts(pull, 0), /51\.3 kg × 8（輔助 20）/); assert.match(C.aiFacts(pull, 0, false), /輔助 20 kg × 8/); assert.doesNotMatch(C.aiFacts(pull, 0, false), /51\.3|115g/, '實際重量和蛋白質克數推得出體重，也不能送'); assert.match(C.aiFacts(pull, 0), /蛋白質目標 115g/);
 });
 
 test('Firebase 設定：沒開通是 null，開通就要三個欄位都有', async () => {

@@ -23,10 +23,11 @@ export function drawDoll(ctx, d, x, y, h, o = {}) {
 const sig = d => `${d.who}-${d.g ? Object.values(d.g).map(n => Math.round(n * 40)).join('.') : ''}-${Object.values(outfit(d.who, d.wear)).join('_')}`;
 export const still = (d, { h = 100, res = 2, t, face, turn = 0 } = {}) => {
   const n = t == null ? 3 : Math.floor(((t % LOOP) + LOOP) % LOOP / LOOP * FRAMES), w = h * (face ? 1 : WIDE), foot = face ? .5 : .5 + FULL.look / FULL.size;
-  return T.sprite(`doll-${sig(d)}-${h}-${n}-${face ? 1 : 0}-${turn}`, w, h, w / 2, h * foot, res, 'day', () => drawDoll(T.kit.pen(), d, 0, 0, h, { t: n / FRAMES * LOOP, face, turn, blink: n === 20 ? 1 : 0 }));
+  return T.sprite(`doll-${ready() ? '' : 'flat-'}${sig(d)}-${h}-${n}-${face ? 1 : 0}-${turn}`, w, h, w / 2, h * foot, res, 'day', () => drawDoll(T.kit.pen(), d, 0, 0, h, { t: n / FRAMES * LOOP, face, turn, blink: n === 20 ? 1 : 0 }));
 };
 // 字型載好以後，衣服上的字要重畫
 document.fonts.ready.then(() => { redraw(); T.forget('doll'); });
+addEventListener('gl', () => T.forget('doll')); T.back(window, lost => lost && redraw());
 
 export const Face = ({ d, size = 48, label }) => html`<${Art} w=${size} h=${size} every=${1e9} deps=${[sig(d), size]} label=${label} draw=${(x, w, h) => T.put(x, still(d, { h, face: 1, turn: d.who === 'pet' ? 14 : -14, res: 3 }), w / 2, h / 2)} />`;
 const shadow = (x, a, b, r) => { x.fillStyle = 'rgba(40,24,70,.2)'; x.beginPath(); x.ellipse(a, b, r, r * .24, 0, 0, 7); x.fill(); };

@@ -1,6 +1,7 @@
 // 共用小元件：圖示、槓片進度、加減按鈕、圖表、彈窗
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { hm } from './core.js';
+import { back } from './town.js';
 
 // 圓頭線條，跟 Logo 同一套粗細
 const ICONS = {
@@ -24,6 +25,7 @@ const ICONS = {
   book: 'M12 6.4C10 4.8 7.4 4.2 4 4.4v14c3.4-.2 6 .4 8 2 2-1.6 4.6-2.2 8-2v-14c-3.4-.2-6 .4-8 2zM12 6.4v14',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.2 8.6v6.8l5.4-3.4z',
   follow: 'M12.6 5.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8zM7 11l3.6-2.8 3.2 1.6 2 2.6h3M12.4 9.6l-1.6 5 3.4 2.6.6 4.6M10.6 15.2 8.8 19H5',
+  log: 'M6.4 3.8h11.2A1.8 1.8 0 0 1 19.4 5.6v12.8a1.8 1.8 0 0 1-1.8 1.8H6.4a1.8 1.8 0 0 1-1.8-1.8V5.6a1.8 1.8 0 0 1 1.8-1.8zM8.4 8.6h.1M11.6 8.6h4M8.4 12h.1M11.6 12h4M8.4 15.4h.1M11.6 15.4h4',
   stats: 'M4 20.2h16.4M6.6 16.8v-5M11 16.8V6.4M15.4 16.8v-8M19.6 16.8V4',
   shirt: 'M8.4 4 3.4 7l2 4.4 2.2-1V20h8.8v-9.6l2.2 1 2-4.4-5-3c-.8 1.5-2 2.3-3.6 2.3S9.2 5.5 8.4 4z',
   cup: 'M7.4 4h9.2v5.6a4.6 4.6 0 0 1-9.2 0zM7.4 5.8H4.2c0 3 1.2 4.7 3.6 5M16.6 5.8h3.2c0 3-1.2 4.7-3.6 5M12 14.2v3.2M8.4 20.2h7.2M9.8 20.2c0-1.8.8-2.8 2.2-2.8s2.2 1 2.2 2.8',
@@ -60,12 +62,12 @@ export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true, seen = true, wait = every;
     const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
-    const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; });
+    const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; }); const off = back(cv, () => { dirty = true; });
     const still = () => calm.matches && !live;
     const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < wait))) return;   // 看不到就不畫，省電
       last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); draw(ctx, w, h, still() ? .4 : t / 1000); wait = Math.max(every, (performance.now() - from) * 3); };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); off(); };
   }, deps);
   return html`<canvas ref=${ref} style=${`aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
 }
@@ -84,11 +86,11 @@ export function Step({ label, value, onChange, step = 1, min = 0, max = 600 }) {
   </div><small>${label}</small></div>`;
 }
 
-export function Sheet({ title, onClose, cls = '', side, children }) {
+export function Sheet({ title, head, onClose, cls = '', side, children }) {
   const ref = useRef();
   useEffect(() => { ref.current.showModal(); }, []);
   return html`<dialog ref=${ref} onClose=${onClose} onClick=${e => e.target === ref.current && ref.current.close()} aria-label=${title} class=${cls}><div>
-    <div class="row"><h2 class="grow">${title}</h2>${side}<button class="btn alt" onClick=${() => ref.current.close()}>關閉</button></div>${children}</div></dialog>`;
+    <div class="row"><h2 class="grow">${head || title}</h2>${side}<button class="btn alt" onClick=${() => ref.current.close()}>關閉</button></div>${children}</div></dialog>`;
 }
 
 const path = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
@@ -112,16 +114,16 @@ export function Trend({ name, unit, points }) {
     </svg></div>`;
 }
 
-// 人潮：今天實際、接下來的預測、平常這天
-export function CrowdChart({ today, usual, ahead, nowM, live }) {
+// 人潮：今天實際、接下來的預測、拿來對照的那條（name：平常這天，或最近一天）
+export function CrowdChart({ today, usual, name, ahead, nowM, live }) {
   const W = 340, H = 190, L = 26, R = 10, T = 16, B = 22, [pick, setPick] = useState(null);
   const t0 = 540, t1 = 1260, top = Math.max(20, ...today.map(p => p[1]), ...usual.map(p => p[1]), ...ahead.map(p => p[1]), live || 0) * 1.1;
   const X = m => L + (m - t0) / (t1 - t0) * (W - L - R), Y = v => T + (1 - v / top) * (H - T - B), at = (a, m) => a.reduce((b, p) => (Math.abs(p[0] - m) < Math.abs((b?.[0] ?? 1e9) - m) ? p : b), null), near = (a, m) => { const p = at(a, m); return p && Math.abs(p[0] - m) <= 10 ? Math.round(p[1]) : null; };
-  const m = pick ?? nowM, say = (live != null && Math.abs(m - nowM) < 6 ? [['現在', live], ['平常', near(usual, m)]] : [['今天', m < nowM ? near(today, m) : null], ['預測', m > nowM ? near(ahead, m) : null], ['平常', near(usual, m)]]).filter(x => x[1] != null);
+  const m = pick ?? nowM, say = (live != null && Math.abs(m - nowM) < 6 ? [['現在', live], [name, near(usual, m)]] : [['今天', m < nowM ? near(today, m) : null], ['預測', m > nowM ? near(ahead, m) : null], [name, near(usual, m)]]).filter(x => x[1] != null);
   const move = e => { const b = e.currentTarget.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W; setPick(Math.round(Math.min(t1, Math.max(t0, t0 + (x - L) / (W - L - R) * (t1 - t0))) / 10) * 10); };
   const inside = a => a.filter(p => p[0] >= t0 && p[0] <= t1);
   return html`<div>
-    <div class="legend"><span><i style="--c:var(--beam)"></i>今天</span>${ahead.length > 0 && html`<span><i class="d" style="--c:var(--beam)"></i>預測</span>`}${usual.length > 0 && html`<span><i style="--c:var(--floor)"></i>平常這天</span>`}</div>
+    <div class="legend"><span><i style="--c:var(--beam)"></i>今天</span>${ahead.length > 0 && html`<span><i class="d" style="--c:var(--beam)"></i>預測</span>`}${usual.length > 0 && html`<span><i style="--c:var(--floor)"></i>${name}</span>`}</div>
     <p class="num" aria-live="off"><b>${hm(m)}</b> ${say.map(([k, v]) => `${k} ${v} 人`).join('，') || '沒有資料'}</p>
     <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="重訓室人數，早上九點到晚上九點" onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setPick(null)}>
       ${ticks(0, top).map(v => html`<g><line class="g" x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} /><text x=${L - 5} y=${Y(v) + 4} text-anchor="end">${v}</text></g>`)}

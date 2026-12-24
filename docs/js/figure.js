@@ -33,7 +33,7 @@ void main() {
   gl_FragColor = vec4(pow(mix(lit, c * 1.12, glow), vec3(1. / 2.2)), 1.);
 }`;
 
-let gl, U, cv, mesh, blank; const pics = new WeakMap();
+let gl, U, cv, mesh, blank, works = false, tried = 0; const pics = new WeakMap(), tell = () => setTimeout(() => dispatchEvent(new Event('gl')));   // gl：立體的部分剛斷掉或剛接回來，大家重畫
 function boot() {
   cv = document.createElement('canvas'); gl = cv.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); if (!gl) return false;
   const pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(x)); gl = null; return false; } gl.attachShader(pr, x); }
@@ -47,11 +47,12 @@ function boot() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
   gl.enable(gl.DEPTH_TEST); gl.uniform1i(U.T, 0); blank = texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }));
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = undefined; });   // 手機切到別的 App 可能會收回，下次再重建
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = undefined; tell(); });   // 手機切到別的 App 可能會收回，下次再重建
   return true;
 }
 function texture(c) { let t = pics.get(c); if (!t || t.gl !== gl) { t = { gl, id: gl.createTexture() }; gl.bindTexture(gl.TEXTURE_2D, t.id); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x); pics.set(c, t); } return t.id; }
-export const ready = () => { if (gl === undefined || gl?.isContextLost?.()) { gl = undefined; return boot(); } return !!gl; };
+// 沒有 WebGL 的機器只試一次；以前成功過的（被手機收回去），每 3 秒再試
+export const ready = () => { if (gl?.isContextLost()) gl = undefined; if (gl === undefined || (!gl && works && performance.now() - tried > 3e3)) { tried = performance.now(); if (boot()) { if (works) tell(); works = true; } } return !!gl; };
 
 // ---------- 零件 ----------
 // 每個零件：m 位置、c 顏色，其他可省。egg 橢圓（e 小一點就變圓角方塊或圓柱）、ring 圓環、limb 膠囊
@@ -85,5 +86,5 @@ export function render(parts, W, H, { orb = [], turn = 0, tip = 5, look = 2.3, s
 }
 // 用 2D 畫布畫圖案（字、條紋），貼在衣服上。同一個 key 只畫一次
 const art = new Map();
-export const pic = (key, w, h, draw) => { let c = art.get(key); if (!c) { c = Object.assign(document.createElement('canvas'), { width: w, height: h }); draw(c.getContext('2d'), w, h); art.set(key, c); } return c; };
+export const pic = (key, w, h, draw) => { let c = art.get(key); if (!c) { c = Object.assign(document.createElement('canvas'), { width: w, height: h }); draw(c.getContext('2d', { willReadFrequently: true }), w, h); art.set(key, c); } return c; };
 export const redraw = () => art.clear();   // 字型載好之後重畫字

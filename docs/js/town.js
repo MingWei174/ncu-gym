@@ -186,11 +186,17 @@ export function room(w, h, tn) {
 const cache = new Map(); let px = 0;
 export function sprite(key, w, h, ox, oy, res, tn, draw) {
   const k = `${key}|${tn}|${res}`; let c = cache.get(k);
-  if (!c) { c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * res), height: Math.ceil(h * res) }); g = c.getContext('2d'); g.scale(res, res); g.translate(ox, oy); setTone(tn); draw(); Object.assign(c, { w, h, ox, oy }); px += c.width * c.height; if (px > 2.4e7) { cache.clear(); px = 0; } cache.set(k, c); }   // 最多佔約 100 MB，滿了就重來
+  if (!c) { c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * res), height: Math.ceil(h * res) }); g = c.getContext('2d', { willReadFrequently: true }); g.scale(res, res); g.translate(ox, oy); setTone(tn); draw(); Object.assign(c, { w, h, ox, oy }); px += c.width * c.height; if (px > 2.4e7) { cache.clear(); px = 0; } cache.set(k, c); }   // 最多佔約 100 MB，滿了就重來
   return c;
 }
 export const put = (ctx, c, x, y, s = 1) => ctx.drawImage(c, x - c.ox * s, y - c.oy * s, c.w * s, c.h * s);
 export const forget = k => { for (const x of cache.keys()) if (x.startsWith(k)) cache.delete(x); };
+// 上面的 willReadFrequently 是要瀏覽器把圖放在一般記憶體：放顯示卡裡的，手機切到別的 App 會被清成空白。
+// 回到畫面、或畫布拿回記憶體時叫 f 重畫；有的瀏覽器不理那個設定，所以順便看存著的圖還在不在，不在就全部丟掉（lost）
+export const back = (cv, f) => {
+  const go = () => { if (document.hidden) return; const c = cache.values().next().value, lost = !!c && !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); if (lost) { cache.clear(); px = 0; } f(lost); }, on = [[document, 'visibilitychange'], [window, 'pageshow'], [window, 'gl'], [cv, 'contextrestored']];
+  for (const [x, e] of on) x.addEventListener(e, go); return () => { for (const [x, e] of on) x.removeEventListener(e, go); };
+};
 export const paint = ctx => { g = ctx; };
 export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, 128, 190, 64, 138, res, tn, () => { base(n); BUILD[part](n); });
 export { star };

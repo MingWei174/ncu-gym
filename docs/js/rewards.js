@@ -1,5 +1,5 @@
 // 獎勵：金幣、鑽石、成就、地標。全部從紀錄算出來，存檔只記買了什麼、穿了什麼，所以不用資料庫，也不會對不起來
-import { boss, damage, monday, proteinGoal, quests, strength, town, weekly, weightOf, ymd } from './core.js';
+import { boss, monday, proteinGoal, quests, strength, town, volume as moved, weekly, weightAt, ymd } from './core.js';
 import { EX } from './data.js';
 import { ITEMS, outfit } from './wear.js';
 
@@ -88,13 +88,13 @@ const RULES = [
 
 // 把整份紀錄數一遍
 export function tally(st, now = Date.now()) {
-  const list = [...st.sessions, st.active].filter(s => s?.sets.length).sort((a, b) => a.start - b.start), bw = weightOf(st), goal = proteinGoal(st), sets = {}, part = {}, best = {}, weeks = [];
+  const list = [...st.sessions, st.active].filter(s => s?.sets.length).sort((a, b) => a.start - b.start), goal = proteinGoal(st), sets = {}, part = {}, best = {}, weeks = [];
   let volume = 0, cardio = 0, pr = 0, streak = 0, run = 0, leave = 0, quest = 0, full = 0, won = 0, exam = 0, minutes = 0, noon = 0, newyear = 0, back = 0, friday = 0, exact = 0; const kinds = new Set(), early = new Set(), night = new Set();
   for (const s of list) {
-    const top = {}, wk = monday(s.start); sets[ymd(s.start)] = (sets[ymd(s.start)] || 0) + s.sets.length; if (weeks.at(-1) !== wk) weeks.push(wk);
+    const top = {}, wk = monday(s.start), bw = weightAt(st, s.start); volume += moved(st, s); sets[ymd(s.start)] = (sets[ymd(s.start)] || 0) + s.sets.length; if (weeks.at(-1) !== wk) weeks.push(wk);
     // 幾點練的只看當場記的；事後補記的沒有時間
     const d = new Date(s.start), h = d.getHours(), day = ymd(s.start), old = list[list.indexOf(s) - 1]; if (s.end) minutes += Math.min(240, (s.end - s.start) / 6e4); if (s.end || s === st.active) { if (h >= 5 && h < 10) early.add(day); if (h >= 19) { night.add(day); if (d.getDay() === 5) friday++; } if (h === 12) noon++; } if (!d.getMonth() && d.getDate() < 8) newyear++; if (old && s.start - old.start > 21 * 864e5) back++;
-    for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; kinds.add(x.ex); if (x.kg && x.kg * x.reps === 500) exact++; volume += damage(x, bw); part[e.main] = (part[e.main] || 0) + 1; if (e.load === 'min') cardio += x.reps; top[x.ex] = Math.max(top[x.ex] || 0, strength(x, bw)); }
+    for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; kinds.add(x.ex); if (x.kg && x.kg * x.reps === 500) exact++; part[e.main] = (part[e.main] || 0) + 1; if (e.load === 'min') cardio += x.reps; top[x.ex] = Math.max(top[x.ex] || 0, strength(x, bw)); }
     for (const id in top) { if (best[id] && top[id] > best[id] * 1.001) pr++; best[id] = Math.max(best[id] || 0, top[id]); }   // 第一次做的不算，一次訓練每個動作最多算一次
   }
   // 連續幾週：每連續 4 週送一張請假卡，最多存 2 張；哪週沒練就自動用掉一張，不會從頭算。這週還沒過完，不算缺席

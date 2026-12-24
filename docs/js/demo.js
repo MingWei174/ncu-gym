@@ -227,7 +227,7 @@ export function drawDemo(ctx, m, t, g = flat) {
 }
 export const MOVES = Object.keys(POSES);
 // 名字不同但動起來一樣的動作，共用一個示範
-const SAME = { smithbench: 'bench', incdb: 'incline', smithohp: 'ohp', cablepull: 'straight', rowm: 'row', cablerow: 'row', smithsquat: 'squat', bbrdl: 'rdl', hipm: 'abduct', dbcurl: 'curl', trim: 'pushdown', hangleg: 'hang', incsmith: 'incbb', glutem: 'hipthrust', calfm: 'calf', hammer: 'curl', ohcable: 'ohext', wristup: 'wrist' };
+const SAME = { assdip: 'dip', smithbench: 'bench', incdb: 'incline', smithohp: 'ohp', cablepull: 'straight', rowm: 'row', cablerow: 'row', smithsquat: 'squat', bbrdl: 'rdl', hipm: 'abduct', dbcurl: 'curl', trim: 'pushdown', hangleg: 'hang', incsmith: 'incbb', glutem: 'hipthrust', calfm: 'calf', hammer: 'curl', ohcable: 'ohext', wristup: 'wrist' };
 export const demoOf = id => (POSES[id] ? id : SAME[id]);
 
 // ---------- 要領：起始、動作、常犯的錯 ----------
@@ -260,6 +260,7 @@ bench|肩胛骨往後夾，腳踩穩地板|槓下到胸口中下段，手肘不�
 dbbench|肩胛骨往後夾，腳踩穩地板|啞鈴放到胸口兩側，手腕保持直|推到手臂快打直就好，不用互撞
 incline|椅背調斜 30 到 45 度|啞鈴放到上胸兩側|往上推，背和屁股不要離開椅子
 chestpress|調椅子，讓把手跟胸口一樣高|背貼著椅背往前推，肩膀不要聳起來|慢慢放回來，槓片不要碰到底
+assdip|膝蓋跪穩墊子，插越重的格子越輕鬆|往下到上臂跟地面平行，再撐上來|先一腳踩穩踏板，讓重量慢慢回去，再放下另一腳
 dip|肩膀往下壓，身體微微前傾|往下到上臂跟地面平行就好|肩膀前面會痛就換別的動作
 pushup|手比肩膀寬一點，從頭到腳一直線|往下到胸口快碰地，手肘往斜後方|撐不住就改成膝蓋著地
 dbfly|躺在椅子上，啞鈴在胸口上方（圖是從上往下看）|手肘微彎，像抱大樹一樣往兩側打開|胸口有伸展感就停，用很輕的重量
@@ -274,7 +275,7 @@ facepull|滑輪調到臉的高度|往額頭拉，手肘往外、往後|拉到底
 rearfly|屁股往後坐，上身前傾，背打直|手肘微彎，往兩側打開|用很輕的重量，不要甩
 latpull|大腿卡緊，胸口微微挺起|手肘往口袋的方向拉，槓到鎖骨附近|不要往後仰太多，也不要拉到頸後
 pullup|從手臂打直開始，先把肩膀往下壓|手肘往下拉，下巴過槓|拉不起來就用輔助機
-asspull|膝蓋跪穩墊子，重量調越重越輕鬆|手肘往下拉，下巴過把手|結束時先踩穩踏板，再離開墊子
+asspull|膝蓋跪穩墊子，插越重的格子越輕鬆|手肘往下拉，下巴過把手|先一腳踩穩踏板，讓重量慢慢回去，再放下另一腳
 straight|身體微微前傾，手臂幾乎打直|從眼睛高度往下壓到大腿前面|用背出力，不是用手臂
 row|胸口挺起，背打直|手肘往後拉，把手到肚子|放回去時肩膀往前伸，身體不要跟著晃
 bbrow|屁股往後坐，上身前傾，背打直|槓往肚臍拉|身體會晃，就代表太重

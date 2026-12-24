@@ -1,13 +1,13 @@
 // 圖表：把整份紀錄整理成一個月、一年或全部。純計算
-import { DAY, damage, intake, proteinGoal, weightOf, ymd } from './core.js';
+import { DAY, intake, proteinGoal, volume, ymd } from './core.js';
 import { EX, MUSCLES } from './data.js';
 
 export const KIND = { month: '月', year: '年', all: '全部' };
 const noon = d => +new Date(d + 'T12:00'), start = (y, m = 0, d = 1) => +new Date(y, m, d);
 // 每一天做了什麼。一天一格，畫面上的數字都從這裡加起來
 export function daily(st) {
-  const by = {}, bw = weightOf(st), goal = proteinGoal(st), at = d => (by[d] ||= { sets: 0, vol: 0, part: {}, p: null, k: null, hit: false });
-  for (const s of st.active ? [...st.sessions, st.active] : st.sessions) for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; const d = at(ymd(s.start)); d.sets++; d.vol += damage(x, bw); d.part[e.main] = (d.part[e.main] || 0) + 1; }
+  const by = {}, goal = proteinGoal(st), at = d => (by[d] ||= { sets: 0, vol: 0, part: {}, p: null, k: null, hit: false });
+  for (const s of st.active ? [...st.sessions, st.active] : st.sessions) { if (s.sets.length) at(ymd(s.start)).vol += volume(st, s, true); for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; const d = at(ymd(s.start)); d.sets++; d.part[e.main] = (d.part[e.main] || 0) + 1; } }
   for (const [k, f] of Object.entries(st.food)) if (f.items.length) { const e = intake(f.items), d = at(k); d.p = e.p; d.k = f.items.some(i => i.k) ? e.k : null; d.hit = !!(f.goal || goal) && e.p >= (f.goal || goal); }
   return by;
 }

@@ -79,8 +79,9 @@ def build(rows, cal, now):
         days.append({"date": str(d), "type": k, "n": len(pool), "curve": curve([past[x] for x in pool])})
     busy = [n for d, s in past.items() if d >= today - timedelta(days=60) for _, n in s if n > 0]
     q = quantiles(busy, n=3) if len(past) >= 7 else None            # 人少／普通／人多的分界
+    last, points = max(past, default=None), lambda s: [[t.hour * 60 + t.minute, n] for t, n in s]   # last：最近一天有開的，今天剛開始收時拿來對照
     return {"updated": now.strftime("%Y-%m-%d %H:%M"), "collected": len(past), "levels": q and [round(x) for x in q],
-            "today": [[t.hour * 60 + t.minute, n] for t, n in by_day.get(today, [])], "days": days}
+            "today": points(by_day.get(today, [])), "last": last and {"date": str(last), "points": points(past[last])}, "days": days}
 
 
 def read_rows():
@@ -122,6 +123,8 @@ def self_test():
     out = build(rows, cal, datetime(2027, 3, 22, 9, 3))
     assert out["days"][0] == {"date": "2027-03-22", "type": "學期", "n": 3, "curve": [[540, 5], [1080, 40]]}, out["days"][0]
     assert out["today"] == [[540, 7]] and out["collected"] == 3 and out["levels"] is None
+    assert out["last"] == {"date": "2027-03-15", "points": [[540, 5], [1080, 50]]}, out["last"]
+    assert build([], cal, datetime(2027, 1, 1, 9))["last"] is None
     assert out["days"][5]["n"] == 0 and out["days"][5]["curve"] == []        # 週六還沒資料，不亂猜
     assert build([], cal, datetime(2027, 1, 1, 9))["days"][0]["type"] == "閉館"
     real = load_calendar()      # 照 115 學年度行事曆抽查

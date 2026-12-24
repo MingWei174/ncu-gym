@@ -6,6 +6,7 @@ import * as C from './core.js';
 import { MUSCLES } from './data.js';
 import { drawDoll, Stage, still } from './doll.js';
 import { ready } from './figure.js';
+import { num, Pager, Switch } from './log.js';
 import { Goal, Sight } from './map.js';
 import { buy, inRegion, MARKS, owns, WAGE, wear } from './rewards.js';
 import * as S from './social.js';
@@ -14,20 +15,16 @@ import * as T from './town.js';
 import { Art, Bars, Coin, DEAF, Gem, Icon, listen, SetBars, speak, Trend, vibrate, Voice } from './ui.js';
 import { ITEMS, outfit, SLOTS } from './wear.js';
 
-const num = n => n.toLocaleString(), day = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
 // ---------- 圖表 ----------
 export function Charts({ st, go }) {
-  const [kind, setKind] = useState('month'), [back, setBack] = useState(0), [pick, setPick] = useState(''), c = useMemo(() => chart(st, kind, back), [st, kind, back]), { sum, old } = c, open = k => { setKind(k); setBack(0); setPick(''); };
+  const [kind, setKind] = useState('month'), [back, setBack] = useState(0), c = useMemo(() => chart(st, kind, back), [st, kind, back]), { sum, old } = c, open = k => { setKind(k); setBack(0); };
   const less = (a, b, unit) => (!old || (!old.sets && !old.ate) ? '' : a === b ? `跟${kind === 'month' ? '上個月' : '前一年'}一樣` : `比${kind === 'month' ? '上個月' : '前一年'}${a > b ? '多' : '少'} ${num(Math.abs(a - b))} ${unit}`);
   const tile = (n, unit, name, note) => html`<div class="stat"><small>${name}</small><p><b class="num">${n}</b> ${unit}</p>${note && html`<small>${note}</small>`}</div>`, body = [['kg', '體重', 'kg'], ['smm', '骨骼肌', 'kg'], ['pbf', '體脂率', '%']].map(([k, name, unit]) => [name, unit, st.inbody.filter(i => i[k] && +new Date(i.date + 'T12:00') >= c.from && +new Date(i.date + 'T12:00') < c.end).map(i => ({ d: i.date, v: i[k] }))]).filter(x => x[2].length);
-  const it = c.by[pick], first = new Date(c.from), pad = (first.getDay() + 6) % 7;
-  return html`<section><div class="chips">${Object.entries(KIND).map(([k, t]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => open(k)}>${t}</button>`)}</div>
-      <div class="row between pager"><button class="btn alt icon" aria-label="往前" disabled=${!c.more || kind === 'all'} onClick=${() => { setBack(back + 1); setPick(''); }}><${Icon} n="left" size=${20} /></button><h2>${c.title}</h2><button class="btn alt icon" aria-label="往後" disabled=${!back} onClick=${() => { setBack(back - 1); setPick(''); }}><${Icon} n="right" size=${20} /></button></div>
+  return html`<section><${Switch} now="stats" go=${go} /><div class="chips">${Object.entries(KIND).map(([k, t]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => open(k)}>${t}</button>`)}</div>
+      <${Pager} title=${c.title} more=${c.more && kind !== 'all'} back=${back} onMove=${setBack} />
       <div class="stats">${tile(num(sum.days), '天', '練了', less(sum.days, old?.days, '天'))}${tile(num(sum.sets), '組', '做了', less(sum.sets, old?.sets, '組'))}${tile(sum.vol >= 1e4 ? num(Math.round(sum.vol / 100) / 10) : num(sum.vol), sum.vol >= 1e4 ? '公噸' : '公斤', '搬了')}${tile(num(sum.hit), '天', '蛋白質吃夠', sum.p != null ? `有記的日子平均 ${sum.p} g` : '')}</div>
       ${!sum.sets && !sum.ate && html`<p class="soft">這段時間還沒有紀錄。</p>`}</section>
-    ${kind === 'month' && html`<section><h2>這個月的每一天</h2><div class="cal">${'一二三四五六日'.split('').map(x => html`<b>${x}</b>`)}${Array.from({ length: pad }, () => html`<span></span>`)}${c.bars.map((b, i) => { const k = C.ymd(b.from), d = c.by[k], n = d?.sets || 0; return html`<button disabled=${b.future} aria-pressed=${pick === k} aria-label=${`${b.name}，${n ? `${n} 組` : '沒有練'}${d?.hit ? '，蛋白質吃夠' : ''}`} class=${`d${n > 15 ? 3 : n > 7 ? 2 : n ? 1 : 0}`} onClick=${() => setPick(pick === k ? '' : k)}>${i + 1}${d?.hit && html`<i></i>`}</button>`; })}</div>
-        ${pick ? html`<p class="note"><b>${day(pick)}</b>　${it?.sets ? `${it.sets} 組（${Object.entries(it.part).map(([m, n]) => `${MUSCLES[m]} ${n}`).join('、')}），搬了 ${num(it.vol)} 公斤` : '沒有練'}${it?.p != null ? `；蛋白質 ${it.p} g${it.hit ? '，吃夠了' : ''}${it.k != null ? `，${num(it.k)} 大卡` : ''}` : ''}。</p>` : html`<p class="soft">顏色越深，那天做越多組。右上角的橘點是蛋白質吃夠。點一天看內容。</p>`}</section>`}
     <section><${Bars} key=${`s${kind}${back}`} name="組數" unit="組" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.sets }))} /></section>
     <section><${Bars} key=${`v${kind}${back}`} name="總重量" unit="公斤" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.vol }))} /><p class="soft">重量 × 次數，全部加起來。</p></section>
     <section><${Bars} key=${`p${kind}${back}`} name=${kind === 'month' ? '每天的蛋白質' : '平均一天的蛋白質'} unit="g" goal=${c.goal} color="var(--amber)" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.p }))} />${!c.goal && html`<p class="soft">登錄 InBody 之後，這裡會多一條目標線。</p>`}${sum.k != null && html`<p class="soft">有記熱量的日子，平均 ${num(sum.k)} 大卡。</p>`}</section>
@@ -111,7 +108,7 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk
     if (got) { add({ dog: 1, ...got }); if (aloud) speak(got.text); return; }
     if (!ai || !st.chat) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
     setBusy(true);
-    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8), C.aiFacts(st, ncu ? crowd.n : null, false)); add({ dog: 1, text, ai: 1 }); if (aloud) speak(text); }
+    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/目標 \d+ g|（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), C.aiFacts(st, ncu ? crowd.n : null, false)); add({ dog: 1, text, ai: 1 }); if (aloud) speak(text); }
     catch (e) { add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {

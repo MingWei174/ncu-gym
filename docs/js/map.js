@@ -1,12 +1,13 @@
 // 主畫面：可以拖、可以縮放的松鼠鎮。畫法在 town.js，規則在 core.js
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
-import { HALL, MUSCLES } from './data.js';
+import { EX, HALL, MUSCLES } from './data.js';
 import { drawDoll, still } from './doll.js';
 import { ready } from './figure.js';
+import { dayText, Moves } from './log.js';
 import { DRAW } from './marks.js';
 import { inRegion, MARKS, REGIONS, rewards } from './rewards.js';
-import { BOSS, BOSSES, drawBoss } from './sprite.js';
+import { drawBoss } from './sprite.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
@@ -160,11 +161,11 @@ const HOME = [...P(RING - .72, RING - .72), Math.min(1.6, Math.max(1, Math.min(i
 export const nameOf = part => HALL[part][0];
 
 // 把鎮的一角畫成一張不會動的圖：各頁的橫幅、第一次打開的背景、分享圖。[x, y, 放大, 往上看多少]
-const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], feats: [1, -4, 1.05, 44], learn: [RING + .1, RING - .1, 1.7, 40], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
+const SPOT = { today: [RING, RING, 1.36, 26], train: [1.05, 1.05, 1.02, 58], crowd: [1, 1.95, 1.62, 40], body: [RING - .25, RING + .55, 1.75, 32], friends: [RING, RING, 1.1, 14], stats: [-1.5, 1.2, 1.2, 26], log: [1.3, -1.4, 1.2, 30], feats: [1, -4, 1.05, 44], learn: [RING + .1, RING - .1, 1.7, 40], more: [PITCH * 2 + 1, PITCH * 2 + 1, 1.25, 34], hello: [RING - .4, RING - .4, 1.1, -30], share: [RING - .85, RING - .85, 1.02, 22] };
 export function picture(ctx, spot, w, h, k, data) { const [x, y, z, lift] = SPOT[spot], [a, b] = P(x, y), wide = spot === 'hello' && w > 700 ? 1.5 : 1; drawTown(ctx, { w, h, x: a, y: b - lift, z: z * wide, res: Math.min(3, Math.ceil(k * Math.max(1, z * wide) * .9)), dpr: k }, { ...data, map: layout(data.list, data.marks, data.soon), tone: spot === 'share' || spot === 'hello' ? 'day' : T.toneAt(hour()) }, 2.2); }
 export function Scene({ spot, data, w, h, label }) {
   const ref = useRef();
-  useEffect(() => { const cv = ref.current, k = Math.min(devicePixelRatio, 2); let off, on = false; const go = () => { if (off) return; cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); picture(c, spot, w, h, k, data); if (!on && !brand()) { on = true; logo.addEventListener('load', go); } }; go(); document.fonts.load('700 18px GoRound', '人').then(go, () => {}); return () => { off = true; }; }, [spot, w, h, data.list.length, data.n, data.word, data.look]);
+  useEffect(() => { const cv = ref.current, k = Math.min(devicePixelRatio, 2); let off, on = false; const go = () => { if (off) return; cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); picture(c, spot, w, h, k, data); if (!on && !brand()) { on = true; logo.addEventListener('load', go); } }; go(); document.fonts.load('700 18px GoRound', '人').then(go, () => {}); const stop = T.back(cv, go); return () => { off = true; stop(); }; }, [spot, w, h, data.list.length, data.n, data.word, data.look]);
   return html`<canvas ref=${ref} style=${`aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
 }
 // 重訓室裡面：你的松鼠站前面，後面的小松鼠一隻 = 一個人
@@ -181,13 +182,13 @@ export function Inside({ n, word, open, note, me, pet }) {
 }
 // 單獨一棟：圖鑑、記錄表單用
 export function House({ part, lv = 1, size = 76, dim }) {
-  const ref = useRef(); useEffect(() => { const c = T.building(part, lv, 2, 'day'), cv = ref.current, x = cv.getContext('2d'); cv.width = c.width; cv.height = c.height; x.drawImage(c, 0, 0); x.scale(2, 2); T.top(x, part, lv, 64, 162, 1, .4, 'day'); }, [part, lv]);
+  const ref = useRef(); useEffect(() => { const go = () => { const c = T.building(part, lv, 2, 'day'), cv = ref.current, x = cv.getContext('2d'); cv.width = c.width; cv.height = c.height; x.drawImage(c, 0, 0); x.scale(2, 2); T.top(x, part, lv, 64, 162, 1, .4, 'day'); }; go(); return T.back(ref.current, go); }, [part, lv]);
   return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:128/190`} aria-hidden="true"></canvas>`;
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
-export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
+export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal }) {
   const cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(false), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
   const { list, marks } = data, sig = `${list.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}`, map = useMemo(() => layout(list, marks, data.soon), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(LOTS[a.at], LOTS[cur.at]) - near(LOTS[b.at], LOTS[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
@@ -221,7 +222,7 @@ export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
   useEffect(() => {
     const el = cv.current, ctx = el.getContext('2d', { alpha: false }); let raf, last = 0, quiet;
     const fit = () => { const D = Math.min(devicePixelRatio, 2); W.w = el.clientWidth; W.h = el.clientHeight; el.width = W.w * D; el.height = W.h * D; W.D = D; W.dirty = true; };
-    const ro = new ResizeObserver(fit); ro.observe(el); fit(); document.fonts.ready.then(() => { T.forget('gym'); W.dirty = true; });
+    const ro = new ResizeObserver(fit); ro.observe(el); fit(); document.fonts.ready.then(() => { T.forget('gym'); W.dirty = true; }); const stop = T.back(el, () => { W.view.bg = null; W.dirty = true; });
     const clamp = () => { const R = (now.current.map.R + 1) * PITCH, m = a => Math.min(R + 1, Math.max(-R, a)), x = m((W.y / (A / 2) + W.x / A) / 2), y = m((W.y / (A / 2) - W.x / A) / 2); [W.x, W.y] = P(x, y); W.z = Math.min(1.9, Math.max(.55, W.z)); };
     const loop = ms => {
       raf = requestAnimationFrame(loop);
@@ -260,7 +261,7 @@ export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
     const wheel = e => { e.preventDefault(); W.v = W.fly = null; zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), spot(e)); };
     const keys = e => { const s = 60 / W.z, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (k) { e.preventDefault(); W.x += k[0]; W.y += k[1]; W.dirty = true; } if (e.key === '+' || e.key === '-') zoom(e.key === '+' ? 1.2 : 1 / 1.2, { x: W.cx, y: W.h / 2 }); if (e.key === 'Escape') { setSel(''); setMoving(false); } };
     const on = [['pointerdown', down], ['pointermove', move], ['pointerup', lift], ['pointercancel', lift], ['wheel', wheel, { passive: false }], ['keydown', keys]]; for (const x of on) el.addEventListener(...x);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); for (const x of on) el.removeEventListener(...x); document.body.classList.remove('panning'); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); stop(); for (const x of on) el.removeEventListener(...x); document.body.classList.remove('panning'); };
   }, []);
 
   // 點到什麼：從最前面的開始找，透明的地方不算
@@ -278,13 +279,14 @@ export function Town({ st, up, say, data, away, side = 0, go, onAdd, onPal }) {
     ${moving && html`<div class="hint">點一塊地，${nameOf(cur?.part || 'tree')}就搬過去<button class="link" onClick=${() => setMoving(false)}>取消</button></div>`}
     ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
     ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onClose=${() => setPlace('')} />`}
-    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row top"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${cur.part === 'tree' ? '蛋白質吃夠的日子種的：' : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><ul>${cur.from.map(([d, n]) => html`<li class="num">${d.slice(5).replace('-', '/')}${cur.part === 'tree' ? '' : cur.part === 'cardio' ? '' : `，${n} 組`}</li>`)}</ul></div></div>
-      <p class="soft">${cur.lv < C.TOP ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，屋頂都是金的。'}</p>${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
+    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${cur.part === 'tree' ? '蛋白質吃夠的日子種的：' : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><p class="soft">${cur.lv < C.TOP ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，屋頂都是金的。'}</p></div></div>
+      ${[...cur.from].reverse().map(([d]) => html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${cur.part === 'tree' ? html`<p class="num">蛋白質 ${C.intake(st.food[d]?.items || []).p} g</p>` : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
+      ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
 }
 
 // 單獨一個地標：圖鑑、介紹用。還沒解鎖就是影子
 export function Sight({ id, size = 120, dim }) {
-  const ref = useRef(); useEffect(() => { const c = T.sprite(`mark-${id}`, 250, 310, 125, 196, 2, 'day', DRAW[id]), cv = ref.current; cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); }, [id]);
+  const ref = useRef(); useEffect(() => { const go = () => { const c = T.sprite(`mark-${id}`, 250, 310, 125, 196, 2, 'day', DRAW[id]), cv = ref.current; cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); }; go(); return T.back(ref.current, go); }, [id]);
   return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:250/310`} aria-hidden="true"></canvas>`;
 }
 const count = n => (n >= 1e4 ? `${Math.floor(n / 1e3) / 10} 萬` : n.toLocaleString());

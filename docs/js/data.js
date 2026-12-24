@@ -10,10 +10,13 @@ export const HALL = {
 
 export const EQUIP = {
   rack: '槓鈴架（臥推／深蹲）', smith: '史密斯機', db: '啞鈴＋訓練椅', cable: 'Cable 滑輪機', mat: '墊上空間', bar: '單槓／雙槓',
-  assist: '輔助引體向上機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',
+  assist: '單／雙槓重量輔助訓練機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',
   legpress: '腿推機', hack: '哈克深蹲機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', glute: '臀推機', calf: '提踵機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機',
   tread: '跑步機', bike: '健身車', ellip: '橢圓機', rower: '划船機（有氧）', stair: '登階機',
 };
+
+// 用插銷選重量片的機器：旁邊通常有小加重
+export const STACK = ['cable', 'lat', 'row', 'chest', 'fly', 'shoulder', 'legpress', 'legext', 'legcurl', 'hip', 'glute', 'calf', 'ab', 'curl', 'tri'];
 
 // 中大重訓室：只預選有根據的器材（官網場館介紹的文字與照片、實際用過的），其他到現場再勾
 export const NCU_EQUIP = ['rack', 'db', 'cable', 'mat', 'bar', 'assist', 'lat', 'legext', 'legcurl', 'tread', 'bike'];
@@ -31,6 +34,7 @@ pushup,伏地挺身,push,chest,shoulder arms,mat,c,bw
 incbb,上斜槓鈴臥推,push,chest,shoulder arms,rack,c,kg
 incsmith,史密斯上斜臥推,push,chest,shoulder arms,smith,c,kg
 incm,上斜胸推機,push,chest,shoulder arms,chest,c,kg
+assdip,輔助雙槓撐體,push,chest,shoulder arms,assist,c,as
 flym,蝴蝶機夾胸,fly,chest,,fly,i,kg
 cablefly,Cable 夾胸,fly,chest,,cable,i,kg
 dbfly,啞鈴飛鳥,fly,chest,,db,i,db
@@ -117,7 +121,7 @@ export const EX = Object.fromEntries(LIST.map(e => [e.id, e]));
 export const SAID = Object.entries({
   '臥推 卧推': 'bench dbbench smithbench', '上斜臥推 上斜胸推 上斜推': 'incdb incbb incsmith incm', '胸推 胸推機 推胸': 'chestpress dbbench bench', '夾胸 蝴蝶機 飛鳥': 'flym cablefly dbfly', '伏地挺身 俯臥撐': 'pushup', '雙槓 撐體': 'dip',
   '肩推 推肩 軍推': 'dbohp shoulderm smithohp ohp', '側平舉 平舉 側舉': 'lateral cablelat', '面拉 臉拉': 'facepull', '後三角 反向飛鳥 反飛': 'rearm cablerear rearfly', '聳肩': 'shrug smithshrug',
-  '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',
+  '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '輔助雙槓 輔助撐體': 'assdip', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',
   '深蹲 蹲舉': 'squat smithsquat goblet hack bwsquat', '哈克': 'hack', '高腳杯': 'goblet', '腿推 腿推機 腿舉 蹬腿': 'legpress', '保加利亞 分腿蹲 單腿蹲': 'bss', '硬舉': 'deadlift bbrdl dbrdl', '羅馬尼亞 羅馬尼亞硬舉 rdl': 'bbrdl dbrdl', '臀推': 'hipthrust glutem bridge', '腿伸展機 腿伸屈 腿伸 踢腿': 'legext', '腿彎舉機 腿彎 勾腿': 'legcurl', '外展': 'hipm', '提踵 小腿': 'calf calfm',
   '彎舉 二頭 二頭彎舉': 'dbcurl bbcurl cablecurl curlm', '錘式 槌式': 'hammer', '牧師椅': 'preacher', '三頭 下壓 三頭下壓': 'pushdown trim', '過頭伸展 法式推舉': 'ohext ohcable',
   '仰臥起坐': 'crunch', '抬腿 舉腿': 'hangleg benchleg', '平板 平板撐 核心撐': 'plank', '跑步 慢跑 跑': 'tread', '飛輪 腳踏車 踩腳踏車 單車': 'bike', '滑步機': 'ellip', '樓梯機 爬樓梯': 'stair',

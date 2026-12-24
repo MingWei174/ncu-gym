@@ -4,6 +4,7 @@ import { FIREBASE, RECAPTCHA } from './config.js';
 import * as C from './core.js';
 import { EQUIP, EX, MUSCLES } from './data.js';
 import { demoOf } from './demo.js';
+import { stepOf } from './pad.js';
 import * as S from './social.js';
 import { DEAF, Icon, listen, Sheet, Voice } from './ui.js';
 
@@ -32,7 +33,7 @@ export function Machine(props) {
 
 // 一句話記整次：先用手機裡的規則讀，讀不懂、也同意過用 AI，才問 AI。記之前一定讓你看過
 export function Tell({ st, up, soc, say, crowd, text = '', onClose }) {
-  const [t, setT] = useState(text), [list, setList] = useState(() => (text ? C.parseLog(st, text) : [])), [ear, setEar] = useState(false), [busy, setBusy] = useState(false), ago = C.daysAgo(t), heavy = o => ['kg', 'db'].includes(EX[o.ex].load);
+  const [t, setT] = useState(text), [list, setList] = useState(() => (text ? C.parseLog(st, text) : [])), [ear, setEar] = useState(false), [busy, setBusy] = useState(false), ago = C.daysAgo(t), heavy = o => ['kg', 'db'].includes(EX[o.ex].load), loaded = o => heavy(o) || EX[o.ex].load === 'as';
   const read = async x => {
     const got = C.parseLog(st, x); if (got.length) return setList(got);
     if (!AI || !soc.user || !st.chat) return say('沒聽懂。這樣說：臥推 60 公斤三組八下');
@@ -40,15 +41,15 @@ export function Tell({ st, up, soc, say, crowd, text = '', onClose }) {
   };
   const hear = async () => { setEar(true); try { const x = (await listen())[0]; setT(x); await read(x); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const edit = (i, f) => setList(l => l.map((o, k) => (k === i ? { ...o, sets: f(o.sets), guess: false } : o)).filter(o => o.sets.length)), kg = (i, d) => edit(i, s => s.map(x => ({ ...x, kg: Math.max(0, Math.round((x.kg + d) * 100) / 100) })));
-  const unit = { min: '分鐘', sec: '秒' }, show = o => { const w = [...new Set(o.sets.map(x => x.kg))], u = unit[EX[o.ex].load] || '下'; return w.length === 1 ? `${w[0] || heavy(o) ? `${w[0]} kg × ` : ''}${o.sets.map(x => x.reps).join('、')} ${u}` : o.sets.map(x => `${x.kg} kg × ${x.reps}`).join('、'); };
+  const unit = { min: '分鐘', sec: '秒' }, show = o => { const wt = x => `${EX[o.ex].load === 'as' ? '輔助 ' : ''}${x.add ? `${Math.round((x.kg - x.add) * 100) / 100}+${x.add}` : x.kg} kg × `, w = [...new Set(o.sets.map(wt))], u = unit[EX[o.ex].load] || '下'; return w.length === 1 ? `${o.sets[0].kg || heavy(o) ? w[0] : ''}${o.sets.map(x => x.reps).join('、')} ${u}` : o.sets.map(x => wt(x) + x.reps).join('、'); };
   const n = list.reduce((a, o) => a + o.sets.length, 0), blank = list.find(o => heavy(o) && o.sets.some(x => !x.kg)), ncu = st.gyms[st.gym].crowd;
   const save = () => { up(s => { C.logAll(s, list, ago, ncu ? crowd.n ?? null : null, !!(ncu && crowd.quiet)); }); say(`記好了：${list.length} 個動作，${n} 組`); onClose(); };
   return html`<${Sheet} title="一句話記整次" onClose=${onClose}><form class="block" style="padding:0;margin:0" onSubmit=${e => { e.preventDefault(); if (t.trim()) read(t); }}>
       <textarea class="in" rows="3" maxlength="400" aria-label="這次練了什麼" placeholder="臥推 60 三組八下，划船 50 三組十下" value=${t} onInput=${e => setT(e.target.value)}></textarea>
       <div class="row"><button class="btn grow" disabled=${busy}>${busy ? '讀取中' : '讀出來'}</button>${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}</div></form>
     ${list.length ? html`<div>${list.map((o, i) => html`<div class="tpl" key=${i}>${o.alt ? html`<select class="in" aria-label="換成別的動作" value=${o.ex} onChange=${e => { const ex = e.target.value; setList(l => l.map((x, k) => (k === i ? { ...x, ex } : x))); }}>${o.alt.map(id => html`<option value=${id}>${EX[id].name}</option>`)}</select>` : html`<b>${EX[o.ex].name}</b>`}<span class="num">${o.sets.length} 組</span><small>${show(o)}${o.guess ? '（沒聽到重量，先帶上次的）' : ''}</small>
-        <div class="row wrap">${heavy(o) && html`<button type="button" class="btn alt" aria-label="重量減一點" onClick=${() => kg(i, EX[o.ex].load === 'db' ? -1 : -2.5)}>− kg</button><button type="button" class="btn alt" aria-label="重量加一點" onClick=${() => kg(i, EX[o.ex].load === 'db' ? 1 : 2.5)}>＋ kg</button>`}<button type="button" class="btn alt" onClick=${() => edit(i, s => s.slice(0, -1))}>少一組</button><button type="button" class="btn alt" onClick=${() => edit(i, s => [...s, { ...s.at(-1) }])}>多一組</button><button type="button" class="link" onClick=${() => edit(i, () => [])}>刪掉</button></div></div>`)}</div>
+        <div class="row wrap">${loaded(o) && html`<button type="button" class="btn alt" aria-label="重量減一點" onClick=${() => kg(i, -stepOf(EX[o.ex]))}>− kg</button><button type="button" class="btn alt" aria-label="重量加一點" onClick=${() => kg(i, stepOf(EX[o.ex]))}>＋ kg</button>`}<button type="button" class="btn alt" onClick=${() => edit(i, s => s.slice(0, -1))}>少一組</button><button type="button" class="btn alt" onClick=${() => edit(i, s => [...s, { ...s.at(-1) }])}>多一組</button><button type="button" class="link" onClick=${() => edit(i, () => [])}>刪掉</button></div></div>`)}</div>
       ${blank && html`<p class="note">${EX[blank.ex].name}還沒有重量，按 ＋ kg 補上，或在句子裡加「60 公斤」再讀一次。</p>`}
       <button class="btn big go" disabled=${!!blank} onClick=${save}>${ago ? `記到${ago > 1 ? '前天' : '昨天'}` : '全部記下來'}，${n} 組</button>`
-      : html`<p class="soft">講動作、重量、組數和次數就好，一次講完全部。說「昨天」會補記到昨天。</p>`}<//>`;
+      : html`<p class="soft">講動作、重量、組數和次數就好，一次講完全部。說「昨天」會補記到昨天；小加重說「40 加 1.5」。</p>`}<//>`;
 }

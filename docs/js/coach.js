@@ -8,7 +8,7 @@ export const ASK = { plan: '今天練什麼？', crowd: '現在人多嗎？', pr
 const PARTS = ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'], say = (text, ...acts) => ({ text, acts });
 // 先看有沒有受傷或極端節食的字眼，這兩種不給訓練建議
 const HURT = /痛|受傷|拉傷|扭到|閃到|麻麻|發麻|腫/, SICK = /頭暈|暈眩|胸悶|喘不過|心悸|昏倒|想吐/, DIET = /斷食|不吃|催吐|減肥藥|瀉藥|餓肚子|絕食|少吃到/;
-const WORDS = [['protein', /蛋白|吃什麼|熱量|大卡|飲食|宵夜|增肌要吃|乳清/], ['crowd', /人會?很?[多少]|幾個?人|有人嗎|有沒有人|人潮|擠|排隊|現在去|空嗎|幾點去/], ['last', /上次練|昨天練|最近練/], ['grow', /進步|停滯|卡關|退步|變強|瓶頸/], ['weak', /太少|最少|不足|比較弱|不夠|該加強|哪裡弱/], ['plan', /練什麼|課表|菜單|今天練|要練/]];
+const WORDS = [['protein', /蛋白|吃什麼|熱量|大卡|飲食|宵夜|增肌要吃|乳清/], ['crowd', /人會?很?[多少]|幾個?人|有人嗎|有沒有人|人潮|擠|排隊|現在去|空嗎|幾點去/], ['last', /(上次|最近|今天|昨天|昨晚|前天|\d+\s*[/月]\s*\d+\s*[日號]?).{0,6}([練做]了|紀錄|的訓練)|上次練|昨天練|最近練/], ['grow', /進步|停滯|卡關|退步|變強|瓶頸/], ['weak', /太少|最少|不足|比較弱|不夠|該加強|哪裡弱/], ['plan', /練什麼|課表|菜單|今天練|要練/]];
 
 // 問的是道理，不是自己的紀錄：先翻觀念（tips.js）
 const LEARN = /怎麼(練|排|吃|用|選|看)|為什麼|會不會|要不要|可不可以|可以嗎|有用嗎|有效嗎|需要|差別|差在哪|哪個好|比較好|觀念|迷思|是不是|多久|幾組|幾下|沒感覺|[拉做練推]不起|[會要能可].*嗎|夠嗎|夠不夠|[能以]練(什麼|哪)/;
@@ -24,11 +24,10 @@ export function findMove(st, q) {
   const best = LIST.map(e => { const n = e.name.replace(/\s/g, ''), k = common(n); return { id: e.id, k: k * 1e4 + (k === n.length ? 5e3 : 0) + Math.min(4999, used[e.id] || 0) }; }).sort((a, b) => b.k - a.k)[0];
   return best.k >= 2e4 ? best.id : '';
 }
-const setText = x => { const l = EX[x.ex].load; return l === 'min' ? `${x.reps} 分鐘` : l === 'sec' ? `${x.reps} 秒` : l === 'bw' && !x.kg ? `${x.reps} 下` : `${x.kg} kg × ${x.reps}`; };
 const move = (st, id, how) => {
   const e = EX[id], h = C.suggest(st, id), cue = cuesOf(id), demo = demoOf(id) && ['看示範', { demo: id }];
   if (how || !h.last.length) return say(`${e.name}主要練${MUSCLES[e.main]}。${cue ? `重點：${cue.join('；')}。` : ''}${h.last.length ? '' : '你還沒做過，先挑一個做完還剩 2 下力氣的重量。'}會痛就停。`, demo);
-  return say(`${e.name}上次是 ${C.ymd(h.last[0].start).slice(5).replace('-', '/')}：${h.last.map(setText).join('、')}。${h.why ? `${h.why}，` : ''}這次可以試 ${setText({ ex: id, kg: h.kg, reps: h.reps })}。`, demo);
+  return say(`${e.name}上次是 ${C.ymd(h.last[0].start).slice(5).replace('-', '/')}：${h.last.map(x => C.setText(st, x)).join('、')}。${h.why ? `${h.why}，` : ''}這次可以試 ${C.setText(st, { ex: id, kg: h.kg, add: h.add, reps: h.reps })}。`, demo);
 };
 
 export const hurt = q => HURT.test(q) && !SICK.test(q) && !DIET.test(q);
@@ -60,12 +59,13 @@ export function answer(st, q, { tip = '', plan, opts = {}, crowd = {}, now = Dat
   if (kind === 'grow') {
     const r = C.report(st, 'month', now), stuck = C.stalls(st, now);
     if (!st.sessions.length) return say('還沒有紀錄。先記第一次，之後我就能幫你比較。');
-    return say(`這個月練了 ${r.visits} 天、${r.total} 組，上個月是 ${r.old.visits} 天、${r.old.total} 組。${r.prs.length ? `破紀錄的動作：${r.prs.slice(0, 3).map(x => `${EX[x.id].name} ${setText(x.best)}`).join('、')}。` : '這個月還沒有破紀錄，正常，加重本來就不會每次都有。'}${stuck.length ? `${EX[stuck[0]].name}三週沒進步了，可以降一點重量再往上加，或換一個動作。` : ''}`, ['看圖表', { go: 'stats' }]);
+    return say(`這個月練了 ${r.visits} 天、${r.total} 組，上個月是 ${r.old.visits} 天、${r.old.total} 組。${r.prs.length ? `破紀錄的動作：${r.prs.slice(0, 3).map(x => `${EX[x.id].name} ${C.setText(st, x.best)}`).join('、')}。` : '這個月還沒有破紀錄，正常，加重本來就不會每次都有。'}${stuck.length ? `${EX[stuck[0]].name}三週沒進步了，可以降一點重量再往上加，或換一個動作。` : ''}`, ['看圖表', { go: 'stats' }]);
   }
-  if (kind === 'last') {
-    const s = [...st.sessions].filter(x => x.sets.length).sort((a, b) => a.start - b.start).at(-1); if (!s) return say('還沒有紀錄。按右下角的 ＋ 就能記第一組。');
-    const by = {}; for (const x of s.sets) if (EX[x.ex]) (by[x.ex] ||= []).push(x);
-    return say(`${C.ymd(s.start).slice(5).replace('-', '/')} ${s.name}，${s.sets.length} 組：${Object.entries(by).map(([k, v]) => `${EX[k].name} ${setText(v.at(-1))}`).join('、')}。`, ['看全部紀錄', { go: 'train' }]);
+  if (kind === 'last') {   // 講得出哪一天就看那天，不然看最近一次
+    const list = C.days(st), md = q.match(/(\d+)\s*[/月]\s*(\d+)/), n = /今天/.test(q) ? 0 : C.daysAgo(q) || (md ? -1 : null), d = n == null ? list[0]?.[0] : n >= 0 ? C.ymd(now - n * C.DAY) : list.find(([k]) => k.endsWith(`-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`))?.[0], day = list.find(([k]) => k === d);
+    if (!list.length) return say('還沒有紀錄。按右下角的 ＋ 就能記第一組。'); if (!day) return say(`${md ? `${md[1]}/${md[2]}` : n ? (n > 1 ? '前天' : '昨天') : '今天'}沒有訓練紀錄。最近一次是 ${list[0][0].slice(5).replace('-', '/')}：${C.brief(list[0][1].flatMap(s => s.sets))}。`, ['看全部紀錄', { go: 'log' }]);
+    const by = new Map(), sets = day[1].flatMap(s => s.sets.map(x => ({ ...x, start: s.start }))); for (const x of sets) if (EX[x.ex]) by.set(x.ex, [...(by.get(x.ex) || []), x]);
+    return say(`${d.slice(5).replace('-', '/')} 練了 ${sets.length} 組。\n${[...by].map(([k, v]) => `${MUSCLES[EX[k].main]}｜${EX[k].name}：${C.setLine(st, v)}`).join('\n')}`, ['看紀錄，要改也在這裡', { go: 'log' }]);
   }
   return tipped ? teach(q, tipped) : null;
 }
