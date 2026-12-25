@@ -12,11 +12,12 @@ const same = (a, b) => { const k = kind(a); if (k !== kind(b)) return false; if 
 const has = (a, x) => a.some(y => same(x, y)), bad = m => { throw new Error(m); }, arr = v => (v instanceof Bag ? v.a : Array.isArray(v) ? v : bad('要清單'));
 const group = { size: v => arr(v).length, hasOnly: (v, w) => arr(v).every(x => has(arr(w), x)), hasAll: (v, w) => arr(w).every(x => has(arr(v), x)), hasAny: (v, w) => arr(w).some(x => has(arr(v), x)) };
 const METHOD = {
+  timestamp: { toMillis: v => v.ms },
   bytes: { size: v => v.length },
   string: { size: v => v.length, matches: (v, re) => new RegExp(`^(?:${re})$`).test(v) },
   list: { ...group, concat: (v, w) => [...v, ...arr(w)], removeAll: (v, w) => v.filter(x => !has(arr(w), x)), toSet: v => new Bag(v) },
   set: group,
-  map: { keys: v => Object.keys(v), size: v => Object.keys(v).length, diff: (v, w) => new Diff(v, kind(w) === 'map' ? w : bad('要 map')) },
+  map: { keys: v => Object.keys(v), get: (v, k, d) => (Object.hasOwn(v, k) ? v[k] : d), size: v => Object.keys(v).length, diff: (v, w) => new Diff(v, kind(w) === 'map' ? w : bad('要 map')) },
 };
 const changed = ({ now, was }) => new Bag([...Object.keys(now), ...Object.keys(was)].filter(k => !(Object.hasOwn(now, k) && Object.hasOwn(was, k) && same(now[k], was[k]))));
 
@@ -28,7 +29,7 @@ function parse(src) {
   const bin = l => { if (l === LEVEL.length) return unary(); let a = bin(l + 1); for (;;) { const o = LEVEL[l].find(is); if (!o) return a; i++; a = { k: o, a, b: o === 'is' ? name() : bin(l + 1) }; } };
   const unary = () => eat('!') ? { k: '!', a: unary() } : post();
   const list = end => { const out = []; while (!eat(end)) { out.push(expr()); eat(','); } return out; };
-  const post = () => { let a = prim(); for (;;) { if (eat('.')) a = { k: '.', a, p: name() }; else if (eat('(')) a = { k: 'call', a, args: list(')') }; else if (eat('[')) { a = { k: 'at', a, i: expr() }; need(']'); } else return a; } };
+  const post = () => { let a = prim(); for (;;) { if (eat('.')) a = { k: '.', a, p: name() }; else if (eat('(')) a = { k: 'call', a, args: list(')') }; else if (eat('[')) { const n = expr(); a = eat(':') ? { k: 'cut', a, i: n, j: expr() } : { k: 'at', a, i: n }; need(']'); } else return a; } };
   const prim = () => {
     const x = t[i];
     if (x.s != null || x.n != null) { i++; return { k: 'lit', v: x.s ?? x.n }; }
@@ -53,7 +54,7 @@ function parse(src) {
 // 官方文件沒寫清楚「|| 左邊出錯時右邊算不算」，所以兩種都算：strict 用來證明會放行，寬鬆用來證明擋得住
 export function compile(src) {
   const root = parse(src);
-  return ({ op, path, uid = null, before = null, after = null, now, get, strict }) => {
+  return ({ op, path, uid = null, before = null, after = null, now, get, later = get, strict }) => {
     const ev = (e, s) => {
       const go = x => ev(x, s);
       switch (e.k) {
@@ -70,10 +71,11 @@ export function compile(src) {
         case 'in': { const b = go(e.b), a = go(e.a); return kind(b) === 'map' ? Object.hasOwn(b, a) : has(arr(b), a); }
         case 'is': return kind(go(e.a)) === e.b;
         case 'at': { const a = go(e.a), i = go(e.i), v = Array.isArray(a) ? a[i] : kind(a) === 'map' && Object.hasOwn(a, i) ? a[i] : undefined; return v === undefined ? bad('沒有這一格') : v; }
+        case 'cut': { const a = go(e.a), i = go(e.i), j = go(e.j); return Array.isArray(a) && i >= 0 && i <= j && j <= a.length ? a.slice(i, j) : bad('切不了'); }
         case '.': { const a = go(e.a); return kind(a) === 'map' && Object.hasOwn(a, e.p) ? a[e.p] : bad('沒有欄位 ' + e.p); }
         case 'call': {
           const args = () => e.args.map(go);
-          if (e.a.k === 'var') { if (e.a.n === 'get') return get(args()[0].split('/').slice(3).join('/')); const [f, home] = s.fn(e.a.n), v = { ...home.vars }; args().forEach((x, i) => { v[f.args[i]] = x; }); const inner = { ...home, vars: v }; for (const [n, x] of f.lets) v[n] = ev(x, inner); return ev(f.body, inner); }
+          if (e.a.k === 'var') { if (['get', 'getAfter', 'exists'].includes(e.a.n)) { const at = args()[0].split('/').slice(3).join('/'); return e.a.n === 'exists' ? !!get(at) : e.a.n === 'get' ? get(at) : later(at); } const [f, home] = s.fn(e.a.n), v = { ...home.vars }; args().forEach((x, i) => { v[f.args[i]] = x; }); const inner = { ...home, vars: v }; for (const [n, x] of f.lets) v[n] = ev(x, inner); return ev(f.body, inner); }
           if (e.a.a.k === 'var' && e.a.a.n === 'duration') { const [n, u] = args(); return new Span(n * { s: 1e3, m: 6e4 }[u]); }
           const v = go(e.a.a); if (v instanceof Diff && e.a.p === 'affectedKeys') return changed(v);
           return (METHOD[kind(v)]?.[e.a.p] || bad(`${kind(v)} 沒有 ${e.a.p}()`))(v, ...args());
@@ -81,6 +83,7 @@ export function compile(src) {
       }
       const a = go(e.a), b = go(e.b);
       if (e.k === '+') return a instanceof Time && b instanceof Span ? new Time(a.ms + b.ms) : typeof a === typeof b && ['string', 'number'].includes(typeof a) ? a + b : bad('不能相加');
+      if (e.k === '-') return typeof a === 'number' && typeof b === 'number' ? a - b : bad('不能相減');
       const [x, y] = a instanceof Time && b instanceof Time ? [a.ms, b.ms] : typeof a === typeof b && ['string', 'number'].includes(typeof a) ? [a, b] : bad('不能比大小');
       return { '<': x < y, '<=': x <= y, '>': x > y, '>=': x >= y }[e.k];
     };
@@ -97,16 +100,16 @@ export function compile(src) {
 // 記憶體版資料庫：每次讀寫都先過規則。測試和本機假後端共用
 export class Store {
   constructor(src) { this.rules = compile(src); this.docs = new Map(); this.now = Date.UTC(2026, 11, 23, 10); }
-  ok(op, path, uid, after, strict) { return this.rules({ op, path, uid, strict, after, before: this.docs.get(path) || null, now: new Time(this.now), get: p => (this.docs.has(p) ? { data: this.docs.get(p) } : null) }); }
+  ok(op, path, uid, after, strict, batch = []) { const all = new Map([...this.docs, ...batch]); return this.rules({ op, path, uid, strict, after, later: p => (all.get(p) ? { data: all.get(p) } : null), before: this.docs.get(path) || null, now: new Time(this.now), get: p => (this.docs.has(p) ? { data: this.docs.get(p) } : null) }); }
   // 兩種算法要一致，不一致代表規則依賴沒寫清楚的行為
-  may(op, path, uid, after) { const a = this.ok(op, path, uid, after, true), b = this.ok(op, path, uid, after, false); if (a !== b) throw new Error(`規則在 ${op} ${path} 的結果不明確`); return a; }
+  may(op, path, uid, after, batch) { const a = this.ok(op, path, uid, after, true, batch), b = this.ok(op, path, uid, after, false, batch); if (a !== b) throw new Error(`規則在 ${op} ${path} 的結果不明確`); return a; }
   get(uid, path) { return this.may('get', path, uid) ? { data: this.docs.get(path) || null } : null; }
   list(uid, name, test) { const hit = [...this.docs].filter(([p, d]) => p.startsWith(name + '/') && test(d)); return hit.every(([p]) => this.may('list', p, uid)) ? hit : null; }
   // writes：[路徑, 新內容或 null]。跟真的一樣，一批裡有一個不行就全部不算
   write(uid, ...writes) {
     const fill = v => (v === Store.NOW ? new Time(this.now) : Array.isArray(v) ? v.map(fill) : kind(v) === 'map' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
     const done = writes.map(([p, d]) => [p, d && fill(d)]);
-    if (!done.every(([p, d]) => this.may(d ? (this.docs.has(p) ? 'update' : 'create') : 'delete', p, uid, d))) return false;
+    if (!done.every(([p, d]) => this.may(d ? (this.docs.has(p) ? 'update' : 'create') : 'delete', p, uid, d, done))) return false;
     for (const [p, d] of done) d ? this.docs.set(p, d) : this.docs.delete(p);
     return true;
   }

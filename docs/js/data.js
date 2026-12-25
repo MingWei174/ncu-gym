@@ -11,7 +11,7 @@ export const HALL = {
 export const EQUIP = {
   rack: '槓鈴架（臥推／深蹲）', smith: '史密斯機', db: '啞鈴＋訓練椅', cable: 'Cable 滑輪機', mat: '墊上空間', bar: '單槓／雙槓',
   assist: '單／雙槓重量輔助訓練機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',
-  legpress: '腿推機', hack: '哈克深蹲機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', glute: '臀推機', calf: '提踵機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機',
+  legpress: '腿推機', hack: '哈克深蹲機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', glute: '臀推機', calf: '提踵機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機', band: '彈力帶／彈力圈',
   tread: '跑步機', bike: '健身車', ellip: '橢圓機', rower: '划船機（有氧）', stair: '登階機',
 };
 
@@ -45,12 +45,16 @@ shoulderm,機械肩推,press,shoulder,arms,shoulder,c,kg
 smithohp,史密斯肩推,press,shoulder,arms,smith,c,kg
 lateral,啞鈴側平舉,side,shoulder,,db,i,db
 cablelat,Cable 側平舉,side,shoulder,,cable,i,kg
+seatlat,坐姿啞鈴側平舉,side,shoulder,,db,i,db
+pike,屈體倒立伏地挺身,,shoulder,arms chest,mat,c,bw
+bandext,彈力帶外旋,,shoulder,back,band,i,bw
 facepull,Cable 面拉,rear,shoulder,back,cable,i,kg
 rearfly,俯身啞鈴飛鳥,rear,shoulder,back,db,i,db
 rearm,反向蝴蝶機,rear,shoulder,back,fly,i,kg
 cablerear,Cable 後三角,rear,shoulder,back,cable,i,kg
 shrug,啞鈴聳肩,trap,shoulder,back,db,i,db
 smithshrug,史密斯聳肩,trap,shoulder,back,smith,i,kg
+neck,槓片點頭（練脖子）,,shoulder,,mat,i,kg
 latpull,滑輪下拉,pulldown,back,arms,lat,c,kg
 asspull,輔助引體向上,pulldown,back,arms,assist,c,as
 pullup,引體向上,pulldown,back,arms,bar,c,bw
@@ -59,6 +63,7 @@ closepull,窄握下拉,pulldown,back,arms,lat,c,kg
 rowm,坐姿划船（機械）,row,back,arms,row,c,kg
 cablerow,Cable 坐姿划船,row,back,arms,cable,c,kg
 dbrow,單臂啞鈴划船,row,back,arms,db,c,kg
+csrow,胸靠啞鈴划船,row,back,arms,db,c,db
 bbrow,槓鈴划船,row,back,arms,rack,c,kg
 tbar,T 槓划船,row,back,arms,rack,c,kg
 invrow,反式划船,row,back,arms,bar,c,bw
@@ -69,17 +74,26 @@ bss,保加利亞分腿蹲,squat,legs,core,db,c,db
 smithsquat,史密斯深蹲,squat,legs,,smith,c,kg
 bwsquat,徒手深蹲,squat,legs,,mat,c,bw
 hack,哈克深蹲,squat,legs,,hack,c,kg
+fsquat,槓鈴前蹲,squat,legs,core,rack,c,kg
+stepup,啞鈴登階,squat,legs,core,db,c,db
+onesquat,單腳蹲（坐到椅子）,,legs,core,mat,c,bw
 deadlift,槓鈴硬舉,hinge,legs,back core,rack,c,kg
 dbrdl,啞鈴羅馬尼亞硬舉,hinge,legs,back,db,c,db
 bbrdl,槓鈴羅馬尼亞硬舉,hinge,legs,back,rack,c,kg
+sldl,槓鈴直腿硬舉,hinge,legs,back,rack,c,kg
+smithsl,史密斯單腳直腿硬舉,hinge,legs,back,smith,c,kg
 backext,羅馬椅挺身,hinge,legs,back,back45,c,bw
 bridge,臀橋,hinge,legs,core,mat,c,bw
 hipthrust,槓鈴臀推,glute,legs,core,rack,c,kg
 glutem,機械臀推,glute,legs,,glute,c,kg
+smithhip,史密斯臀推,glute,legs,core,smith,c,kg
+bandwalk,彈力圈側走,,legs,,band,i,bw
 kickback,Cable 後踢腿,glute,legs,,cable,i,kg
 legext,腿伸展,quad,legs,,legext,i,kg
 legcurl,腿彎舉,ham,legs,,legcurl,i,kg
+seatcurl,坐姿腿彎舉,ham,legs,,legcurl,i,kg
 hipm,髖外展,ham,legs,,hip,i,kg
+adduct,髖內收,,legs,,hip,i,kg
 calf,啞鈴提踵,calf,legs,,db,i,db
 calfm,機械提踵,calf,legs,,calf,i,kg
 dbcurl,啞鈴彎舉,curl,arms,,db,i,db
@@ -93,6 +107,7 @@ pushdown,Cable 三頭下壓,tri,arms,,cable,i,kg
 ohext,啞鈴過頭伸展,tri,arms,,db,i,kg
 trim,三頭訓練機,tri,arms,,tri,i,kg
 ohcable,Cable 過頭伸展,tri,arms,,cable,i,kg
+skull,仰臥啞鈴三頭伸展,tri,arms,,db,i,db
 wrist,啞鈴腕彎舉,fore,arms,,db,i,db
 wristup,啞鈴反向腕彎舉,fore,arms,,db,i,db
 hangleg,懸吊抬腿,core,core,,bar,i,bw
@@ -119,6 +134,7 @@ export const EX = Object.fromEntries(LIST.map(e => [e.id, e]));
 
 // 平常怎麼叫：俗名 → 可能是哪些動作。前面的優先，常做的和這間有的會再往前排
 export const SAID = Object.entries({
+  '胸靠划船 胸墊划船': 'csrow rowm', '直腿硬舉': 'sldl smithsl', '前蹲': 'fsquat', '單腳蹲': 'onesquat', '登階 踩階': 'stepup', '夾腿 內收 大腿內側': 'adduct', '坐姿側平舉': 'seatlat', '仰臥三頭 躺著三頭': 'skull', '脖子 頸部 點頭': 'neck', '彈力帶 彈力圈': 'bandext bandwalk', '倒立伏地挺身 倒立挺身': 'pike', '史密斯臀推': 'smithhip',
   '臥推 卧推': 'bench dbbench smithbench', '上斜臥推 上斜胸推 上斜推': 'incdb incbb incsmith incm', '胸推 胸推機 推胸': 'chestpress dbbench bench', '夾胸 蝴蝶機 飛鳥': 'flym cablefly dbfly', '伏地挺身 俯臥撐': 'pushup', '雙槓 撐體': 'dip',
   '肩推 推肩 軍推': 'dbohp shoulderm smithohp ohp', '側平舉 平舉 側舉': 'lateral cablelat', '面拉 臉拉': 'facepull', '後三角 反向飛鳥 反飛': 'rearm cablerear rearfly', '聳肩': 'shrug smithshrug',
   '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '輔助雙槓 輔助撐體': 'assdip', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',

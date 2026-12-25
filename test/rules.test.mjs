@@ -87,7 +87,7 @@ test('沒寫到的地方一律不能碰', () => { const s = world(); no(s.write(
 test('上線狀態：只有好友看得到，只能寫自己的，不能多塞東西', () => {
   const s = world(), d = (more = {}) => ({ on: 1, seen: Store.NOW, move: '槓鈴臥推', moveAt: 1, me: 'hat:cap.1,top:tee.0', pet: '', ...more }), put = (who, uid, x) => s.write(who, [`live/${uid}`, x]);
   yes(put('ann', 'ann', d())); yes(put('ann', 'ann', d({ on: 0, seen: null, me: '' })), '不顯示上線'); no(put('bob', 'ann', d()), '寫別人的'); no(put(null, 'ann', d()));
-  for (const more of [{ kg: 80 }, { on: 3 }, { on: true }, { seen: 5 }, { move: '一'.repeat(21) }, { move: 5 }, { moveAt: 'x' }, { me: 'hat:<b>.0' }, { me: 5 }, { pet: 'hat:cap.1;' }, { me: 'hat:cap.1,'.repeat(21) }]) no(put('ann', 'ann', d(more)), JSON.stringify(more));
+  for (const more of [{ kg: 80 }, { on: 3 }, { on: true }, { seen: 5 }, { move: '一'.repeat(21) }, { move: 5 }, { moveAt: 'x' }, { me: 'hat:<b>.0' }, { me: 5 }, { pet: 'hat:cap.1;' }, { me: 'hat:cap.1,'.repeat(31) }]) no(put('ann', 'ann', d(more)), JSON.stringify(more));
   const { pet, ...short } = d(); no(put('ann', 'ann', short), '少欄位'); no(s.get('bob', 'live/ann'), '還不是好友'); befriend(s, 'ann', 'bob'); yes(s.get('bob', 'live/ann')); no(s.get('cat', 'live/ann')); no(s.list('bob', 'live', () => true)); no(put('bob', 'ann', null)); yes(put('ann', 'ann', null));
 });
 
@@ -97,4 +97,26 @@ test('雲端備份：好友也讀不到，別台先寫過就要先合併', () =>
   for (const x of [d(70, 60, { z: '文字' }), d(70, 60, { z: new Uint8Array(900001) }), d(70, 60, { at: 5 }), d(70, 60, { note: 1 }), d('70', 60), d(0, 60)]) no(put('ann', 'ann', x)); no(put('bob', 'ann', d(70, 60)));
   yes(s.get('ann', 'saves/ann')); no(s.get('bob', 'saves/ann'), '好友不行'); no(s.get(null, 'saves/ann')); no(s.list('ann', 'saves', () => true)); no(put('bob', 'ann', null));
   yes(put('ann', 'ann', null)); no(put('ann', 'ann', d(70, 60)), '別台刪掉之後，這台不會又把它寫回去'); yes(put('ann', 'ann', d(80, 0)), '重新打開'); no(put('ann', 'ann', d(90, 60)), '刪掉重來的跟舊的不會撞號');
+});
+
+test('聊天：好友才能傳，只能在最後面加自己的一則，滿 40 則擠掉最舊的', () => {
+  const s = world(), id = befriend(s, 'ann', 'bob'), msg = (u, v = '嗨', more = {}) => ({ u, t: s.now, k: 'text', v, ...more }), log = () => s.docs.get(id).log || [], put = (who, l) => s.write(who, edit(s, id, { log: l }));
+  yes(put('ann', [msg('ann')])); yes(put('bob', [...log(), msg('bob')])); no(put('ann', [...log(), msg('bob')]), '假裝是別人'); no(put('cat', [...log(), msg('cat')]), '外人'); no(put(null, [...log(), msg('ann')]), '沒登入');
+  no(put('ann', [msg('ann')]), '刪別人的'); no(put('ann', []), '清空'); no(put('ann', [msg('bob', '改過'), ...log().slice(1), msg('ann')]), '改內容'); no(put('ann', [...log(), msg('ann'), msg('ann')]), '一次兩則');
+  for (const more of [{ v: '' }, { v: 'x'.repeat(201) }, { v: 5 }, { k: 'T' }, { t: 1 }, { t: s.now + 9e8 }, { x: 1 }]) no(put('ann', [...log(), msg('ann', '嗨', more)]), JSON.stringify(more).slice(0, 40)); no(put('ann', [...log(), 'x']), '不是 map');
+  while (log().length < 40) yes(put('ann', [...log(), msg('ann', String(log().length))])); no(put('ann', [...log(), msg('ann')]), '41 則'); yes(put('bob', [...log().slice(1), msg('bob', '新的')])); assert.equal(log().length, 40); no(put('bob', [...log().slice(2), msg('bob')]), '少兩則');
+  no(s.write('ann', edit(s, id, { log: [...log().slice(1), msg('ann')], state: 'no' })), '順便改狀態'); no(s.write('ann', edit(s, id, drop('ann'))), '移除要清掉聊天'); yes(s.write('ann', edit(s, id, { ...drop('ann'), log: [] }))); no(put('ann', [msg('ann')]), '已經移除');
+  const q = ask('cat', 'bob'); yes(s.write('cat', q)); no(s.write('cat', edit(s, q[0], { log: [msg('cat')] })), '還沒同意');
+});
+
+test('小鎮：只有自己能改，好友看得到', () => {
+  const s = world(), put = (who, more = {}) => s.write(who, ['towns/ann', { z: '{}', at: Store.NOW, ...more }]); yes(put('ann')); no(put('bob')); no(put('ann', { z: 'x'.repeat(30001) })); no(put('ann', { kg: 1 })); no(put('ann', { at: 5 }));
+  no(s.get('bob', 'towns/ann')); befriend(s, 'ann', 'bob'); yes(s.get('bob', 'towns/ann')); no(s.get('cat', 'towns/ann')); yes(s.write('ann', ['towns/ann', null]));
+});
+
+test('世界魔王：總和只能多出自己新打的那幾下', () => {
+  const s = world(), W = 'world/2026-12-28', hit = (who, n, sum, ppl, more = {}) => s.write(who, [`${W}/hits/${who}`, { n, ...more }], [W, { n: sum, who: ppl }]);
+  no(s.write('ann', [W, { n: 5, who: 1 }]), '沒有自己的那份'); no(hit('ann', 5, 50, 1), '多報'); no(hit('ann', 5, 5, 9), '灌人數'); yes(hit('ann', 5, 5, 1)); yes(hit('bob', 7, 12, 2)); no(hit('ann', 9, 12, 2), '總和沒跟著加'); no(hit('ann', 9, 16, 3), '重複算人數'); yes(hit('ann', 9, 16, 2));
+  no(hit('ann', 101, 108, 2), '超過一個人的上限'); no(hit('ann', 3, 10, 2), '變少'); no(s.write('bob', [`${W}/hits/ann`, { n: 10 }]), '改別人的'); no(hit(null, 1, 17, 3)); no(s.write('cat', ['world/abc/hits/cat', { n: 1 }], ['world/abc', { n: 1, who: 1 }]), '不是日期');
+  yes(s.get('cat', W)); no(s.get(null, W)); no(s.get('bob', `${W}/hits/ann`), '看不到別人打多少'); yes(s.write('ann', [`${W}/hits/ann`, null]));
 });

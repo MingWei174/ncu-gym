@@ -9,6 +9,8 @@ import { DEAF, Icon, listen, Sheet, vibrate, Voice } from './ui.js';
 export const stepOf = e => (STACK.includes(e.equip) ? 5 : { kg: 2.5, db: 1, bw: 2.5, as: 5 }[e.load]);
 const near = n => Math.round(n * 100) / 100;
 
+// 還能再做幾下：點一下就存，再點一次取消
+export const Spare = ({ v, onPick, label = '還剩幾下' }) => html`<div class="pins spare" role="group" aria-label="還能再做幾下"><span>${label}</span>${[0, 1, 2, 3, 4].map(n => html`<button type="button" class="chip num" aria-pressed=${v === n} onClick=${() => onPick(v === n ? null : n)}>${n > 3 ? '4+' : n}</button>`)}</div>`;
 // 重量下面那一行。有小加重的機器：推進去哪支就按哪支；輔助機：插越重幫越多，所以寫出實際拉起多重
 export function Extra({ st, up, e, kg, add, onAdd, t }) {
   const [ask, setAsk] = useState(false), bw = C.bodyAt(st, t), pins = STACK.includes(e.equip) ? C.addsOf(st) : [], both = near(pins.reduce((a, b) => a + b, 0));
@@ -33,21 +35,21 @@ export function Pad({ st, up, say, crowd, init = {}, onMeal, onTell, onMore, onC
   const [at, setAt] = useState(init.at || null), was = useRef(init.at && JSON.stringify(C.setAt(st, init.at))), [day, setDay] = useState(() => (init.at ? C.ymd(init.at[0]) : init.day || today));
   const [ex, setEx] = useState(() => [init.at && C.setAt(st, init.at)?.ex, init.ex, st.sessions.at(-1)?.sets.at(-1)?.ex].find(id => EX[id]) || pool('chest')[0]), e = EX[ex], part = e.main, time = e.load === 'sec' || e.load === 'min', hint = useMemo(() => C.suggest(st, ex), [ex]);
   // kg 是插的重量，不含小加重 add。on：正在改哪一格；typed：開始打字了沒（沒打過就整格換掉）。放在同一個 state，連按才不會漏字
-  const fill = x => ({ kg: x.kg ? String(near(x.kg - (x.add || 0))) : e.load === 'bw' || e.load === 'as' ? '0' : '', add: x.add || 0, reps: String(x.reps || ''), typed: false });
+  const fill = x => ({ kg: x.kg ? String(near(x.kg - (x.add || 0))) : e.load === 'bw' || e.load === 'as' ? '0' : '', add: x.add || 0, reps: String(x.reps || ''), rir: at || init.at ? x.rir ?? null : null, typed: false });
   const [v, setV] = useState(() => ({ ...fill(init.at ? C.setAt(st, init.at) || {} : hint), on: 'reps' })), [ear, setEar] = useState(false), [pop, setPop] = useState(0), { on } = v, put = x => setV(y => ({ ...y, ...x })), last = useRef();
   useEffect(() => { if (!at) setV({ ...fill(hint), on: time || hint.kg || e.load === 'bw' ? 'reps' : 'kg' }); }, [ex]);   // 改紀錄的時候換動作，重量次數不動
   const did = C.days(st).find(([d]) => d === day)?.[1].flatMap(s => s.sets.map((x, i) => ({ ...x, start: s.start, at: [s.start, i] }))) || [], mine = did.filter(x => x.ex === ex), here = C.town(st).find(b => b.part === part && b.from.some(f => f[0] === day)), n = did.filter(x => EX[x.ex]?.main === part).length, goal = n < 4 ? 4 : n < 8 ? 8 : 0, when = day === today ? '今天' : short(day);
   const key = k => { vibrate(8); setV(x => { const f = x.on, was = x.typed ? x[f] : ''; const t = k === '<' ? x[f].slice(0, -1) : k !== '.' ? (was + k).replace(/^0+(?=\d)/, '') : f === 'kg' && !was.includes('.') ? (was || '0') + '.' : was; return +t > (f === 'kg' ? 600 : 999) || /\.\d{3}/.test(t) ? x : { ...x, [f]: t, typed: true }; }); };
   const nudge = d => { vibrate(8); setV(x => ({ ...x, typed: false, [x.on]: String(Math.max(x.on === 'kg' ? 0 : 1, near((+x[x.on] || 0) + d * (x.on === 'kg' ? stepOf(e) : e.load === 'sec' ? 5 : 1)))) })); };
-  const edit = x => { was.current = JSON.stringify(C.setAt(st, x.at)); setAt(x.at); setV({ ...fill(x), on: 'reps' }); }, leave = () => (init.at ? onClose() : setAt(null));
+  const edit = x => { was.current = JSON.stringify(C.setAt(st, x.at)); setAt(x.at); setV({ ...fill(x), rir: x.rir ?? null, on: 'reps' }); }, leave = () => (init.at ? onClose() : setAt(null));
   const save = (kg = +v.kg || 0, reps = +v.reps || 0) => {
     if (!time && !kg && (e.load === 'kg' || e.load === 'db')) { put({ on: 'kg', typed: false }); return say('先按重量'); }
     if (!Number.isInteger(reps) || !reps) { put({ on: 'reps', typed: false }); return say(time ? '先按時間' : '先按次數'); }
-    const add = STACK.includes(e.equip) ? v.add : 0, x = { ex, kg: time ? 0 : near(kg + add), reps, ...(add && { add }) }, text = C.setText(st, { ...x, start: +new Date(day + 'T12:00') }), ncu = st.gyms[st.gym].crowd;
+    const add = STACK.includes(e.equip) ? v.add : 0, x = { ex, kg: time ? 0 : near(kg + add), reps, ...(add && { add }), ...(v.rir != null && !time && { rir: v.rir }) }, text = C.setText(st, { ...x, start: +new Date(day + 'T12:00') }), ncu = st.gyms[st.gym].crowd;
     if (at) { if (JSON.stringify(C.setAt(st, at)) !== was.current) return say('這一組剛剛在別的地方改過，關掉重開一次'); up(s => { C.fixSet(s, at, x, day); }); vibrate(30); say(`改好了：${e.name} ${text}${day === C.ymd(at[0]) ? '' : `，換到 ${short(day)}`}`); return leave(); }
     const old = C.best(st, ex), pr = old && C.strength(x, C.weightAt(st, +new Date(day + 'T12:00'))) > old * 1.001;
     up(s => { C.addSet(s, day, x, { start: C.ymd(init.start || 0) === day ? init.start : undefined, crowd: ncu ? crowd.n ?? null : null, quiet: !!(ncu && crowd.quiet) }); });
-    vibrate(30); put({ typed: false }); setPop(k => k + 1); say(pr ? `新紀錄！${e.name} ${text}` : `${day === today ? '記好了' : `記到 ${short(day)} 了`}：${text}`);
+    vibrate(30); put({ typed: false, rir: null }); setPop(k => k + 1); say(pr ? `新紀錄！${e.name} ${text}` : `${day === today ? '記好了' : `記到 ${short(day)} 了`}：${text}`);
   };
   const drop = () => { if (!confirm(`刪掉這一組？${e.name} ${C.setText(st, { ...C.setAt(st, at), start: at[0] })}`)) return; up(s => { C.fixSet(s, at, null); }); say('刪掉了'); leave(); };
   const hear = async () => { setEar(true); try { const said = await listen(), got = said.map(C.parseSet).find(Boolean); if (!got) return say(`聽到「${said[0]}」，沒聽懂。這樣說：60 公斤 8 下`); const kg = got.kg ?? (+v.kg || 0), reps = got.reps ?? +v.reps; put({ kg: String(kg), reps: String(reps) }); if (got.reps != null) save(kg, reps); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
@@ -61,7 +63,7 @@ export function Pad({ st, up, say, crowd, init = {}, onMeal, onTell, onMore, onC
     <div class="chips one">${[...new Set([ex, ...pool(part)])].slice(0, 6).map(id => html`<button class="chip" key=${id} aria-pressed=${id === ex} onClick=${() => setEx(id)}>${EX[id].name}</button>`)}<button class="chip" onClick=${() => onMore(setEx)}>其他動作</button></div>
     <div class="screen"><div class="grow1" key=${pop}><${House} part=${part} lv=${here?.lv || 1} size=${74} dim=${!here} /></div>
       <div><div class="nums">${!time && html`${box('kg', e.load === 'bw' ? '加重 kg' : e.load === 'as' ? '輔助 kg' : e.load === 'db' ? '單支 kg' : 'kg')}<i>×</i>`}${box('reps', { sec: '秒', min: '分鐘' }[e.load] || '下')}</div>
-        <${Extra} st=${st} up=${up} e=${e} kg=${+v.kg || 0} add=${v.add} onAdd=${add => put({ add })} t=${+new Date(day + 'T12:00')} /><${Memo} key=${ex} st=${st} up=${up} id=${ex} />
+        <${Extra} st=${st} up=${up} e=${e} kg=${+v.kg || 0} add=${v.add} onAdd=${add => put({ add })} t=${+new Date(day + 'T12:00')} />${!time && html`<${Spare} v=${v.rir} onPick=${rir => put({ rir })} />`}<${Memo} key=${ex} st=${st} up=${up} id=${ex} />
         ${mine.length ? html`<div class="mine2" role="group" aria-label=${`${when}做的，點了可以改`}><span>${when}</span>${mine.map(x => html`<button class="set num" key=${x.at.join()} aria-pressed=${at?.join() === x.at.join()} onClick=${() => (at?.join() === x.at.join() ? leave() : edit(x))}>${C.setText(st, x)}</button>`)}</div>` : html`<p class="soft">${hint.last.length ? `上次 ${hint.last.slice(0, 3).map(x => C.setText(st, x)).join('、')}` : `記下去，鎮上就多一棟${nameOf(part)}`}</p>`}
         ${n > 0 && !at && part !== 'cardio' && html`<p class="soft">${when}${MUSCLES[part]} ${n} 組${goal ? `，再 ${goal - n} 組升級` : '，蓋到最高了'}</p>`}</div></div>
     ${ear && html`<p class="note" role="status">在聽了，說「${time ? '30 秒' : '60 公斤 8 下'}」</p>`}

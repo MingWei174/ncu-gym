@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../docs/js/core.js';
+import * as K from '../docs/js/campus.js';
 import { FOES, GIANTS } from '../docs/js/data.js';
 import { GOODS } from '../docs/js/goods.js';
 import * as L from '../docs/js/life.js';
@@ -56,9 +57,9 @@ test('日報：每天三則都有字，同一天打開都一樣，不會寫出�
 
 test('地標：每座都有自己的位置，買滿也放得下；搬到有別座的地方就交換', () => {
   const s = st({ own: Object.fromEntries(Object.values(GOODS).filter(g => g.slot === 'land').map(g => [g.id, 1])) }), at = R.sites(s), all = Object.values(at).map(String);
-  assert.equal(all.length, Object.keys(R.MARKS).length + C.lands(s).length); assert.equal(new Set(all).size, all.length); assert.ok(Object.values(at).every(([i, j]) => R.canSit(i, j)));
+  assert.equal(all.length, Object.keys(R.MARKS).length + C.lands(s).length); assert.equal(new Set(all).size, all.length); assert.ok(Object.values(at).every(([i, j]) => K.canSit(i, j)));
   const [a, b] = Object.keys(at), A = at[a].join(), B = at[b].join(); R.moveSite(s, a, B); const now = R.sites(s); assert.equal(now[a].join(), B); assert.equal(now[b].join(), A); assert.equal(new Set(Object.values(now).map(String)).size, all.length);
-  for (const bad of ['0,0', '2,2', '1,2', '99,0', 'x']) { R.moveSite(s, a, bad); assert.equal(R.sites(s)[a].join(), B, `${bad} 不能放`); }
+  for (const bad of ['0,0', '2,2', '1,2', '0,-2', '99,0', 'x']) { R.moveSite(s, a, bad); assert.equal(R.sites(s)[a].join(), B, `${bad} 不能放`); }
 });
 
 test('商店：買過的記下付了多少，之後調價不會倒扣', () => {
@@ -108,6 +109,14 @@ test('縮圖的姿勢：同一頁每一件都不一樣，限定的不會先露�
 
 test('圖都在：插圖、每個開場要用的檔案、離線清單', async () => {
   const src = file('../docs/js/arts.js'), ids = [...src.matchAll(/^ {2}\['([a-z]+)', '/gm)].map(m => m[1]); assert.equal(ids.length, 12); for (const id of ids) assert.ok(fs.existsSync(new URL(`../docs/art/${id}.webp`, import.meta.url)), id);
-  const js = fs.readdirSync(new URL('../docs/js', import.meta.url)).map(f => f.replace('.js', '')), sw = file('../docs/sw.js'), html = file('../docs/index.html'); for (const f of js) assert.ok(sw.includes(`'${f}'`), `sw.js 少了 ${f}`); for (const f of js) if (!['app', 'intro', 'ocr'].includes(f)) assert.ok(html.includes(`js/${f}.js`), `index.html 少了 ${f}`);
+  const js = fs.readdirSync(new URL('../docs/js', import.meta.url)).map(f => f.replace('.js', '')), sw = file('../docs/sw.js'), html = file('../docs/index.html'); for (const f of js) assert.ok(sw.includes(`'${f}'`), `sw.js 少了 ${f}`); for (const f of js) if (!['app', 'intro', 'ocr', 'chat'].includes(f)) assert.ok(html.includes(`js/${f}.js`), `index.html 少了 ${f}`);
   assert.equal(new Set([...FOES, ...GIANTS].map(f => f.id)).size, 18);
+});
+
+test('校園格局：每塊建地、每個地標格都不重複，環校道路包住整個校園', () => {
+  const L = K.lots(600); assert.equal(new Set(L.map(l => `${l.x},${l.y}`)).size, 600); assert.ok(L.slice(0, K.HOMEY).every(l => K.inside(l.i, l.j)) && L.slice(K.HOMEY).every(l => !K.inside(l.i, l.j)));
+  assert.ok(L.every(l => K.kind(l.i, l.j) === 'lots')); assert.ok(K.BLOCKS.every(([i, j]) => K.kind(i, j) === 'site')); assert.deepEqual([K.kind(0, 0), K.kind(1, 1), K.kind(2, 2)], ['gym', 'plaza', 'gate']);
+  // 校園每個角落都在環校道路裡面，路也不會壓到房子；校外的地標不會蓋在路上
+  const r = (x, y) => Math.hypot(x - K.MID[0], y - K.MID[1]); for (const [i, j] of K.CAMPUS) for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2]]) { const x = i * K.PITCH + a, y = j * K.PITCH + b, { d, p } = K.toLoop(x, y); assert.ok(d > .9 && r(x, y) < r(...p), `${i},${j}`); }
+  for (const [i, j] of K.BLOCKS.filter(b => !K.inside(...b))) for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]]) assert.ok(K.toLoop(i * K.PITCH + a, j * K.PITCH + b).d > .5, `校外 ${i},${j} 壓到環校道路`);
 });

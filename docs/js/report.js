@@ -58,7 +58,7 @@ export function Report({ st, say, look }) {
   return html`<section><div class="row between"><h2>成果報告</h2><div class="chips">${Object.entries(C.PERIOD).map(([k, [t]]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => setKind(k)}>${t}</button>`)}</div></div>
     ${C.advice(st, r, kind).map(t => html`<p>${t}</p>`)}
     ${r.total > 0 && html`<table>${row('練了', r.visits, r.old.visits, '天')}${row('做了', r.total, r.old.total, '組')}${row('搬了', r.volume, r.old.volume, 'kg')}${r.minutes > 0 && html`<tr><th scope="row">花了</th><td class="num" colspan="2"><b>${r.minutes}</b> 分鐘</td></tr>`}${r.kcal && html`<tr><th scope="row">平均吃</th><td class="num" colspan="2"><b>${r.kcal.toLocaleString()}</b> 大卡（有記的日子）</td></tr>`}</table>
-      ${r.prs.length > 0 && html`<p><b>新紀錄：</b>${r.prs.slice(0, 4).map(x => `${EX[x.id].name} ${C.setText(st, x.best)}`).join('、')}</p>`}
+      ${r.hard.all > 0 && html`<p><b>夠用力的組：</b>有記的 ${r.hard.all} 組裡有 ${r.hard.n} 組（剩 3 下以內）</p>`}${r.prs.length > 0 && html`<p><b>新紀錄：</b>${r.prs.slice(0, 4).map(x => `${EX[x.id].name} ${C.setText(st, x.best)}`).join('、')}</p>`}
       ${kind !== 'month' && html`<${SetBars} rows=${Object.keys(MUSCLES).filter(m => m !== 'cardio').map(m => ({ name: MUSCLES[m], n: r.sets[m] }))} label=${`${now}組數`} />`}
       <button class="btn alt" onClick=${share}>做成圖片分享</button>`}</section>`;
 }

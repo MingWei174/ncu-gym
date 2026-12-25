@@ -17,7 +17,9 @@ export const fresh = () => ({
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
   town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
-  steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '',   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
+  steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
+  read: {}, meets: {}, paired: {}, visits: {},   // 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
+  // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
 
@@ -200,20 +202,34 @@ export function swaps(st, id) {
 // 小加重：重量片旁邊的小插銷，推進去才算。預設照 SportsArt 說明書，上面那支 1.5、下面那支 3，兩支都推是 4.5；每間健身房可以改
 export const addsOf = st => st.gyms[st.gym].adds || [1.5, 3];
 const sums = a => [...new Set([0, ...a, round(sum(a), .01)])];
-// 上次做得到就加一點
+// 還能再做幾下（set.rir）：0 做不動了，4 是還有 4 下以上，沒填就沒有。剩 3 下以內的才算夠用力
+export const hard = sets => { const r = sets.filter(x => x.rir != null); return { n: r.filter(x => x.rir < 4).length, all: r.length }; };
+// 熱身：照今天的重量排，越接近正式組越少下。今天練過同一個部位就不用再熱；只給人照著做，不記進紀錄
+export function warmup(st, id, kg) {
+  const e = EX[id], did = st.active?.sets.some(x => EX[x.ex]?.main === e.main), bw = weightAt(st);
+  if (did || !kg || !['kg', 'db', 'as'].includes(e.load)) return [];
+  const step = STACK.includes(e.equip) || e.load === 'as' ? 5 : e.equip === 'db' ? 1 : 2.5, least = ['rack', 'smith'].includes(e.equip) ? 20 : step, out = [];
+  for (const [part, reps] of e.kind === 'i' ? [[.6, 6]] : [[.4, 8], [.6, 5], [.8, 3]]) {
+    const w = e.load === 'as' ? Math.min(round(bw * .9, 5), round(bw - (bw - kg) * part, 5)) : Math.max(least, round(kg * part, step));
+    if ((e.load === 'as' ? w > kg : w < kg * .95) && out.at(-1)?.kg !== w) out.push({ kg: w, reps });
+  }
+  return out;
+}
+// 上次做得到就加一點；上次留太多力氣，就加快一點
 export function suggest(st, id) {
   const e = EX[id], { lo, hi } = target(st, id), hist = setsOf(st, id).filter(s => s.start !== st.active?.start), t = hist.at(-1)?.start;
   const last = hist.filter(s => s.start === t);
   if (!last.length) return { kg: 0, add: 0, reps: lo, last, why: e.kind === 't' || e.load === 'sec' ? '' : '第一次做：挑一個做完還剩 2 下力氣的重量' };
   const { kg, add = 0 } = last.at(-1), top = last.every(s => s.reps >= hi);
   if (e.load === 'sec' || e.load === 'min') return { kg: 0, add: 0, reps: last.at(-1).reps, last, why: '' };
-  if (!top) return { kg, add, reps: Math.min(hi, last.at(-1).reps + 1), last, why: `上次還沒每組都到 ${hi} 下，先用同重量` };
+  const loose = last.at(-1).rir >= 4; if (!top) return { kg, add, reps: Math.min(hi, last.at(-1).reps + (loose ? 2 : 1)), last, why: loose ? '上次最後一組還能再做 4 下以上，太輕鬆了，這次多做 2 下' : `上次還沒每組都到 ${hi} 下，先用同重量` };
+  const big = last.every(s => s.rir >= 3) ? 2 : 1, why = big > 1 ? '上次每組都到頂，還留很多力氣' : '上次每組都到頂';
   if (STACK.includes(e.equip)) {   // 先用小加重，用完才往下插一格（一片 5 公斤）。至少多 2%，不然差太少
-    const [w, a] = [0, 5].flatMap(p => sums(addsOf(st)).map(a => [round(kg - add + p + a, .01), a])).sort((x, y) => x[0] - y[0]).find(([w]) => w - kg >= Math.max(1, kg * .02)) || [kg + 5, 0];
-    return { kg: w, add: a, reps: lo, last, why: `上次每組都到頂，加 ${round(w - kg, .01)} kg${a ? `（插 ${round(w - a, .01)}，小加重 ${a}）` : '（重量片往下插一格）'}` };
+    const [w, a] = [0, 5].flatMap(p => sums(addsOf(st)).map(a => [round(kg - add + p + a, .01), a])).sort((x, y) => x[0] - y[0]).find(([w]) => w - kg >= Math.max(1, kg * .02) * big) || [kg + 5, 0];
+    return { kg: w, add: a, reps: lo, last, why: `${why}，加 ${round(w - kg, .01)} kg${a ? `（插 ${round(w - a, .01)}，小加重 ${a}）` : '（重量片往下插一格）'}` };
   }
-  const step = e.load === 'as' ? -5 : e.load === 'db' ? 1 : 2.5;
-  return { kg: Math.max(0, kg + step), add: 0, reps: lo, last, why: e.load === 'as' ? '上次每組都到頂，輔助減 5 kg' : `上次每組都到頂，加 ${step} kg` };
+  const step = (e.load === 'as' ? -5 : e.load === 'db' ? 1 : 2.5) * big;
+  return { kg: Math.max(0, kg + step), add: 0, reps: lo, last, why: e.load === 'as' ? `${why}，輔助減 ${-step} kg` : `${why}，加 ${step} kg` };
 }
 
 // 停滯：三週前就做過、最近三週又練了至少 3 次，最好成績卻沒超過以前。處理過（eased）的四週內不再提醒
@@ -433,13 +449,14 @@ export function report(st, kind, now = Date.now()) {
   const power = x => strength(x, weightAt(st, x.start)), top = (arr, id) => arr.flatMap(s => s.sets.filter(x => x.ex === id).map(x => ({ ...x, start: s.start }))).reduce((a, x) => (power(x) > (a ? power(a) : 0) ? x : a), null);
   const prs = [...new Set(ss.flatMap(s => s.sets.map(x => x.ex)))].filter(id => EX[id]).map(id => { const was = top(list.filter(s => s.start < from), id), best = top(ss, id); return { id, best, up: was && best ? power(best) / power(was) - 1 : 0 }; }).filter(x => x.up > .001).sort((a, b) => b.up - a.up);
   const eats = Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end && f.items.some(i => i.k); }).map(([, f]) => intake(f.items).k);
-  return { ...cur, from, total: total(cur), minutes: Math.round(sum(ss.map(s => (s.end ? s.end - s.start : 0))) / 6e4), prs, kcal: eats.length ? round(sum(eats) / eats.length, 10) : null, old: { ...old, total: total(old) } };
+  return { ...cur, from, total: total(cur), minutes: Math.round(sum(ss.map(s => (s.end ? s.end - s.start : 0))) / 6e4), prs, hard: hard(ss.flatMap(s => s.sets)), kcal: eats.length ? round(sum(eats) / eats.length, 10) : null, old: { ...old, total: total(old) } };
 }
 // 看完數字，接下來該做什麼：最多三句
 export function advice(st, r, kind) {
   if (!r.total) return ['還沒有紀錄。先排一次 30 分鐘的，有開始就好。'];
   const parts = ['legs', 'back', 'chest', 'shoulder'], weeks = kind === 'month' ? Math.max(1, Math.round((Math.min(Date.now(), months(r.from, 1)) - r.from) / (7 * DAY))) : 1, weak = parts.reduce((a, b) => (r.sets[b] < r.sets[a] ? b : a)), out = [];
   if (r.prs.length) out.push(`${EX[r.prs[0].id].name}比以前的最好成績強 ${Math.max(1, Math.round(r.prs[0].up * 100))}%，目前的練法有效，繼續。`);
+  if (r.hard.all >= 5 && r.hard.n < r.hard.all * .6) out.push(`有記力氣的 ${r.hard.all} 組裡，${r.hard.all - r.hard.n} 組還能再做 4 下以上。加一點重量，做到剩 1 到 3 下才夠。`);
   if (r.sets[weak] < 10 * weeks) out.push(`${MUSCLES[weak]}只有 ${r.sets[weak]} 組，是最少的，下次先練${MUSCLES[weak]}。`);
   if (kind !== 'month' && r.old.volume > 3000 && r.volume > r.old.volume * 1.4) out.push(`總量比前一週多 ${Math.round((r.volume / r.old.volume - 1) * 100)}%，加得有點快，睡不好或痠很久就先維持這個量。`);
   if (proteinGoal(st) && r.protein < 3 * weeks) out.push(`蛋白質達標 ${r.protein} 天，每週先抓 3 天。`);
@@ -524,7 +541,7 @@ export const packWear = w => { const s = Object.entries(w).filter(([, v]) => v).
 const readWear = s => Object.fromEntries(String(s ?? '').split(',').map(x => x.match(/^([a-z]{2,8}):([a-z0-9]{2,12}\.\d)$/)).filter(Boolean).map(m => [m[1], m[2]]));
 export function live(st) {
   const s = all(st).at(-1), x = s?.sets.at(-1);
-  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear({ ...st.wear.me, title: st.title && `${st.title}.0`, show: st.show && `${st.show}.0` }), pet: packWear(st.wear.pet) };
+  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear({ ...st.wear.me, bg: '', title: st.title && `${st.title}.0`, show: st.show && `${st.show}.0` }), pet: packWear({ ...st.wear.pet, lead: st.lead && 'pet.0', bg: st.wear.me.bg }) };   // 背景放在狗那格：松鼠那格穿滿了會超過 200 字
 }
 // 三分半內有回報才算在線上（每兩分鐘回報一次）。seen 是伺服器時間，沒有就是他不想讓人看
 export function readLive(d, now = Date.now()) {
@@ -533,6 +550,29 @@ export function readLive(d, now = Date.now()) {
   return { on: now - seen < 21e4 ? Math.min(2, Math.max(0, d.on | 0)) : 0, seen, move: String(d.move ?? '').slice(0, 20), moveAt: Number(d.moveAt) || 0, me: readWear(d.me), pet: readWear(d.pet) };
 }
 export const ago = (t, now = Date.now()) => { const m = Math.floor((now - t) / 6e4); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : ymd(t).slice(5).replace('-', '/'); };
+
+// ---------- 聊天、約時間一起練 ----------
+// 別人傳來的一律再檢查一次。k：text 文字、sticker 貼圖、visit 來玩過留的貼圖、meet 約練、yes 和 no 回覆那個約
+const WHEN = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+export const readChat = d => (Array.isArray(d) ? d : []).filter(m => /^(text|sticker|visit|meet|yes|no)$/.test(m?.k) && typeof m.v === 'string' && Number.isFinite(m.t)).map(m => ({ u: String(m.u), t: m.t, k: m.k, v: m.v.slice(0, 200) })).slice(-40);
+// 每個約現在怎樣。meet 的 v 是「2026-12-28T18:00|中大運動中心」，回覆的 v 是那個約的 t
+export function meetsIn(log) {
+  const out = new Map();
+  for (const m of readChat(log)) {
+    if (m.k === 'meet') { const [at, place = ''] = m.v.split('|'); if (WHEN.test(at)) out.set(String(m.t), { id: String(m.t), by: m.u, at, place: place.slice(0, 20), state: 'ask' }); continue; }
+    const x = out.get(m.v); if (m.k === 'yes' && x?.state === 'ask' && m.u !== x.by) x.state = 'yes'; if (m.k === 'no' && x) x.state = 'no';
+  }
+  return [...out.values()];
+}
+export const unread = (st, p, uid) => readChat(p.log).filter(m => m.u !== uid && m.t > (st.read[p.id] || 0)).length;
+// 好友資料更新之後：約好的記下來、取消的拿掉；約的那天兩個人都練了，就算一起練過。沒有要改的就回傳 null
+export function meetUp(st, pairs, pals, now = Date.now()) {
+  const add = {}, drop = [], day = new Set();
+  for (const p of pairs) { const uid = p.uids.find(u => pals.some(f => f.uid === u)), f = pals.find(x => x.uid === uid); for (const m of f ? meetsIn(p.log) : []) { const had = st.meets[m.id]; if (m.state === 'yes' && !had && +new Date(m.at) > now - 2 * DAY) add[m.id] = { uid, name: f.name, at: m.at, place: m.place }; if (m.state === 'no' && had) drop.push(m.id); } }
+  for (const m of Object.values({ ...st.meets, ...add })) { const d = m.at.slice(0, 10), f = pals.find(x => x.uid === m.uid); if (!st.paired[d] && f?.didAt && ymd(f.didAt) === d && all(st).some(s => ymd(s.start) === d)) day.add(d); }
+  return Object.keys(add).length || drop.length || day.size ? { add, drop, days: [...day] } : null;
+}
+export const nextMeets = (st, now = Date.now()) => Object.entries(st.meets).map(([id, m]) => ({ id, ...m, t: +new Date(m.at) })).filter(m => m.t > now - 2 * 36e5).sort((a, b) => a.t - b.t);
 
 // ---------- 人潮 ----------
 export const typical = (curve, m) => {
@@ -611,6 +651,11 @@ export function readProduct(d) {
 }
 export function readMeal(text) {
   return JSON.parse(text).slice(0, 12).map(x => ({ name: String(x.name || '').slice(0, 16), g: amount(x.grams, 3000), k: amount(x.kcal, 5000), p: amount(x.protein, 300), f: amount(x.fat, 500) ?? 0, c: amount(x.carbs, 1000) ?? 0 })).filter(x => x.name && x.k != null && x.p != null);
+}
+// 營養標示：都是一份的量。size 是一份幾公克（毫升），n 是這包有幾份；off：三大營養素換算回來跟熱量差太多，多半是讀錯欄
+export function readLabel(text) {
+  const d = Object(JSON.parse(text)), x = { name: String(d.name || '').slice(0, 20), size: amount(d.size, 2000) || 0, n: amount(d.count, 100) || 1, k: amount(d.kcal, 3000), p: amount(d.protein, 200), f: amount(d.fat, 200) ?? 0, c: amount(d.carbs, 500) ?? 0 };
+  return x.k == null || x.p == null || !(x.k + x.p + x.f + x.c) ? null : { ...x, off: Math.abs(x.p * 4 + x.f * 9 + x.c * 4 - x.k) > Math.max(30, x.k * .3) };
 }
 // 下面幾個也是：AI 回的都再檢查一次，清單裡沒有的代號、離譜的數字都丟掉
 const rowsOf = text => { const d = JSON.parse(text); return Array.isArray(d) ? d : []; };
@@ -708,7 +753,7 @@ export function combo(need) {
 // body：附不附 InBody。複製給自己用的 AI 可以附；直接送 Gemini 免費版的不附，條款不准傳敏感個資
 export function aiFacts(st, live, body = true) {
   const who = body ? st : { ...st, inbody: [] }, wk = monday(Date.now()), gym = st.gyms[st.gym], w4 = [wk, ...before(wk, 3)].map(w => week(st, w));
-  const show = s => { const by = {}; s.sets.forEach(x => EX[x.ex] && (by[EX[x.ex].name] ||= []).push(`${setText(who, { ...x, start: s.start })}${x.rest ? `(休${x.rest}秒)` : ''}`)); return `${ymd(s.start)}：${Object.entries(by).map(([n, v]) => `${n} ${v.join('、')}`).join('；')}`; };
+  const show = s => { const by = {}; s.sets.forEach(x => EX[x.ex] && (by[EX[x.ex].name] ||= []).push(`${setText(who, { ...x, start: s.start })}${x.rir != null ? `(還能做${x.rir}下)` : ''}${x.rest ? `(休${x.rest}秒)` : ''}`)); return `${ymd(s.start)}：${Object.entries(by).map(([n, v]) => `${n} ${v.join('、')}`).join('；')}`; };
   const foods = Object.entries(st.food).sort().slice(-7).map(([d, f]) => { const e = intake(f.items); return `${d.slice(5)} 蛋白質 ${e.p}g${e.k ? `、${e.k} 大卡` : ''}`; });
   return [
     `目標：${GOALS[st.goal]}；每週練 ${st.days} 天，每次 ${st.minutes} 分鐘；${st.exp ? '有半年以上重訓經驗' : '重訓新手'}`,
@@ -738,7 +783,7 @@ export function readBackup(text) {
   const known = new Set([...LIST.map(e => e.id), ...st.custom.map(c => c.id)]);
   const session = x => ({
     start: n(x.start, 1, 9e12), end: n(x.end, 0, 9e12) || null, gym: st.gyms[x.gym] ? x.gym : 'ncu', plan: n(x.plan, 0, 9), name: s(x.name, 20), crowd: n(x.crowd, 0, 999), quiet: !!x.quiet,
-    sets: (x.sets || []).filter(y => known.has(y.ex) && n(y.reps, 1, 999) != null).map(y => ({ ex: y.ex, kg: n(y.kg, 0, 600) || 0, reps: n(y.reps, 1, 999), ...(n(y.add, .1, 20) && { add: +y.add }), rest: n(y.rest, 0, 3600), t: n(y.t, 0, 9e12) })),
+    sets: (x.sets || []).filter(y => known.has(y.ex) && n(y.reps, 1, 999) != null).map(y => ({ ex: y.ex, kg: n(y.kg, 0, 600) || 0, reps: n(y.reps, 1, 999), ...(n(y.add, .1, 20) && { add: +y.add }), ...(n(y.rir, 0, 4) != null && { rir: Math.round(y.rir) }), rest: n(y.rest, 0, 3600), t: n(y.t, 0, 9e12) })),
   });
   st.tpl = (Array.isArray(d.tpl) ? d.tpl : []).slice(0, 50).map(t => ({ id: /^t\w{1,24}$/.test(t.id) ? t.id : 't0', name: s(t.name, 20) || '我的課表', items: (t.items || []).filter(i => known.has(i.ex)).map(i => ({ ex: i.ex, sets: n(i.sets, 1, 20) || 3 })) })).filter(t => t.items.length);
   st.hush = !!d.hush;
@@ -753,6 +798,10 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);
   for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
+  st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
+  for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
+  for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
+  for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
   for (const who of ['me', 'pet']) st.wear[who] = { ...readWear(packWear(Object(d.wear?.[who]))), ...Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => v === '' && /^[a-z]{2,8}$/.test(k))) };
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);

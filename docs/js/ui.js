@@ -1,7 +1,7 @@
 // 共用小元件：圖示、槓片進度、加減按鈕、圖表、彈窗
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { hm } from './core.js';
-import { back } from './town.js';
+import { back, lighten } from './town.js';
 
 // 圓頭線條，跟 Logo 同一套粗細
 const ICONS = {
@@ -19,6 +19,12 @@ const ICONS = {
   ok: 'M4.5 12.8 9.8 18 19.5 6.8',
   del: 'M8.6 5.5h10.6A1.8 1.8 0 0 1 21 7.3v9.4a1.8 1.8 0 0 1-1.8 1.8H8.6L3 12zM11.4 9.6l4.8 4.8M16.2 9.6l-4.8 4.8',
   down: 'M5.5 9.2 12 15.6l6.5-6.4',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2M9 9.4v.6M15 9.4v.6',
+  date: 'M5.6 5.2h12.8A1.6 1.6 0 0 1 20 6.8v11.6a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 18.4V6.8a1.6 1.6 0 0 1 1.6-1.6zM4 9.8h16M8.4 3v3.6M15.6 3v3.6M12 12.4v4.6M9.7 14.7h4.6',
+  send: 'M4.2 11.8 20 4.4l-5.2 15.4-3.4-6.2zM11.4 13.6 20 4.4',
+  chat: 'M5.4 4.6h13.2A2.4 2.4 0 0 1 21 7v7.4a2.4 2.4 0 0 1-2.4 2.4h-6.2L8 20.4v-3.6H5.4A2.4 2.4 0 0 1 3 14.4V7a2.4 2.4 0 0 1 2.4-2.4zM8 10.6h.1M12 10.6h.1M16 10.6h.1',
+  grid: 'M5.6 4h3.2a1.6 1.6 0 0 1 1.6 1.6v3.2a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 8.8V5.6A1.6 1.6 0 0 1 5.6 4zM15.2 4h3.2A1.6 1.6 0 0 1 20 5.6v3.2a1.6 1.6 0 0 1-1.6 1.6h-3.2a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 15.2 4zM5.6 13.6h3.2a1.6 1.6 0 0 1 1.6 1.6v3.2A1.6 1.6 0 0 1 8.8 20H5.6A1.6 1.6 0 0 1 4 18.4v-3.2a1.6 1.6 0 0 1 1.6-1.6zM15.2 13.6h3.2a1.6 1.6 0 0 1 1.6 1.6v3.2a1.6 1.6 0 0 1-1.6 1.6h-3.2a1.6 1.6 0 0 1-1.6-1.6v-3.2a1.6 1.6 0 0 1 1.6-1.6z',
+  up: 'M5.5 15.2 12 8.8l6.5 6.4',
   info: 'M6 4h12a1.6 1.6 0 0 1 1.6 1.6v12.8A1.6 1.6 0 0 1 18 20H6a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 6 4zM8.4 9h7.2M8.4 13h7.2M8.4 16.6h4',
   merge: 'M6 20v-4.2L12 10l6 5.8V20M12 10V3.6M8.6 7 12 3.6 15.4 7',
   move: 'M12 3.4v17.2M3.4 12h17.2M9.4 6 12 3.4 14.6 6M9.4 18l2.6 2.6 2.6-2.6M6 9.4 3.4 12 6 14.6M18 9.4l2.6 2.6-2.6 2.6',
@@ -102,11 +108,26 @@ export function Step({ label, value, onChange, step = 1, min = 0, max = 600 }) {
   </div><small>${label}</small></div>`;
 }
 
-// 拍照和選照片要分兩顆：只寫 accept="image/*"，新的 Android 會直接開相簿，沒有相機可以按。電腦沒有這個問題，只放一顆
+// 開在網頁裡的相機。onOpen(video) 開始之後叫一次，回傳收尾要做的事；打不開就叫 onBad
+export function Cam({ onOpen, onBad, px = 1280, cls = '', children }) {
+  const ref = useRef();
+  useEffect(() => {
+    let on = true, stream, off;
+    Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: px }, height: { ideal: px } } })).then(s => { stream = s; if (!on) return s.getTracks().forEach(t => t.stop()); ref.current.srcObject = s; ref.current.play().catch(() => {}); off = onOpen(ref.current); }).catch(() => on && onBad());
+    return () => { on = false; off?.(); stream?.getTracks().forEach(t => t.stop()); };
+  }, []);
+  return html`<div class=${`cam ${cls}`}><video ref=${ref} muted playsinline aria-label="相機畫面"></video>${children}</div>`;
+}
+// 拍照直接用上面的相機：手機切去相機 App 時，記憶體不夠會把網頁關掉（Chrome 會說「記憶體不足」），拍好的照片就不見了。相機打不開才切出去拍。
+// 選照片另外一顆：只寫 accept="image/*"，新的 Android 會直接開相簿，沒有相機可以按。電腦只放一顆
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 export function Shot({ busy, wait = '辨識中', big, onFile }) {
+  const [cam, setCam] = useState(false), [bad, setBad] = useState(!navigator.mediaDevices?.getUserMedia), video = useRef();
   const pick = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) onFile(f); }, cls = big ? 'btn big' : 'btn alt';
-  return busy ? html`<p class=${`${cls} wait`} role="status">${wait}</p>` : html`<div class="shot">${TOUCH && html`<label class=${cls} tabindex="0">拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>`}<label class=${TOUCH && big ? 'btn big alt' : cls} tabindex="0">${TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
+  const snap = () => { const v = video.current; if (!v?.videoWidth) return; const cv = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }); cv.getContext('2d').drawImage(v, 0, 0); cv.toBlob(b => { setCam(false); onFile(new File([b], 'photo.jpg', { type: b.type })); }, 'image/jpeg', .9); };
+  if (busy) return html`<p class=${`${cls} wait`} role="status">${wait}</p>`;
+  if (cam) return html`<div><${Cam} cls="free" px=${1920} onOpen=${v => { video.current = v; }} onBad=${() => { setCam(false); setBad(true); }} /><div class="shutter"><span></span><button type="button" class="snap" aria-label="拍下來" onClick=${snap}></button><button type="button" class="link" onClick=${() => setCam(false)}>取消</button></div></div>`;
+  return html`<div class="shot">${TOUCH && (bad ? html`<label class=${cls} tabindex="0" onClick=${lighten}>拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>` : html`<button type="button" class=${cls} onClick=${() => setCam(true)}>拍照</button>`)}<label class=${TOUCH && big ? 'btn big alt' : cls} tabindex="0" onClick=${lighten}>${TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
 }
 export function Sheet({ title, head, onClose, cls = '', side, children }) {
   const ref = useRef();

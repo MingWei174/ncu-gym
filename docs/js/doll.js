@@ -1,5 +1,6 @@
 // 立體公仔放進畫面。drawDoll 當場畫（會動的大圖），still 是做好的快照（地圖、名單），Stage 可以轉著看
 import { html, useRef } from '../vendor/preact-htm.js';
+import { backdrop } from './backs.js';
 import { LOOP } from './cast.js';
 import { ready, redraw, render } from './figure.js';
 import { aura } from './fx.js';
@@ -32,7 +33,8 @@ export const still = (d, { h = 100, res = 2, t, face, turn = 0 } = {}) => {
 document.fonts.ready.then(() => { redraw(); T.forget('doll'); });
 addEventListener('gl', () => T.forget('doll')); T.back(window, lost => lost && redraw());
 
-export const Face = ({ d, size = 48, label }) => html`<${Art} w=${size} h=${size} every=${1e9} deps=${[sig(d), size]} label=${label} draw=${(x, w, h) => T.put(x, still(d, { h, face: 1, turn: d.who === 'pet' ? 14 : -14, res: 3 }), w / 2, h / 2)} />`;
+// 頭像。有背景的話，圓框裡就是那片會動的背景
+export const Face = ({ d, size = 48, label }) => { const back = backdrop(d.bg); return html`<${Art} w=${size} h=${size} every=${back ? 90 : 1e9} deps=${[sig(d), size, d.bg]} label=${label} draw=${(x, w, h, t) => { back?.(x, w, h, t); T.put(x, still(d, { h, face: 1, turn: d.who === 'pet' ? 14 : -14, res: 3 }), w / 2, h / 2); }} />`; };
 const shadow = (x, a, b, r) => { x.fillStyle = 'rgba(40,24,70,.2)'; x.beginPath(); x.ellipse(a, b, r, r * .24, 0, 0, 7); x.fill(); };
 // 一個或兩個公仔站在台上，左右拖可以轉
 export function Stage({ dolls, w = 460, h = 260, back, label, drag = true }) {

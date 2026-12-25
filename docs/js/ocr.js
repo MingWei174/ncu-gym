@@ -6,7 +6,7 @@ const load = () => import(`${BASE}tesseract.esm.min.js`).then(m => m.default.cre
 
 // 把照片整理成白底黑字：縮到好讀的大小、除掉陰影、擦掉長條和格線（黏在數字旁邊會害它讀錯）
 async function clean(file) {
-  const img = await createImageBitmap(file).catch(() => { throw Object.assign(new Error('img'), { say: '這個檔案打不開，換一張照片' }); }), k = Math.min(2, 2200 / Math.max(img.width, img.height)), W = Math.round(img.width * k), H = Math.round(img.height * k), cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = cv.getContext('2d', { willReadFrequently: true });
+  const img = await createImageBitmap(file, { resizeWidth: 2200, resizeQuality: 'high' }).catch(() => { throw Object.assign(new Error('img'), { say: '這個檔案打不開，換一張照片' }); }), k = Math.min(2, 2200 / Math.max(img.width, img.height)), W = Math.round(img.width * k), H = Math.round(img.height * k), cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = cv.getContext('2d', { willReadFrequently: true });
   x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H); img.close?.();
   const d = x.getImageData(0, 0, W, H), p = d.data, g = new Uint8ClampedArray(W * H), sum = new Float64Array((W + 1) * (H + 1)), R = 30, long = Math.round(W * .02);
   for (let y = 0, i = 0; y < H; y++) for (let a = 0, row = 0; a < W; a++, i++) { g[i] = p[i * 4] * .3 + p[i * 4 + 1] * .59 + p[i * 4 + 2] * .11; row += g[i]; sum[(y + 1) * (W + 1) + a + 1] = sum[y * (W + 1) + a + 1] + row; }

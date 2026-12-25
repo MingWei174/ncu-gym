@@ -1,10 +1,12 @@
 // 松鼠鎮的畫：地圖、建築、樹、路上的松鼠。全部用程式畫，沒有圖檔。
 // 等角視角：x 往右下、y 往左下、z 往上（像素）。一塊地是 1 × 1，四塊地一個街廓，街廓之間是跑道。
 
+import { PITCH, ROAD } from './campus.js';
 import { glow, starry } from './fx.js';
+import { THEMES } from './themes.js';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-export const A = 48, ROAD = .62, PITCH = 2 + ROAD;
+export const A = 48; export { PITCH, ROAD };
 export const P = (x, y, z = 0) => [(x - y) * A, (x + y) * A / 2 - z];
 
 // ---------- 時間：白天、黃昏、晚上，整個鎮一起換顏色 ----------
@@ -12,7 +14,12 @@ const TONE = { day: null, dusk: [1.02, .84, .76, 6], night: [.44, .5, .84, 14] }
 export const toneAt = h => (h < 5.5 || h >= 18.3 ? 'night' : h < 6.6 || h >= 17 ? 'dusk' : 'day');
 let g, tone = 'day';
 const setTone = t => { tone = t; };
+// 佈景主題：換了就把畫好的圖丟掉重畫
+let skin = '', TH = THEMES['']; export const theme = () => TH; export const setTheme = id => { if ((id || '') === skin) return; skin = THEMES[id] ? id : ''; TH = THEMES[skin]; lighten(); };
 const col = (c, raw) => { const v = typeof c === 'string' ? hex(c) : c, k = !raw && TONE[tone]; return `rgb(${v.map((x, i) => Math.min(255, Math.round(k ? x * k[i] + k[3] : x)))})`; };
+// 暫時換成另一個主題畫一小塊（商店的小樣），不動存著的圖
+export const dressed = (id, f) => { const a = skin, b = TH; skin = id; TH = THEMES[id]; try { return f(); } finally { skin = a; TH = b; } };
+export const tint = c => col(c, TH.glow && (c === TH.kerb || c === TH.dash));
 const lite = (c, k = .16) => mix(typeof c === 'string' ? hex(c) : c, [255, 252, 240], k), dark = (c, k = .16) => mix(typeof c === 'string' ? hex(c) : c, hex('#33205A'), k);
 const SHADE = 'rgba(28,30,70,.17)', LIT = '#FFD36B', WIN = '#8FD3EE';
 
@@ -49,18 +56,18 @@ const glass = () => (tone === 'day' ? [WIN, false] : [LIT, true]);
 const wl = (x0, x1, y, z0, z1) => { const [c, raw] = glass(); L(x0, x1, y, z0, z1, '#FFFFFF', 1.1); L(x0, x1, y, z0, z1, c, .1, raw); if (!raw) poly([P(x0, y, z0), P(x0 + (x1 - x0) * .55, y, z1), P(x0, y, z1)], lite(WIN, .5), 0); };
 const wr = (y0, y1, x, z0, z1) => { const [c, raw] = glass(); R(y0, y1, x, z0, z1, dark('#FFFFFF', .12), 1.1); R(y0, y1, x, z0, z1, raw ? '#F0B653' : dark(c), .1, raw); };
 const shade = (x, y, w, d, h) => { const k = h / 170; g.fillStyle = SHADE; g.beginPath(); [P(x, y + d), P(x + w, y + d), P(x + w + k, y + d - k * .35), P(x + w + k, y - k * .35), P(x + w, y), P(x, y)].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.fill(); };
-const bush = (x, y, r = 6, c = '#4FA76A') => { const [a, b] = P(x, y); for (const [dx, dy, k] of [[-.7, -.2, .8], [.7, -.2, .8], [0, -.7, 1]]) oval(a + dx * r, b + dy * r - 2, r * k, r * k, k === 1 ? lite(c, .14) : c); };
+const bush = (x, y, r = 6, c = TH.leaf[5]) => { const [a, b] = P(x, y); for (const [dx, dy, k] of [[-.7, -.2, .8], [.7, -.2, .8], [0, -.7, 1]]) oval(a + dx * r, b + dy * r - 2, r * k, r * k, k === 1 ? lite(c, .14) : c); };
 const flag = (x, y, z, h, c) => { const [a, b] = P(x, y, z); line([[a, b], [a, b - h]], '#8892A8', 2); poly([[a + 1, b - h], [a + 14, b - h + 4], [a + 1, b - h + 8.5]], c, .6); };
 const star = (x, y, r, c) => poly(Array.from({ length: 10 }, (_, i) => { const q = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return [x + Math.cos(q) * k, y + Math.sin(q) * k]; }), c, .8);
 
 // ---------- 樹 ----------
-const pine = (x, y, s = 1, c = '#2F8E6B') => {
+const pine = (x, y, s = 1, c = TH.leaf[0]) => {
   const [a, b] = P(x, y); oval(a + 7 * s, b + 1, 16 * s, 6.5 * s, SHADE, 2); g.fillStyle = col('#8A5A3A'); g.fillRect(a - 2.5 * s, b - 10 * s, 5 * s, 11 * s);
   for (const [w, h, y0] of [[17, 24, 7], [14, 22, 20], [10, 18, 33]]) { g.save(); g.beginPath(); g.moveTo(a, b - (y0 + h) * s); g.quadraticCurveTo(a + w * .55 * s, b - (y0 + h * .4) * s, a + w * s, b - y0 * s); g.quadraticCurveTo(a, b - (y0 - 5) * s, a - w * s, b - y0 * s); g.quadraticCurveTo(a - w * .55 * s, b - (y0 + h * .4) * s, a, b - (y0 + h) * s); g.fillStyle = col(lite(c, .06)); g.fill(); g.clip(); g.fillStyle = col(dark(c, .1)); g.fillRect(a + 1, b - 80 * s, 40 * s, 90 * s); g.restore(); }
 };
 const oak = (x, y, s = 1, nuts = 0) => {
   const [a, b] = P(x, y); oval(a + 8 * s, b + 1, 20 * s, 8 * s, SHADE, 2); line([[a, b - 1], [a, b - 22 * s]], '#8A5A3A', 6.5 * s); line([[a, b - 14 * s], [a + 9 * s, b - 24 * s]], '#8A5A3A', 4 * s);
-  for (const [dx, dy, r, c] of [[13, -30, 14, '#4E9F5E'], [-13, -30, 14, '#6DBE72'], [0, -44, 16, '#7CCB7D'], [2, -30, 15, '#5FB169']]) oval(a + dx * s, b + dy * s, r * s, r * s, c);
+  for (const [dx, dy, r, c] of [[13, -30, 14, TH.leaf[2]], [-13, -30, 14, mix(hex(TH.leaf[3]), hex(TH.leaf[4]), .5)], [0, -44, 16, TH.leaf[4]], [2, -30, 15, TH.leaf[3]]]) oval(a + dx * s, b + dy * s, r * s, r * s, c);
   for (const [dx, dy] of [[-14, -24], [10, -26], [-3, -36], [14, -38], [-8, -48], [4, -20]].slice(0, nuts)) { oval(a + dx * s, b + dy * s + 1.5, 3 * s, 3.6 * s, '#F6A034'); oval(a + dx * s, b + dy * s - 1.2, 3.5 * s, 2.1 * s, '#7A4A28'); }
 };
 
@@ -119,25 +126,24 @@ const rand = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x
 export { rand };
 // 路分三層鋪（路緣、跑道、分道線），再放上草地，街廓接起來才沒有縫
 export const road = {
-  kerb: () => flat(-ROAD - .05, -ROAD - .05, 2.1 + ROAD * 2, 2.1 + ROAD * 2, 0, '#F7F0E4', 1.6),
-  track: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, '#E89478', 1),
-  dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col('#F9DACC'); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
+  kerb: () => flat(-ROAD - .05, -ROAD - .05, 2.1 + ROAD * 2, 2.1 + ROAD * 2, 0, TH.kerb, 1.6, TH.glow),
+  track: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, TH.road, 1),
+  dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col(TH.dash, TH.glow); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
 };
-// kind：lots 建地、gym 重訓室、plaza 擂台、park 公園、gate 鎮口、mark 地標、site 地標預定地
+// kind：lots 建地、gym 重訓室、plaza 擂台、gate 鎮口、mark 地標、site 地標預定地。田徑場、湖這些大塊的在 grounds.js
 export function lawn(kind, seed) {
-  flat(0, 0, 2, 2, 0, '#F7F0E4', 2.4); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : '#97D187', 1);
+  flat(0, 0, 2, 2, 0, TH.kerb, 2.4, TH.glow); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : TH.lawn, 1);
   if (kind === 'plaza') {   // 擂台：格子地磚，中間一圈
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) flat(.06 + i * .47, .06 + j * .47, .47, .47, 0, '#E2D5ED', 0);
     disc(1, 1, 0, .8, '#7A3B9A'); disc(1, 1, 0, .76, '#F6A034'); disc(1, 1, 0, .7, '#FFE9C7'); disc(1, 1, 0, .3, '#FFDCA3');
   }
-  if (kind === 'park') { disc(1.02, 1, 0, .7, '#BDE5AC'); disc(1, 1, 0, .6, '#F7F0E4'); disc(1, 1, -1, .55, '#6FC3E4'); disc(.92, .92, -1, .38, '#8AD3EE'); for (const [x, y] of [[.72, 1.2], [1.3, 1.06], [1.1, .7]]) { const [a, b] = P(x, y); oval(a, b, 5.5, 2.8, '#4FA76A'); oval(a + 1, b - 1.6, 2, 1.6, '#F6A8C4'); } }
   if (kind === 'site') { g.setLineDash([7, 7]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.2; g.beginPath(); [P(.2, .2), P(1.8, .2), P(1.8, 1.8), P(.2, 1.8)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); }
   if (kind === 'gate') for (let i = 0; i < 26; i++) { const [a, b] = P(.14 + rand(i) * 1.72, .14 + rand(i + 60) * 1.72); oval(a, b, 1.7, 1.3, ['#FFFFFF', '#F6A8C4', '#FFD36B', '#C9A6E4'][i % 4]); }
-  if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, '#AADD99', 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], '#86C678', 1.2); } }
+  if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, TH.lot, 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], TH.blade, 1.2); } }
 }
 // 下一棟要蓋在哪：虛線框加一塊牌子
 export const nextLot = () => { flat(.1, .1, .8, .8, 0, '#C9EDB8', 2); g.setLineDash([5, 5]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.4; g.beginPath(); [P(.14, .14), P(.86, .14), P(.86, .86), P(.14, .86)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); };
-export const meadow = tn => { setTone(tn); return col('#84C57C'); };   // 鎮外的草地
+export const meadow = tn => { setTone(tn); return col(TH.grass); };   // 鎮外的草地
 export const lamp = () => { const [a, b] = P(0, 0); oval(a + 3, b, 5, 2.4, SHADE, 2); line([[a, b], [a, b - 30]], '#5A2875', 2.6); oval(a, b - 33, 4.6, 4.6, tone === 'day' ? '#FFF6DC' : '#FFE08A', tone !== 'day'); line([[a - 4, b - 37], [a + 4, b - 37]], '#5A2875', 2.4); };
 // 走路種的花：c 花瓣顏色，v 大小有三種。巨大花是每 100 朵開一朵
 export const bloom = (c, v) => { const h = 6 + v * 1.6, r = 2.1 + v * .35; line([[0, 0], [0, -h]], '#4FA05A', 1.3); oval(-2, -2.4, 2.2, 1.1, '#6CBF6A'); for (let i = 0; i < 5; i++) { const q = i * 1.2566 - 1.57; oval(Math.cos(q) * r, -h + Math.sin(q) * r * .86, r * .74, r * .7, c); } oval(0, -h, r * .56, r * .54, '#FFC93C'); };
@@ -147,7 +153,23 @@ export const sign = img => { const w = 118, h = 40, [a, b] = P(0, 0); oval(a + 8
 // 地標預定地的牌子：還沒解鎖的時候先放一塊問號
 export const board = () => { const [a, b] = P(0, 0); oval(a + 6, b + 1, 20, 6, SHADE, 2); for (const s of [-1, 1]) line([[a + s * 13, b], [a + s * 13, b - 16]], '#8A5A3A', 4); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - 24, b - 48, 48, 36, 7); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - 20.5, b - 44.5, 41, 29, 5); g.fill(); g.fillStyle = col('#7A3B9A'); g.font = '700 23px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', a, b - 29); };
 // 樹的樣子：高矮、深淺各有幾種
-export const tree = v => [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, '#2A8463'), () => pine(0, 0, .85, '#3B9C74'), () => { bush(-.06, .06, 8); bush(.12, .02, 5, '#6CBF78'); }][v]();
+const ball3 = (a, b, r, c) => { const q = g.createRadialGradient(a - r * .35, b - r * .4, r * .1, a, b, r); q.addColorStop(0, col(lite(c, .55))); q.addColorStop(.55, col(c)); q.addColorStop(1, col(dark(c, .28))); g.fillStyle = q; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); };
+// 開花的樹：櫻花、木棉
+const flowering = (c, s = 1, bare) => { oval(8 * s, 1, 20 * s, 8 * s, SHADE, 2); line([[0, -1], [0, -22 * s]], '#7A5138', 6 * s); for (const k of [-1, 1]) line([[0, -14 * s], [k * 11 * s, -30 * s]], '#7A5138', 3.6 * s); for (const [dx, dy, r, k] of [[13, -32, 13, .16], [-13, -32, 13, 0], [0, -45, 15, -.2], [2, -31, 13, .08]]) if (bare) for (let i = 0; i < 9; i++) { const q = i * 2.4; oval((dx + Math.cos(q) * r * .8) * s, (dy + Math.sin(q) * r * .7) * s, 2.9 * s, 2.7 * s, i % 3 ? c : lite(c, .3)); } else oval(dx * s, dy * s, r * s, r * s, k > 0 ? dark(c, k) : lite(c, -k)); };
+// 主題的樹：棒棒糖、珊瑚、水晶、枯樹。v 是哪一種樹，照樣有高有矮
+const ODD = {
+  lolly: v => { const c = TH.leaf[v % 6], h = [34, 27, 40, 46, 30, 13][v], r = [14, 11, 13, 15, 11, 8][v]; oval(7, 1, 14, 5.5, SHADE, 2); line([[0, 0], [0, -h]], '#FFFFFF', 3.4); ball3(0, -h - r * .6, r, c); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.4; g.beginPath(); for (let i = 0; i <= 26; i++) { const q = i / 26 * 11, k = r * .86 * i / 26; g.lineTo(Math.cos(q) * k, -h - r * .6 + Math.sin(q) * k); } g.stroke(); },
+  coral: v => { const c = TH.leaf[v % 6], s = [1, .8, 1.1, 1.25, .85, .5][v]; oval(6, 1, 15 * s, 6 * s, SHADE, 2); if (v === 5) { for (const [a, k] of [[-6, 8], [0, 12], [7, 7]]) line([[a, 0], [a * 1.4, -k]], c, 4); return; } const arm = (x, y, q, l, w) => { const X = x + Math.sin(q) * l, Y = y - Math.cos(q) * l; line([[x, y], [X, Y]], w > 4 ? c : lite(c, .14), w); oval(X, Y, w * .62, w * .62, lite(c, .3)); if (w > 2.6) for (const k of [-.62, .1, .7]) arm(X, Y, q + k, l * .66, w * .68); }; arm(0, 0, 0, 19 * s, 6.4 * s); },
+  crystal: v => { const c = TH.leaf[v % 6], s = [1, .8, 1.1, 1.3, .85, .5][v]; oval(6, 1, 15 * s, 6 * s, SHADE, 2); for (const [a, h, w] of [[-9, 24, 6], [9, 20, 6], [0, 44, 8]]) { poly([[(a - w) * s, -3], [(a - w * .8) * s, -h * .72 * s], [a * s, -h * s], [a * s, 0]], lite(c, .28), .4); poly([[(a + w) * s, -3], [(a + w * .8) * s, -h * .72 * s], [a * s, -h * s], [a * s, 0]], dark(c, .14), .4); } },
+  dead: v => { if (v === 5 || v === 1) { oval(4, 1, 12, 5, SHADE, 2); for (const k of [-5, 0, 5]) oval(k, -7, 6, 7.6, k ? '#D9702A' : '#F28A2E'); line([[0, -14], [2, -18]], '#4F7A3A', 3); const L = [[-4, -9], [4, -9]]; for (const [a, b] of L) poly([[a - 2, b + 1.6], [a + 2, b + 1.6], [a, b - 2]], '#FFE27A', .3, true); line([[-4.6, -4], [-1.6, -2.6], [1.6, -4], [4.6, -2.8]], '#FFE27A', 1.7); return; } const s = [1, .8, 1.15, 1.3, .85][v]; oval(7, 1, 15 * s, 6 * s, SHADE, 2); const arm = (x, y, q, l, w) => { const X = x + Math.sin(q) * l, Y = y - Math.cos(q) * l; line([[x, y], [X, Y]], '#4A2F45', w); if (w > 1.5) for (const k of [-.7, .45]) arm(X, Y, q + k, l * .72, w * .62); }; arm(0, 0, .06, 20 * s, 6 * s); },
+};
+export const tree = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
+// 校園裡一直都在的房子：教學大樓（H）、宿舍（D）。2 × 2 塊地
+export function hall(v) {
+  if (v % 2) { for (const [y, h] of [[.18, 62], [1.12, 54]]) { shade(.14, y, 1.66, .62, h); box(.14, y, 1.66, .62, 0, h, '#EDEFF5', '#FFFFFF'); L(.14, 1.8, y + .62, 0, 6, '#8FB0DC'); for (let z = 11; z < h - 6; z += 12) { for (let i = 0; i < 8; i++) wl(.22 + i * .195, .34 + i * .195, y + .62, z, z + 7); L(.16, 1.78, y + .63, z - 3, z - 1.4, '#8FB0DC', .2); for (const k of [.12, .36]) wr(y + k, y + k + .14, 1.8, z, z + 7); } box(.5, y + .16, .3, .28, h, 9, '#DDE2EC'); } return; }
+  const c = v === 2 ? '#D9A08C' : '#F1ECE6', d = v === 2 ? '#B9715C' : '#9FB6D8'; shade(.14, .16, 1.7, 1.66, 52); box(.14, .16, 1.7, .5, 0, 52, c); box(.14, .66, .5, 1.16, 0, 44, c); box(1.34, .66, .5, 1.16, 0, 44, c);
+  for (let z = 9; z < 46; z += 13) { for (let i = 0; i < 3; i++) wl(.72 + i * .2, .85 + i * .2, .66, z, z + 8); if (z < 38) { for (const q of [.14, 1.34]) for (const i of [.08, .28]) wl(q + i, q + i + .13, 1.82, z, z + 8); for (let i = 0; i < 5; i++) wr(.74 + i * .21, .87 + i * .21, 1.84, z, z + 8); } for (let i = 0; i < 2; i++) wr(.22 + i * .2, .34 + i * .2, 1.84, z, z + 8); } for (const q of [.14, 1.34]) L(q, q + .5, 1.82, 0, 5, d); R(.66, 1.82, 1.84, 0, 5, dark(d)); flat(.7, .74, .58, 1.02, .4, TH.lawn, .4); bush(.98, 1.2, 8); bush(1.1, .98, 5.4);
+}
 
 // ---------- 路上的松鼠：一隻 = 重訓室裡的一個人 ----------
 const FUR = ['#B8713A', '#9A6236', '#8B8794', '#C98B52', '#7A5138'], TEE = ['#E2574C', '#4C86D9', '#F2B632', '#3BA776', '#FFFFFF', '#7A3B9A', '#2FB0A6', '#E878A6'];
@@ -191,7 +213,7 @@ export function room(w, h, tn) {
 // ---------- 快取：每樣東西畫一次，之後只貼圖 ----------
 const cache = new Map(); let px = 0;
 export function sprite(key, w, h, ox, oy, res, tn, draw) {
-  const k = `${key}|${tn}|${res}`; let c = cache.get(k);
+  const k = `${key}|${tn}|${res}|${skin}`; let c = cache.get(k);
   if (!c) { c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * res), height: Math.ceil(h * res) }); g = c.getContext('2d', { willReadFrequently: true }); g.scale(res, res); g.translate(ox, oy); setTone(tn); draw(); Object.assign(c, { w, h, ox, oy }); px += c.width * c.height; if (px > 2.4e7) { cache.clear(); px = 0; } cache.set(k, c); }   // 最多佔約 100 MB，滿了就重來
   return c;
 }
@@ -203,6 +225,7 @@ export const back = (cv, f) => {
   const go = () => { if (document.hidden) return; const c = cache.values().next().value, lost = !!c && !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); if (lost) { cache.clear(); px = 0; } f(lost); }, on = [[document, 'visibilitychange'], [window, 'pageshow'], [window, 'gl'], [cv, 'contextrestored']];
   for (const [x, e] of on) x.addEventListener(e, go); return () => { for (const [x, e] of on) x.removeEventListener(e, go); };
 };
+export const lighten = () => { cache.clear(); px = 0; };   // 要切去相簿之前先把記憶體讓出來，網頁才不會被手機關掉
 export const paint = ctx => { g = ctx; };
 export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, 128, 190, 64, 138, res, tn, () => { base(n); BUILD[part](n); });
 export { star };

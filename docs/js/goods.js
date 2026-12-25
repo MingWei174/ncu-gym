@@ -1,3 +1,4 @@
+import { THEMES } from './themes.js';
 // 松鼠鎮可以買的東西：deco 是一塊地的裝飾，land 是一整個街廓的大型建築。畫法在 decor.js，這裡只有名字、價錢和介紹
 // [代號, 名稱, 種類, 金幣, 鑽石, 介紹, 果果說的話, 限時活動]
 const ROWS = [
@@ -31,3 +32,7 @@ const ROWS = [
   ['bloml', '千年櫻', 'land', 0, 0, '比房子還高的櫻花樹，晚上會打燈。', '在這裡拉筋，可以拉一整個下午。', 'bloom'],
 ];
 export const GOODS = Object.fromEntries(ROWS.map(([id, name, slot, coin, gem, note, says, limit]) => [id, { id, name, slot, coin, gem, note, says, limit }]));
+// 佈景主題也在這裡買：整個小鎮一起換
+for (const [id, t] of Object.entries(THEMES)) if (id) GOODS[id] = { id, name: t.name, slot: 'theme', coin: t.coin, gem: t.gem || 0, note: t.note, limit: t.limit || undefined };
+// 貼圖，一套四張。base 大家都有。[名稱, 價錢（負數是鑽石）, 限定]；畫法在 stickers.js
+export const SETS = { base: ['基本款', 0], stgym: ['訓練日常', 600], stuni: ['中大校園', 600], stmood: ['有話直說', 600], stlove: ['最佳隊友', -12], stwin: ['過冬', 0, 'snow'], stluck: ['恭喜發財', 0, 'lion'], stboss: ['打魔王', 0, 'world'] };

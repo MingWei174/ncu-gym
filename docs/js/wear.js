@@ -1,10 +1,12 @@
 // 衣櫃：每件只寫一次，松鼠和狗都能穿。圖案都是自己畫的，主題參考健身房和中大校園生活
+import { BACKS } from './backs.js';
 import { COAT, dog, DOGS, G, LOOP, squirrel, W } from './cast.js';
 import { chain, egg, limb, mix, pic, ring } from './figure.js';
+import { SETS } from './goods.js';
 import { MORE } from './more.js';
 import { bust, fade, POSES, poseId } from './poses.js';
 
-export const SLOTS = { dog: '哪隻狗', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後' };
+export const SLOTS = { dog: '哪隻狗', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後', bg: '背景', stick: '貼圖' };
 const GOLD = '#F2B632'; export const H = (f, ...a) => G(f.A.head, ...a), R = (f, ...a) => G(f.A.root, ...a), dogs = f => f.A.kind === 'dog', S0 = { skip: 0 };
 // 頭上某個高度那一圈有多大
 const girth = (f, y, k = 1) => { const [a, b, c] = f.A.hs, s = Math.sqrt(Math.max(.05, 1 - (y / b) ** 2)) * k; return [a * s, c * s]; };
@@ -119,7 +121,9 @@ export function pants(f, c, d, long, tall = 1.5) {
 const item = old => ([id, name, slot, price, colors, make, more = {}]) => { const up = old && slot !== 'dog', p = Math.abs(price), now = up ? (price > 0 ? Math.round(p / 4) * 10 : p * 2) : p; return [id, { id, name, slot, coin: price > 0 ? now : 0, gem: price < 0 ? now : 0, was: p, free: !price && !more.limit, colors, make, ...more }]; };
 export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...MORE.map(item()),
   ...FURS.map(([id, name, price, v, limit]) => item()([id, name, 'coat', price, [typeof v === 'function' ? ['#8FD3EE', '#C9A6F2'] : [v[0], v[2]]], () => [], { limit }])),
-  ...Object.values(POSES).map(p => item()([`p${p.id}`, p.name, 'pose', p.price, [['#7A3B9A', '#F6A034']], () => [], { pose: p.id, who: p.who, limit: p.limit }]))]);
+  ...Object.values(POSES).map(p => item()([`p${p.id}`, p.name, 'pose', p.price, [['#7A3B9A', '#F6A034']], () => [], { pose: p.id, who: p.who, limit: p.limit }])),
+  ...BACKS.map(b => item()([b.id, b.name, 'bg', b.price, [['#7A3B9A', '#F6A034']], () => [], { rare: b.rare, limit: b.limit, feat: b.feat }])), ...Object.entries(SETS).slice(1).map(([id, [name, price, limit]]) => item()([id, name, 'stick', price, [['#7A3B9A', '#F6A034']], () => [], { limit }]))]);
+for (const i of Object.values(ITEMS)) if (i.feat) i.free = false;
 // 沒穿的時候預設的樣子
 export const BASE = { me: { bottom: 'shorts.0', feet: 'sneaker.0', coat: 'nut.0', pose: 'pflex.0' }, pet: { dog: 'iron.0', neck: 'plate.0' } };
 // 穿搭：{部位: '代號.第幾個顏色'}，加上沒穿時的預設；松鼠的褲子不能空著

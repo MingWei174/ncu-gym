@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../docs/js/core.js';
+import * as K from '../docs/js/campus.js';
 import { chart, daily } from '../docs/js/stats.js';
 import * as R from '../docs/js/rewards.js';
 import { ITEMS, outfit, SLOTS } from '../docs/js/wear.js';
@@ -51,7 +52,9 @@ test('成就：每一種都算得到，地標跟著解鎖', () => {
 test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const { DRAW } = await import('../docs/js/marks.js'), ids = Object.keys(R.MARKS), feats = R.rewards(st(), NOW).feats.map(f => f.id);
   for (const id of ids) { assert.ok(DRAW[id], `${id} 沒有畫`); assert.ok(feats.includes(id), `${id} 沒有成就`); }
-  const spots = ids.map(id => R.MARKS[id].slice(3)); assert.equal(new Set(spots.map(String)).size, ids.length); assert.ok(spots.every(([i, j]) => i % 2 === 0 && j % 2 === 0 && !(i === 0 && j === 0) && !(i === 2 && j === 2)));
+  const at = Object.values(R.sites(st())); assert.equal(new Set(at.map(String)).size, ids.length); assert.ok(at.every(p => K.canSit(...p)));
+  // 中大的在校園裡，其他縣市的在校園外面
+  for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]), id);
 });
 
 test('練出來的地標、隱藏成就：部位、時段、時間各算各的，事後補記的不算時段', () => {

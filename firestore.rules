@@ -38,7 +38,7 @@ service cloud.firestore {
 
     // 上線狀態、最近做的動作、穿搭：更新很頻繁，所以跟名片分開。一樣只有自己和好友看得到，不含重量
     match /live/{uid} {
-      function wear(s) { return s is string && s.size() <= 200 && s.matches('([a-z]{2,8}:[a-z0-9]{2,12}[.][0-9],?)*'); }
+      function wear(s) { return s is string && s.size() <= 300 && s.matches('([a-z]{2,8}:[a-z0-9]{2,12}[.][0-9],?)*'); }
       function fine() {
         let d = next();
         return d.keys().hasOnly(['on', 'seen', 'move', 'moveAt', 'me', 'pet']) && count(d.on, 2)
@@ -82,11 +82,49 @@ service cloud.firestore {
       // 同意：只有被邀請的人可以
       allow update: if me() in old().uids && old().by != me() && old().state == 'ask' && next().state == 'yes'
         && next().by == me() && touched().hasOnly(['state', 'by']);
-      // 拒絕或移除：兩邊都可以。之後對方不能再送邀請，要由動作的人刪掉這份才會重來
+      // 聊天：好友才能傳，一次在最後面加自己的一則，最多留 40 則（滿了就擠掉最舊的），別人說過的話改不了
+      function said() {
+        let m = next().log[next().log.size() - 1];
+        return m.keys().hasOnly(['u', 't', 'k', 'v']) && m.u == me() && m.k.matches('[a-z]{2,8}')
+          && m.v is string && m.v.size() >= 1 && m.v.size() <= 200
+          && m.t is int && m.t > request.time.toMillis() - 86400000 && m.t < request.time.toMillis() + 86400000;
+      }
+      function appended() {
+        let was = old().get('log', []);
+        let now = next().log;
+        return now.size() <= 40 && now[now.size() - 1] is map
+          && (now == was.concat([now[now.size() - 1]]) || (was.size() == 40 && now == was[1:40].concat([now[39]])));
+      }
+      allow update: if me() in old().uids && old().state == 'yes' && touched().hasOnly(['log']) && appended() && said();
+      // 拒絕或移除：兩邊都可以，聊天一起清掉。之後對方不能再送邀請，要由動作的人刪掉這份才會重來
       allow update: if me() in old().uids && old().state != 'no' && next().state == 'no'
-        && next().by == me() && touched().hasOnly(['state', 'by', 'name', 'code'])
-        && next().name == '' && next().code == '';
+        && next().by == me() && touched().hasOnly(['state', 'by', 'name', 'code', 'log'])
+        && next().name == '' && next().code == '' && next().get('log', []).size() == 0;
       allow delete: if me() in old().uids && (old().state != 'no' || old().by == me());
+    }
+
+    // 小鎮的樣子：自己寫，自己和好友看得到。內容在 App 裡讀的時候會再檢查一次
+    match /towns/{uid} {
+      allow get: if me() == uid || isFriend(uid);
+      allow create, update: if me() == uid && next().keys().hasOnly(['z', 'at']) && next().z is string
+        && next().z.size() <= 30000 && next().at == request.time;
+      allow delete: if me() == uid;
+    }
+
+    // 世界魔王：world/{週一的日期} 是大家打的總和，底下 hits 是每個人自己的。兩份要一起寫，總和只能剛好多出自己新打的
+    match /world/{wk} {
+      function mine() { return /databases/$(database)/documents/world/$(wk)/hits/$(request.auth.uid); }
+      function added() { return getAfter(mine()).data.n - (exists(mine()) ? get(mine()).data.n : 0); }
+      function fair() { return day(wk) && next().keys().hasOnly(['n', 'who']) && added() > 0; }
+      allow get: if request.auth != null;
+      allow create: if fair() && next().n == added() && next().who == 1;
+      allow update: if fair() && next().n == old().n + added() && next().who == old().who + (exists(mine()) ? 0 : 1);
+      match /hits/{uid} {
+        allow get: if me() == uid;
+        allow create: if me() == uid && next().keys().hasOnly(['n']) && count(next().n, 100);
+        allow update: if me() == uid && next().keys().hasOnly(['n']) && count(next().n, 100) && next().n > old().n;
+        allow delete: if me() == uid;
+      }
     }
 
     // 隊伍：uids 第一位是隊長；who 是每個人這週和上週各來幾天

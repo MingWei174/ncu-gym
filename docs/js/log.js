@@ -18,7 +18,7 @@ export function Moves({ st, s, part, pen }) {
   const by = new Map(); s.sets.forEach((x, i) => { if (!part || EX[x.ex]?.main === part) by.set(x.ex, [...(by.get(x.ex) || []), i]); });
   return html`<ul class="moves">${[...by].map(([ex, ids]) => { const e = EX[ex], kg = C.volume(st, { start: s.start, sets: ids.map(i => s.sets[i]) }, true); return html`<li key=${ex}>
       <i style=${`--c:${HALL[e?.main]?.[1] || '#9AA0B2'}`} aria-hidden="true">${{ arms: '臂', core: '核', cardio: '心' }[e?.main] || MUSCLES[e?.main] || '？'}</i><p><b>${e?.name || '已刪除的動作'}</b> <small class="num">${ids.length} 組${kg ? `，${num(kg)} 公斤` : ''}</small></p>${e && html`<button class="set more" aria-label=${`${e.name}多記一組`} onClick=${() => pen({ day: C.ymd(s.start), ex, start: s.start })}>＋</button>`}
-      <div>${ids.map(i => { const t = C.setText(st, { ...s.sets[i], start: s.start }); return html`<button class="set num" aria-label=${`修改 ${e?.name || ''} ${t}`} onClick=${() => pen({ at: [s.start, i] })}>${t}</button>`; })}</div></li>`; })}</ul>`;
+      <div>${ids.map(i => { const t = C.setText(st, { ...s.sets[i], start: s.start }); return html`<button class="set num" aria-label=${`修改 ${e?.name || ''} ${t}`} onClick=${() => pen({ at: [s.start, i] })}>${t}${s.sets[i].rir != null && html`<small>剩 ${s.sets[i].rir > 3 ? '4+' : s.sets[i].rir}</small>`}</button>`; })}</div></li>`; })}</ul>`;
 }
 // 一整天。list 是那天的每一次訓練
 export function Day({ st, up, say, d, list, part, pen, title = dayText(d) }) {

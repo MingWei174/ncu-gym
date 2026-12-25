@@ -306,6 +306,9 @@ test('外面來的營養資料：缺欄位、亂填、太大都擋掉', () => {
   for (const d of [null, {}, { product: { nutriments: {} } }, { product: { product_name: 'x', nutriments: { 'energy-kcal_100g': 99999, proteins_100g: 1 } } }]) assert.equal(C.readProduct(d), null);
   assert.deepEqual(C.readMeal('[{"name":"滷雞腿","grams":120,"kcal":240,"protein":25,"fat":15,"carbs":2},{"name":"","kcal":1,"protein":1},{"name":"壞的","kcal":"abc","protein":1},{"name":"負的","kcal":-5,"protein":1}]'), [{ name: '滷雞腿', g: 120, k: 240, p: 25, f: 15, c: 2 }]);
   assert.throws(() => C.readMeal('不是 JSON'));
+  // 營養標示：讀錯欄（三大營養素跟熱量對不起來）要提醒，空的當沒讀到
+  const tag = x => C.readLabel(JSON.stringify({ name: '洋芋片', size: 30, count: 3, kcal: 160, protein: 1.8, fat: 9.6, carbs: 16.5, ...x }));
+  assert.deepEqual(tag(), { name: '洋芋片', size: 30, n: 3, k: 160, p: 1.8, f: 9.6, c: 16.5, off: false }); assert.equal(tag({ kcal: 533 }).off, true); assert.equal(tag({ kcal: 0, protein: 0, fat: 0, carbs: 0 }), null); assert.equal(tag({ kcal: 'x' }), null); assert.equal(tag({ count: 0 }).n, 1);
 });
 
 test('條碼：模糊、雜訊、陰影都讀得出來，亂的不會讀出假號碼', () => {
@@ -444,4 +447,38 @@ test('手寫的身體數值表：前測後測分成兩次，% 換成公斤，亂
   assert.deepEqual(C.readBody(JSON.stringify([row({ weight: 9999 }), row({})]), now), []); assert.equal(C.readBody('{}').length, 0);
   const st = C.fresh(); C.putBody(st, [{ date: '2026-12-15', kg: 70, smm: 30, waist: 80 }]); C.putBody(st, [{ date: '2026-12-15', kg: 71, smm: null, hip: 95 }, { date: '2026-09-15', kg: 72 }]);
   assert.deepEqual(st.inbody.map(i => [i.date, i.kg, i.smm, i.waist, i.hip]), [['2026-09-15', 72, null, undefined, undefined], ['2026-12-15', 71, 30, 80, 95]]); assert.equal(C.readBackup(JSON.stringify(st)).inbody[1].waist, 80); assert.deepEqual(C.bodyLines(st).map(x => x.k), ['kg', 'smm', 'waist', 'hip']);
+});
+
+test('還能再做幾下：太輕鬆就加快、讀回來不會掉、報告數得到', () => {
+  const go = (rirs, reps, kg = 40, ex = 'dbbench') => C.suggest(st({ sessions: [ses(0, rirs.map(rir => ({ ...set(ex, kg, reps), ...(rir != null && { rir }) })))] }), ex), { hi } = C.target(st(), 'dbbench');
+  assert.equal(go([null, null], hi).kg, 41); assert.equal(go([3, 4], hi).kg, 42); assert.equal(go([4, 1], hi).kg, 41);
+  assert.equal(go([1, 4], hi - 3).reps, hi - 1); assert.equal(go([1, 1], hi - 3).reps, hi - 2);
+  assert.ok(go([4, 4], C.target(st(), 'latpull').hi, 40, 'latpull').kg > go([1, 1], C.target(st(), 'latpull').hi, 40, 'latpull').kg);
+  const back = C.readBackup(JSON.stringify(st({ sessions: [ses(0, [{ ...set('bench'), rir: 0 }, { ...set('bench'), rir: 9 }, set('bench')])] }))).sessions[0].sets;
+  assert.deepEqual(back.map(x => x.rir), [0, undefined, undefined]); assert.deepEqual(C.hard([{ rir: 0 }, { rir: 4 }, {}]), { n: 1, all: 2 });
+});
+
+test('熱身組：越來越重、不超過正式組、練過同部位就不用', () => {
+  const w = (id, kg, sets = []) => C.warmup(st({ active: { start: MON, sets } }), id, kg);
+  assert.deepEqual(w('bench', 60), [{ kg: 25, reps: 8 }, { kg: 35, reps: 5 }, { kg: 47.5, reps: 3 }]); assert.deepEqual(w('bench', 20), []); assert.deepEqual(w('bench', 30), [{ kg: 20, reps: 8 }, { kg: 25, reps: 3 }]);
+  assert.deepEqual(w('lateral', 6), [{ kg: 4, reps: 6 }]); assert.deepEqual(w('bench', 60, [set('dbbench')]), []); assert.deepEqual(w('plank', 0), []);
+  for (const x of w('asspull', 30)) assert.ok(x.kg > 30 && x.kg < 65);
+  for (const e of LIST) for (const kg of [5, 12, 40, 100]) { const l = w(e.id, kg).map(x => x.kg); assert.equal(new Set(l).size, l.length, e.id); }
+});
+
+test('聊天：壞資料丟掉、約的時間誰能答應、一起練過要兩邊那天都有練', () => {
+  const at = '2026-12-14T18:00', m = (u, t, k, v) => ({ u, t, k, v }), chat = [m('a', 1, 'meet', `${at}|中大運動中心`), m('a', 2, 'yes', '1')];
+  assert.equal(C.meetsIn(chat)[0].state, 'ask', '自己不能答應自己約的'); chat.push(m('b', 3, 'yes', '1')); assert.deepEqual(C.meetsIn(chat), [{ id: '1', by: 'a', at, place: '中大運動中心', state: 'yes' }]); assert.equal(C.meetsIn([...chat, m('a', 4, 'no', '1'), m('b', 5, 'yes', '1')])[0].state, 'no', '取消了就不能再答應');
+  assert.deepEqual(C.readChat([null, 5, { k: 'x', v: 'a', t: 1 }, { k: 'text', v: 5, t: 1 }, { k: 'text', v: 'a' }, m('a', 1, 'text', 'x'.repeat(300))]).map(x => x.v.length), [200]); assert.deepEqual(C.meetsIn([m('a', 1, 'meet', '昨天|家')]), []);
+  const now = MON + 5 * 36e5, p = { id: 'a_b', uids: ['a', 'b'], log: chat.map(x => ({ ...x, t: x.t + 1.7e12, v: x.v === '1' ? String(1.7e12 + 1) : x.v })) }, pal = { uid: 'b', name: '小美', didAt: MON + 36e5 }, s = st({ sessions: [ses(0, [set('bench')])] });
+  const r = C.meetUp(s, [p], [pal], now); assert.deepEqual(r.days, ['2026-12-14']); assert.equal(Object.values(r.add)[0].name, '小美'); assert.deepEqual(C.meetUp(s, [p], [{ ...pal, didAt: MON - C.DAY }], now).days, []); assert.deepEqual(C.meetUp(st(), [p], [pal], now).days, []);
+  Object.assign(s.meets, r.add); s.paired['2026-12-14'] = 1; assert.equal(C.meetUp(s, [p], [pal], now), null, '記過就不用再改'); assert.equal(C.nextMeets(s, MON - 36e5).length, 1); assert.equal(C.nextMeets(s, now).length, 0);
+  assert.equal(C.unread(st({ read: { a_b: 1.7e12 + 1 } }), p, 'a'), 1); const back = C.readBackup(JSON.stringify({ ...s, read: { a_b: 5, '<b>': 1 }, visits: { '2026-12-14': 1, x: 1 }, lead: 'pet' })); assert.deepEqual([back.meets, back.paired, back.read, back.visits, back.lead], [s.meets, s.paired, { a_b: 5 }, { '2026-12-14': 1 }, 'pet']);
+});
+
+test('參觀小鎮：包起來再打開一樣，別人亂塞的東西畫不出來就丟掉', async () => {
+  const { pack, unpack } = await import('../docs/js/guest.js'), R = await import('../docs/js/rewards.js'), s = C.settle(st({ sessions: times(20, i => ses(-i * 2, times(5, () => set(['bench', 'squat', 'latpull'][i % 3])))), own: { camp: 900, wheel: 9800 }, steps: { '2026-12-01': 9000, '2026-11-01': 4000 }, met: { egg: '2026-12-01' } }));
+  const z = pack(s, R.rewards(s)), g = unpack(z); assert.ok(z.length < 3000, String(z.length)); assert.deepEqual(g.list.map(b => [b.part, b.lv, b.at]), C.town(s).map(b => [b.part, b.lv, b.at])); assert.deepEqual(g.decos.map(b => b.deco), ['camp']); assert.deepEqual(g.land, ['wheel']); assert.equal(g.garden.n, 13); assert.ok(!/2026-12-14|kg|60/.test(z), '沒有日期和重量');
+  for (const bad of ['', 'x', '{}', '[]', '{"v":2}']) assert.equal(unpack(bad), null); const w = unpack(JSON.stringify({ v: 1, list: [['chest', 1, 0], ['chest', 1, 0], ['<b>', 1, 1], ['back', 99, 2], ['legs', 1, 1e9], 5], decos: [['camp', 0], ['wheel', 5]], open: [['taipei101', 0, 0], ['taipei101', -6, -4], ['jiufen', -6, -4], ['nope', 1, 1]], bed: [['2026-12', 1e9]], crew: ['egg', 'zzz'], theme: '<x>' }));
+  assert.equal(w.list.length, 1); assert.equal(w.decos.length, 0); assert.deepEqual(w.marks, ['taipei101']); assert.equal(w.garden.n, 0); assert.deepEqual(w.crew, ['egg']); assert.equal(w.theme, '');
 });
