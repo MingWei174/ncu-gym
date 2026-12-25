@@ -13,7 +13,7 @@ const round = (n, k = 1) => +(Math.round(n / k) * k).toFixed(2);
 const sum = a => a.reduce((x, y) => x + y, 0);
 
 export const fresh = () => ({
-  v: 1, name: '', goal: 'muscle', days: 2, minutes: 60, exp: 0, focus: '', perKg: 1.6, gym: 'ncu', since: Date.now(),
+  v: 1, name: '', goal: 'muscle', days: 2, minutes: 60, exp: 0, focus: '', perKg: 1.6, fat: '', gym: 'ncu', since: Date.now(),
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
@@ -66,6 +66,12 @@ export function history(st, ex) {
   return Object.entries(by).map(([d, v]) => ({ d, v: Math.round(v * 10) / 10 }));
 }
 export const lifts = st => { const n = {}; for (const s of all(st)) for (const id of new Set(s.sets.map(x => x.ex))) if (EX[id]) n[id] = (n[id] || 0) + 1; return Object.keys(n).filter(id => n[id] > 1).sort((a, b) => n[b] - n[a]); };
+// 這次訓練裡進步最多的動作，跟以前最好的那一組比。第一次做的不算，沒有破就是 null
+export function topPr(st, s) {
+  const bw = weightAt(st, s.start), top = sets => sets.reduce((a, b) => (!a || strength(b, bw) > strength(a, bw) ? b : a), null), old = all(st).filter(x => x.start < s.start).flatMap(x => x.sets); let win = null;
+  for (const id of new Set(s.sets.map(x => x.ex))) { const was = EX[id] && top(old.filter(x => x.ex === id)), now = top(s.sets.filter(x => x.ex === id)), up = was ? strength(now, bw) / strength(was, bw) - 1 : 0; if (up > .001 && up > (win?.up || 0)) win = { id, was, now, up }; }
+  return win;
+}
 export const best = (st, ex) => Math.max(0, ...setsOf(st, ex).map(s => strength(s, weightAt(st, s.start))));
 
 // ---------- 經驗值 ----------
@@ -806,7 +812,7 @@ export function readBackup(text) {
   const d = JSON.parse(text), st = fresh(), n = (x, lo, hi) => { x = x == null || x === '' ? NaN : Number(x); return x >= lo && x <= hi ? x : null; }, s = (x, k = 40) => String(x ?? '').slice(0, k);
   if (d?.v !== 1 || !Array.isArray(d.sessions)) throw new Error('這不是這個 app 的備份檔');
   st.name = s(d.name, 12); st.goal = GOALS[d.goal] ? d.goal : 'muscle'; st.days = n(d.days, 1, 6) || 2; st.minutes = n(d.minutes, 20, 180) || 60; st.exp = d.exp ? 1 : 0;
-  st.focus = MUSCLES[d.focus] ? d.focus : ''; st.perKg = n(d.perKg, 1, 2.4) || 1.6; st.since = n(d.since, 0, 9e12) || Date.now();
+  st.focus = MUSCLES[d.focus] ? d.focus : ''; st.fat = ['m', 'f'].includes(d.fat) ? d.fat : ''; st.perKg = n(d.perKg, 1, 2.4) || 1.6; st.since = n(d.since, 0, 9e12) || Date.now();
   for (const [id, g] of Object.entries(d.gyms || {})) if (/^\w{1,24}$/.test(id)) st.gyms[id] = { name: s(g.name, 20) || '健身房', equip: (g.equip || []).filter(k => EQUIP[k]), crowd: id === 'ncu', limit: n(g.limit, 0, 300) || 0, ok: !!g.ok, ...(Array.isArray(g.adds) && { adds: g.adds.map(Number).filter(x => x > 0 && x <= 10).slice(0, 2) }) };
   st.gym = st.gyms[d.gym] ? d.gym : 'ncu';
   st.custom = (d.custom || []).filter(c => /^c\w{1,24}$/.test(c.id) && MUSCLES[c.main] && ['kg', 'db', 'bw', 'sec', 'min'].includes(c.load)).map(c => ({ id: c.id, name: s(c.name, 20), main: c.main, load: c.load }));

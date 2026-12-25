@@ -7,7 +7,7 @@ import { GOODS } from './goods.js';
 import { garden, squad } from './life.js';
 import { drawn, EVENTS, mine, spent } from './prize.js';
 import { TITLES } from './titles.js';
-import { ITEMS, outfit } from './wear.js';
+import { breed, ITEMS, outfit } from './wear.js';
 
 // 一天最多算 20 組，免得為了金幣硬練。step、link：連打的魔王每打掉三分之一、打倒一隻（phase、boss 是以前一週一隻的時候）；steps：每 1,000 步，一天最多算 10,000 步
 export const WAGE = { start: 200, set: 2, cap: 20, day: 20, protein: 20, quest: 30, phase: 20, boss: 80, step: 10, link: 30, team: 100, steps: 1, diary: 5, visit: 10, pair: 60 };
@@ -231,6 +231,9 @@ export function wear(st, who, v) {
   st.wear[who][i.slot] = outfit(who, st.wear[who])[i.slot] === v ? '' : v;
   if (i.slot === 'dog') delete st.wear[who].neck;   // 換一隻狗，先戴牠自己的項圈
 }
+// 換誰代表你：'me' 是果果，其他是夥伴的代號。地圖左上角、好友看到的、排行榜、貼圖、動畫的主角都是牠；背景跟著你，不用換
+export const facing = st => (st.lead ? breed(st.wear.pet) : 'me');
+export function face(st, id) { if (id !== 'me' && !owns(st, id)) return; st.lead = id === 'me' ? '' : 'pet'; if (id !== 'me' && breed(st.wear.pet) !== id) wear(st, 'pet', `${id}.0`); }
 // 以前用松果解鎖的裝備，換成一樣的衣服
 export const oldGear = cones => Object.fromEntries([[3, 'hat', 'band.0'], [8, 'wrist', 'wraps.0'], [15, 'waist', 'belt.0'], [25, 'back', 'cape.0']].filter(g => cones >= g[0]).map(g => [g[1], g[2]]));
 // 這次之後多了什麼：練完的戰報用

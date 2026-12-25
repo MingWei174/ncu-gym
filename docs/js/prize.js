@@ -40,6 +40,8 @@ export const onNow = (now = Date.now()) => RUNS.find(e => e.from <= ymd(now) && 
 export const coming = (now = Date.now()) => RUNS.filter(e => e.from > ymd(now));
 export const size = ev => ev.rows.reduce((n, r) => n + r[2].length, 0);
 export const gradeOf = (ev, id) => ev.rows.find(r => r[2].includes(id))?.[0] || '';
+// 每一箱都講清楚是哪一年的：同一個節日，明年的獎不一定一樣
+export const titled = ev => `${ev.from.slice(0, 4)} ${ev.name}`;
 export const gradeName = gr => ({ S: '隱藏賞', last: '最後賞' }[gr] || (gr ? `${gr} 賞` : ''));
 const boxOf = key => (key.startsWith('pine') ? pine(+new Date(`20${key.slice(4, 6)}-${key.slice(6)}-15T12:00`)) : RUNS.find(e => e.key === key));
 

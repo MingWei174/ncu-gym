@@ -57,13 +57,13 @@ function World({ st, globe, wks, soc, go }) {
       : soc.mine ? html`<p>${globe?.bad ? '連不上世界魔王。資料庫的安全規則可能還沒更新，或現在沒有網路。' : '正在看大家打到哪裡…'}</p>` : html`<p>所有用健好就瘦的人一起打同一隻。要登入，才知道大家打到哪裡。</p><button class="btn" onClick=${() => go('friends')}>去登入</button>`}
     <h3>你這週打了 <b class="num">${mine}</b> 下</h3><p class="soft">練一天 ${C.SWING.day} 下（最多 5 天，現在 ${w.visits} 天）、蛋白質吃夠一天 ${C.SWING.food} 下（${w.protein} 天）、每走 7,000 步 ${C.SWING.walk} 下（最多 12 下）。不比重量，一週最多 100 下。${mine < C.LEAST ? `打滿 ${C.LEAST} 下就分得到寶箱。` : '每打完一個階段，你就多一個星光箱。'}</p></section>`;
 }
-export function Arena({ st, up, say, g, rw, look, go, soc, globe, wks }) {
+export function Arena({ st, up, say, g, rw, look, go, soc, globe, wks, film }) {
   const wk = C.monday(Date.now()), b = C.boss(st, wk), all = rw.f.foes, key = C.ymd(wk), team = soc.team, big = team?.uids.length > 1 && C.teamBoss(team.who, key), beat = won(st), every = [...FOES, ...GIANTS, ...WORLDS], got = f => all.has(f.id) || beat.has(f.id) || worldly(st).has(f.id);
   return html`<section><div class="row between"><h2>${b.name}</h2><span class="tag" style=${`--c:${HALL[b.weak][1]}`}>弱點：${MUSCLES[b.weak]}</span></div><p>${b.note}</p><blockquote class="quote foe"><b>${b.name}</b>${b.left ? b.say : '……你們贏了。下週再來。'}</blockquote>
       <${Hp} b=${b} /><p class="num">${b.left ? html`打了 <b>${num(b.hit)}</b>，還剩 <b>${num(b.left)}</b>。${left(wk)}。` : '這週的五隻都打倒了。'}</p>
       ${b.list.length > 1 && html`<${Chain} b=${b} />`}<p class="soft">打倒一隻，下一隻馬上出來，一週最多五隻。每隻掉一個寶箱、${WAGE.link + WAGE.step * 2} 金幣和 ${BONUS.boss} 顆鑽石。</p>
       <button class="btn big" onClick=${() => go('train')}>${b.left ? `去練，練${MUSCLES[b.weak]}更痛` : '去練'}</button></section>
-    <${Chests} st=${st} up=${up} say=${say} g=${g} />
+    <${Chests} st=${st} up=${up} say=${say} g=${g} film=${film} />
     <${World} st=${st} globe=${globe} wks=${wks} soc=${soc} go=${go} />
     <section><h2>隊伍魔王</h2>${big ? html`<${Fight} b=${big} unit=" 擊" note=${`「${big.say}」一人來一天打一下，每人每週最多三下${big.all ? '；全員到齊，多打一下' : '，全員都來過再多一下'}。`} />` : html`<div class="row"><${Foe} id=${C.teamBoss({}, key).id} size=${92} /><p>兩個人以上組隊，才打得到${C.teamBoss({}, key).name}。比有沒有來，不比舉多重。打贏掉一個金箱。</p></div>`}<button class="btn alt" onClick=${() => go('friends')}>${team ? '看隊伍' : '去組隊'}</button></section>
     <section><h2>這週的傷害</h2>${Object.entries(SRC).map(([k, [icon, name, how]]) => html`<div class="src" key=${k}><${Icon} n=${icon} size=${22} /><p><b>${name}</b><small>${how}</small></p><b class="num">${num(b.list.reduce((n, f) => n + f.by[k], 0))}</b></div>`)}<p class="soft">${b.first ? '第一週的血量是固定的，之後會照你最近四週的平均算。' : `前三隻的血量加起來，是你最近幾週平均訓練量的 1.15 倍${st.easy[wk] ? '，考試週減半' : ''}。`}照平常的量練，一週大約打倒三隻；多練的那幾天就去打第四、第五隻。</p></section>

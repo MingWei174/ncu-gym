@@ -7,7 +7,7 @@ import { GALA } from './gala.js';
 import { MORE } from './more.js';
 import { bust, fade, POSES, poseId } from './poses.js';
 
-export const SLOTS = { dog: '哪隻狗', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後', bg: '背景', stick: '貼圖' };
+export const SLOTS = { dog: '角色', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後', bg: '背景', stick: '貼圖' };
 const GOLD = '#F2B632'; export const H = (f, ...a) => G(f.A.head, ...a), R = (f, ...a) => G(f.A.root, ...a), dogs = f => f.A.kind === 'dog', S0 = { skip: 0 };
 // 頭上某個高度那一圈有多大
 const girth = (f, y, k = 1) => { const [a, b, c] = f.A.hs, s = Math.sqrt(Math.max(.05, 1 - (y / b) ** 2)) * k; return [a * s, c * s]; };

@@ -105,11 +105,27 @@ test('角色：只練胸就只有胸變大，體脂不影響', () => {
   assert.ok(c.arms > c.legs + .3, 'InBody 部位發達率逐部位對應');
 });
 
-test('魔王血量 = 最近 4 個有練的週平均 ×1.15（改版前 ×1.05），停練不懲罰', () => {
+test('步數：從剪貼簿的文字、截圖讀出來的資料裡挑合理的', () => {
+  for (const [t, n] of [['8421', 8421], ['今天 12,345 步', 12345], ['8,421 步，5.9 公里，312 大卡', 8421], ['沒有數字', 0], ['', 0], ['1234567', 0], ['7.5', 0]]) assert.equal(C.readSteps(t), n, t);
+  const now = +new Date('2026-12-25T12:00'); assert.deepEqual(C.readDays(JSON.stringify([{ date: '2026-12-24', n: 5000 }, { date: '2026-12-25', n: 8000.4 }, { date: '2026-12-26', n: 9 }, { date: '2025-01-01', n: 9000 }, { date: '昨天', n: 1 }, { date: '2026-12-23', n: 9e9 }, null]), now), [{ d: '2026-12-25', n: 8000 }, { d: '2026-12-24', n: 5000 }]);
+});
+
+test('世界魔王：比有沒有來不比重量，三個階段，血量照上週的人數', () => {
+  const s = st({ sessions: [0, 1, 2].map(d => ses(d, [set('bench', 200, 10)])), steps: { '2026-12-15': 9000, '2026-12-16': 9000 } }), wk = C.monday(MON); assert.equal(C.swing(s, wk), 3 * 12 + 2 * 2); assert.equal(C.swing(st(), wk), 0);
+  const a = C.worldBoss('2026-12-28', { n: 70, who: 2 }, { who: 1 }); assert.deepEqual([a.hp, a.lv, a.left, a.who], [30, 2, 20, 2]); const b = C.worldBoss('2026-12-28', { n: 900, who: 9 }, { who: 4 }); assert.deepEqual([b.lv, b.left], [3, 0]); assert.equal(C.worldBoss('2026-12-28', null, null).left, 30, '沒有人打過也不會除以零');
+  assert.equal(C.worldBoss('2026-12-28').id, 'mam'); assert.notEqual(C.worldBoss('2027-01-04').id, 'mam'); assert.ok(C.worldBoss('2026-12-21').id);
+});
+
+test('魔王：一週五隻連著打，前三隻的血剛好是最近 4 週平均 ×1.15；改版前一週一隻、×1.05', () => {
   const v = times(10, () => set('bench', 50, 10)), wk = C.monday(MON + 28 * C.DAY);
   const b = C.boss(st({ sessions: [ses(0, v), ses(7, v)] }), wk);
-  assert.equal(b.hp, 5800); assert.equal(b.left, 5800); assert.equal(C.boss(st({ sessions: [ses(0, v)] }), C.monday(MON + 7 * C.DAY)).hp, 5300, '改版前打贏的不能因為血變厚就變成輸');
-  assert.equal(C.boss(st(), wk).hp, 3000);
+  assert.deepEqual(b.list.map(f => f.hp), [1510, 1910, 2380, 3020, 3770]); assert.deepEqual([b.no, b.won, b.left, b.id], [1, 0, 1510, C.lineup(wk)[0].id]);
+  const now = n => C.boss(st({ sessions: [ses(0, v), ses(7, v), ses(28, times(n, () => set('squat', 50, 10)))] }), wk), part = now(2), some = now(10), all = now(60);
+  assert.equal(part.won, 0); assert.equal(part.left, part.hp - part.hit); assert.ok(some.won >= 1 && some.won < 5 && some.list[some.won].hit > 0, '多出來的傷害接著打下一隻'); assert.ok(some.list.reduce((n, f) => n + f.hit, 0) >= 5000);
+  assert.deepEqual([all.won, all.no, all.left], [5, 5, 0]); assert.ok(all.list.some(f => f.weak === 'legs' ? f.by.weak > 0 : false) === all.list.some(f => f.weak === 'legs'), '打到弱點的那隻才多五成');
+  for (let i = 0, w = wk; i < 24; i++, w = C.monday(w + 7.5 * C.DAY)) { const l = C.lineup(w); assert.equal(new Set(l.map(f => f.id)).size, 5); assert.equal(new Set(l.map(f => f.weak)).size, 5, '同一週的弱點都不一樣'); }
+  assert.equal(C.boss(st({ sessions: [ses(-7, v)] }), C.monday(MON)).hp, 5300, '改版前打贏的不能因為血變厚就變成輸');
+  assert.equal(C.boss(st(), wk).hp, 780);
   assert.equal(C.boss(st({ sessions: [ses(0, times(8, () => set('bench', 50, 10)))] }), C.monday(MON)).left, 0);
 });
 

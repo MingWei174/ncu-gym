@@ -4,6 +4,7 @@ import * as C from './core.js';
 import { EX, HALL, LIST, MUSCLES, STACK } from './data.js';
 import { short, dayText } from './log.js';
 import { House, nameOf } from './map.js';
+import { sfx } from './sound.js';
 import { DEAF, Icon, listen, Sheet, vibrate, Voice } from './ui.js';
 
 export const stepOf = e => (STACK.includes(e.equip) ? 5 : { kg: 2.5, db: 1, bw: 2.5, as: 5 }[e.load]);
@@ -49,7 +50,7 @@ export function Pad({ st, up, say, crowd, init = {}, onMeal, onTell, onMore, onC
     if (at) { if (JSON.stringify(C.setAt(st, at)) !== was.current) return say('這一組剛剛在別的地方改過，關掉重開一次'); up(s => { C.fixSet(s, at, x, day); }); vibrate(30); say(`改好了：${e.name} ${text}${day === C.ymd(at[0]) ? '' : `，換到 ${short(day)}`}`); return leave(); }
     const old = C.best(st, ex), pr = old && C.strength(x, C.weightAt(st, +new Date(day + 'T12:00'))) > old * 1.001;
     up(s => { C.addSet(s, day, x, { start: C.ymd(init.start || 0) === day ? init.start : undefined, crowd: ncu ? crowd.n ?? null : null, quiet: !!(ncu && crowd.quiet) }); });
-    vibrate(30); put({ typed: false, rir: null }); setPop(k => k + 1); say(pr ? `新紀錄！${e.name} ${text}` : `${day === today ? '記好了' : `記到 ${short(day)} 了`}：${text}`);
+    vibrate(30); sfx(pr ? 'pr' : 'set'); put({ typed: false, rir: null }); setPop(k => k + 1); say(pr ? `新紀錄！${e.name} ${text}` : `${day === today ? '記好了' : `記到 ${short(day)} 了`}：${text}`);
   };
   const drop = () => { if (!confirm(`刪掉這一組？${e.name} ${C.setText(st, { ...C.setAt(st, at), start: at[0] })}`)) return; up(s => { C.fixSet(s, at, null); }); say('刪掉了'); leave(); };
   const hear = async () => { setEar(true); try { const said = await listen(), got = said.map(C.parseSet).find(Boolean); if (!got) return say(`聽到「${said[0]}」，沒聽懂。這樣說：60 公斤 8 下`); const kg = got.kg ?? (+v.kg || 0), reps = got.reps ?? +v.reps; put({ kg: String(kg), reps: String(reps) }); if (got.reps != null) save(kg, reps); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };

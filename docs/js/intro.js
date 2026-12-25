@@ -1,30 +1,33 @@
-// 開場動畫：第一次打開才播，之後點鎮口的招牌可以再看一次。沒有影片檔，全部當場畫，用到才下載
+// 動畫的放映機，還有開場那一段。第一次打開會播，之後點鎮口的招牌、或到圖鑑的「動畫」可以再看。其他段在 films.js
+// 沒有影片檔，全部當場畫，用到才下載；配樂在 sound.js，秒數要對著這裡的分鏡
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { drawCrew } from './crew.js';
 import { drawDoll } from './doll.js';
 import { ready } from './figure.js';
 import { drawFoe } from './foes.js';
 import { glow, rays, rgba, rnd, starry, TAU } from './fx.js';
-import { vibrate } from './ui.js';
+import { loud, score, setSound, sounding, wake } from './sound.js';
+import { Icon, vibrate } from './ui.js';
 
-const { sin, cos, PI, min, max, floor } = Math, lim = (v, a = 0, b = 1) => min(b, max(a, v)), out = k => 1 - (1 - lim(k)) ** 3, spring = k => { k = lim(k); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; }, seg = (t, a, b) => lim((t - a) / (b - a));
+const { sin, cos, PI, min, max, floor } = Math;
+export const lim = (v, a = 0, b = 1) => min(b, max(a, v)), out = k => 1 - (1 - lim(k)) ** 3, spring = k => { k = lim(k); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; }, seg = (t, a, b) => lim((t - a) / (b - a));
 export const LONG = 9.4;   // 整段幾秒
-const INK = '#2B1C38', BODY = { chest: .55, back: .55, legs: .45, shoulder: .55, arms: .6, core: .5 };
+export const INK = '#2B1C38', BODY = { chest: .55, back: .55, legs: .45, shoulder: .55, arms: .6, core: .5 };
 // 集中線：從畫面邊緣往中心收，每秒換 14 次，像手繪的
-function focus(x, W, H, cx, cy, t, col, n = 70, r0 = .3) { const s = floor(t * 14), R = Math.hypot(W, H); x.fillStyle = col; x.beginPath(); for (let i = 0; i < n; i++) { const a = (i + rnd(i + s * 7)) / n * TAU, w = .006 + rnd(i * 3 + s) * .022, r = R * (r0 + rnd(i * 5 + s) * .16); x.moveTo(cx + cos(a) * r, cy + sin(a) * r); x.lineTo(cx + cos(a - w) * R, cy + sin(a - w) * R); x.lineTo(cx + cos(a + w) * R, cy + sin(a + w) * R); } x.fill(); }
+export function focus(x, W, H, cx, cy, t, col, n = 70, r0 = .3) { const s = floor(t * 14), R = Math.hypot(W, H); x.fillStyle = col; x.beginPath(); for (let i = 0; i < n; i++) { const a = (i + rnd(i + s * 7)) / n * TAU, w = .006 + rnd(i * 3 + s) * .022, r = R * (r0 + rnd(i * 5 + s) * .16); x.moveTo(cx + cos(a) * r, cy + sin(a) * r); x.lineTo(cx + cos(a - w) * R, cy + sin(a - w) * R); x.lineTo(cx + cos(a + w) * R, cy + sin(a + w) * R); } x.fill(); }
 // 橫的速度線
-function dash(x, W, H, t, col, n = 34, v = 5) { x.fillStyle = col; for (let i = 0; i < n; i++) { const L = W * (.2 + rnd(i) * .6), X = W * 1.4 - ((t * v * (.6 + rnd(i + 3)) + rnd(i + 7) * 3) % 1.9) * W * 1.25, y = rnd(i + 11) * H, h = 1.5 + rnd(i + 5) * H * .008; x.beginPath(); x.moveTo(X, y); x.lineTo(X + L, y - h); x.lineTo(X + L, y + h); x.fill(); } }
-function dots(x, X, Y, w, h, s, col) { x.fillStyle = col; for (let j = 0; j * s < h + s; j++) for (let i = 0; i * s < w + s; i++) { const r = s * .42 * (1 - j * s / h); if (r > .4) { x.beginPath(); x.arc(X + (i + (j % 2) / 2) * s, Y + j * s * .86, r, 0, 7); x.fill(); } } }
+export function dash(x, W, H, t, col, n = 34, v = 5) { x.fillStyle = col; for (let i = 0; i < n; i++) { const L = W * (.2 + rnd(i) * .6), X = W * 1.4 - ((t * v * (.6 + rnd(i + 3)) + rnd(i + 7) * 3) % 1.9) * W * 1.25, y = rnd(i + 11) * H, h = 1.5 + rnd(i + 5) * H * .008; x.beginPath(); x.moveTo(X, y); x.lineTo(X + L, y - h); x.lineTo(X + L, y + h); x.fill(); } }
+export function dots(x, X, Y, w, h, s, col) { x.fillStyle = col; for (let j = 0; j * s < h + s; j++) for (let i = 0; i * s < w + s; i++) { const r = s * .42 * (1 - j * s / h); if (r > .4) { x.beginPath(); x.arc(X + (i + (j % 2) / 2) * s, Y + j * s * .86, r, 0, 7); x.fill(); } } }
 // 角色照手繪動畫的「一拍二」：一秒只換 12 張，背景照樣順順地動。看起來更像動畫，手機也輕鬆很多
 const cels = new Map();
-function cel(x, key, X, Y, h, t, draw) {
+export function cel(x, key, X, Y, h, t, draw) {
   const m = x.getTransform(), n = floor(t * 12); let c = cels.get(key);
   if (!c || c.n !== n || c.h < h * .7) { const k = Math.hypot(m.a, m.b); c = { n, h, cv: c?.cv || document.createElement('canvas') }; c.cv.width = Math.ceil(h * 1.5 * k); c.cv.height = Math.ceil(h * 1.2 * k); const p = c.cv.getContext('2d'); p.scale(k, k); draw(p, h * .75, h * 1.05, h, n / 12); cels.set(key, c); }
   x.drawImage(c.cv, X - h * .75, Y - h * 1.05, h * 1.5, h * 1.2);
 }
-const pup = (x, id, pose, X, Y, h, t, turn, toon = .05) => cel(x, `${id}-${pose}`, X, Y, h, t, (p, a, b, s, q) => drawDoll(p, { who: 'pet', wear: { dog: `${id}.0` }, pose }, a, b, s, { t: q, turn, toon })), hero = (x, me, pose, X, Y, h, t, turn, toon = .045) => cel(x, `me-${pose}-${turn}`, X, Y, h, t, (p, a, b, s, q) => drawDoll(p, { ...me, pose }, a, b, s, { t: q, turn, toon })), mini = (x, id, act, X, Y, h, t, turn) => cel(x, `c-${id}-${act}`, X, Y, h, t, (p, a, b, s, q) => drawCrew(p, id, a, b, s, { t: q, act, turn, toon: .07 }));
+export const pup = (x, id, pose, X, Y, h, t, turn, toon = .05) => cel(x, `${id}-${pose}`, X, Y, h, t, (p, a, b, s, q) => drawDoll(p, { who: 'pet', wear: { dog: `${id}.0` }, pose }, a, b, s, { t: q, turn, toon })), hero = (x, me, pose, X, Y, h, t, turn, toon = .045) => cel(x, `me-${pose}-${turn}`, X, Y, h, t, (p, a, b, s, q) => drawDoll(p, { ...me, pose }, a, b, s, { t: q, turn, toon })), mini = (x, id, act, X, Y, h, t, turn) => cel(x, `c-${id}-${act}`, X, Y, h, t, (p, a, b, s, q) => drawCrew(p, id, a, b, s, { t: q, act, turn, toon: .07 }));
 // 描邊的大字。bare：字已經是白的，就不用再包一圈白
-function shout(x, s, X, Y, size, fill, turn = 0, k = 1, bare) { x.save(); x.translate(X, Y); x.rotate(turn); x.scale(k, k); x.font = `700 ${size}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = INK; x.lineWidth = size * (bare ? .2 : .3); x.strokeText(s, 0, 0); if (!bare) { x.strokeStyle = '#FFFFFF'; x.lineWidth = size * .14; x.strokeText(s, 0, 0); } x.fillStyle = fill; x.fillText(s, 0, 0); x.restore(); }
+export function shout(x, s, X, Y, size, fill, turn = 0, k = 1, bare) { x.save(); x.translate(X, Y); x.rotate(turn); x.scale(k, k); x.font = `700 ${size}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = INK; x.lineWidth = size * (bare ? .2 : .3); x.strokeText(s, 0, 0); if (!bare) { x.strokeStyle = '#FFFFFF'; x.lineWidth = size * .14; x.strokeText(s, 0, 0); } x.fillStyle = fill; x.fillText(s, 0, 0); x.restore(); }
 
 // ---- 一：天亮，松鼠鎮的剪影，果果站在山坡上 ----
 function dawn(x, W, H, t, u, me) {
@@ -42,7 +45,7 @@ function dawn(x, W, H, t, u, me) {
 function eyes(x, W, H, t, u, me) {
   const k = spring(t / .3), h = H * .36 * k, y = H * .5, o = t > .52; x.fillStyle = INK; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.moveTo(0, y - h / 2 + 22 * u); x.lineTo(W, y - h / 2 - 22 * u); x.lineTo(W, y + h / 2 - 22 * u); x.lineTo(0, y + h / 2 + 22 * u); x.clip(); const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#F6872E'); g.addColorStop(1, '#FFC23C'); x.fillStyle = g; x.fillRect(0, 0, W, H); dash(x, W, H, t, 'rgba(255,255,255,.55)', 40, 6);
   const z = H * (.63 + t * .04); drawDoll(x, { ...me, pose: 'box' }, W * .5 + (o ? 0 : sin(t * 50) * 1.4), y + z * .1, z, { face: 1, t: .5, blink: o ? 0 : 1, turn: -6, toon: .03 }); x.restore();
-  if (o) { const q = seg(t, .52, .95), s = sin(q * PI); for (const [a, b, r] of [[.33, -.03, 70], [.68, -.045, 52]]) { starry(x, W * a, y + H * b, r * u * s * 1.5, '#FFFFFF', s); glow(x, W * a, y + H * b, 80 * u, '#FFE9A8', s * .8); } } if (t < .1) { x.fillStyle = `rgba(255,255,255,${1 - t * 10})`; x.fillRect(0, 0, W, H); }
+  if (o) { const q = seg(t, .52, .95), s = sin(q * PI); for (const [a, b, r] of [[.36, .045, 70], [.66, .03, 52]]) { starry(x, W * a, y + H * b, r * u * s * 1.5, '#FFFFFF', s); glow(x, W * a, y + H * b, 80 * u, '#FFE9A8', s * .8); } } if (t < .1) { x.fillStyle = `rgba(255,255,255,${1 - t * 10})`; x.fillRect(0, 0, W, H); }
 }
 // ---- 三：夥伴一個一個斜著切進來 ----
 const TEAM = [['iron', '阿鐵', 'coach', '#7A3B9A', '#B07CD8', 14], ['bone', '骨頭', 'dig', '#D98A2B', '#FFC861', 10], ['sis', '壯妹', 'pump', '#1F8E7E', '#6FE3C4', -10], ['egg', '蛋堡', 'slow', '#C9483C', '#FF9A80', 10], ['wood', '小木', 'posy', '#D9558A', '#FFB3CC', -10]];
@@ -87,14 +90,23 @@ function title(x, W, H, t, u, me, crew, logo) {
 export function film(x, W, H, t, { me = { who: 'me', g: BODY, wear: { hat: 'band.0' } }, crew = ['egg', 'boba', 'sushi', 'fruit', 'bento'], logo } = {}) {
   const u = min(W / 390, H / 760); x.save(); if (t < 2.1) dawn(x, W, H, t, u, me); else if (t < 3.15) eyes(x, W, H, t - 2.1, u, me); else if (t < 5.15) team(x, W, H, t - 3.15, u); else if (t < 6.95) clash(x, W, H, t - 5.15, u, me, crew); else title(x, W, H, t - 6.95, u, me, crew, logo); x.restore();
 }
-export default function Intro({ g, onClose }) {
-  const ref = useRef(), [bye, setBye] = useState(false), done = useRef(false), end = () => { if (done.current) return; done.current = true; try { localStorage['gym-intro'] = 1; } catch { /* 存不了就下次再播 */ } setBye(true); setTimeout(onClose, 420); };
+// 放映機。kind：哪一段；data：主角是誰、打倒了誰這些；films.js 的每一段都是 { long 幾秒, buzz 什麼時候震一下, draw(畫布, 寬, 高, 秒, data) }
+const INTRO = { long: LONG, buzz: [[6.27, [20, 30, 60]]], draw: film };
+export default function Film({ kind = 'intro', data = {}, g, onClose }) {
+  const box = useRef(), ref = useRef(), [bye, setBye] = useState(false), [on, setOn] = useState(sounding()), [mute, setMute] = useState(false), done = useRef(false), hush = useRef(null);
+  const end = () => { if (done.current) return; done.current = true; if (kind === 'intro') try { localStorage['gym-intro'] = 1; } catch { /* 存不了就下次再播 */ } hush.current?.(); setBye(true); setTimeout(() => { box.current?.close(); onClose(); }, 380); };
+  const flip = () => { const v = !loud(); setSound(v); setOn(v); if (!v) { hush.current?.(); hush.current = null; } };
   useEffect(() => {
-    const cv = ref.current, x = cv.getContext('2d'), logo = new Image(); let raf, from = 0, ok = false; logo.onload = () => { ok = true; }; logo.src = 'icons/logo.svg'; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, boom = setTimeout(() => vibrate([20, 30, 60]), 6270), body = { ...BODY, ...(g && Object.fromEntries(Object.entries(g).map(([k, v]) => [k, max(v, .4)]))) };
     if (!ready()) { onClose(); return; }   // 畫不出立體的裝置就不播
-    const loop = ms => { from ||= ms; const t = calm ? 8.9 : (ms - from) / 1e3, D = min(devicePixelRatio, 2), W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) { cv.width = Math.round(W * D); cv.height = Math.round(H * D); } x.setTransform(D, 0, 0, D, 0, 0); film(x, W, H, min(t, LONG + 3), { me: { who: 'me', g: body, wear: { hat: 'band.0' } }, logo: ok && logo }); document.getElementById('splash')?.classList.add('bye'); if (calm ? ms - from > 2200 : t > LONG) return end(); raf = requestAnimationFrame(loop); };
-    const key = e => ['Escape', 'Enter', ' '].includes(e.key) && end(); addEventListener('keydown', key);
-    raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); clearTimeout(boom); removeEventListener('keydown', key); };
+    let raf, from = 0, ok = false, gone = false; const cv = ref.current, x = cv.getContext('2d'), logo = new Image(), still = matchMedia('(prefers-reduced-motion: reduce)').matches; box.current.showModal(); cels.clear(); logo.onload = () => { ok = true; }; logo.src = 'icons/logo.svg';
+    const me = { who: 'me', g: { ...BODY, ...(g && Object.fromEntries(Object.entries(g).map(([k, v]) => [k, max(v, .4)]))) }, wear: { hat: 'band.0' } };
+    const play = reel => { const left = [...(reel.buzz || [])]; const loop = ms => {
+      from ||= ms; const t = still ? reel.long - .5 : (ms - from) / 1e3, D = min(devicePixelRatio, 2), W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) { cv.width = Math.round(W * D); cv.height = Math.round(H * D); }
+      x.setTransform(D, 0, 0, D, 0, 0); reel.draw(x, W, H, min(t, reel.long + 3), { me, ...data, logo: ok && logo }); document.getElementById('splash')?.classList.add('bye'); if (!still) { if (!hush.current && sounding() && loud()) hush.current = score(kind, t); while (left[0]?.[0] <= t) vibrate(left.shift()[1]); }
+      if (still ? ms - from > 2200 : t > reel.long) return end(); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); };
+    wake();   // 先把聲音叫醒。從沒碰過畫面的話瀏覽器不准，會等第一次按下去
+    kind === 'intro' ? play(INTRO) : import('./films.js').then(m => !gone && play(m.REELS[kind]), end); const t = setInterval(() => setMute(sounding() && !loud()), 600);
+    return () => { gone = true; cancelAnimationFrame(raf); clearInterval(t); hush.current?.(); };
   }, []);
-  return html`<div class=${`intro ${bye ? 'bye' : ''}`} role="dialog" aria-label="開場動畫"><canvas ref=${ref} aria-hidden="true"></canvas><button class="btn alt" onClick=${end}>跳過</button></div>`;
+  return html`<dialog ref=${box} class=${`intro ${bye ? 'bye' : ''}`} aria-label="動畫" onCancel=${e => { e.preventDefault(); end(); }}><canvas ref=${ref} aria-hidden="true"></canvas><div class="row"><button class="btn alt" aria-label=${on && !mute ? '關掉聲音' : '打開聲音'} onClick=${() => (mute ? setMute(false) : flip())}><${Icon} n=${on && !mute ? 'sound' : 'mute'} size=${22} />${mute ? '點一下有聲音' : ''}</button><button class="btn alt" onClick=${end}>跳過</button></div></dialog>`;
 }

@@ -1,0 +1,138 @@
+// 聲音：沒有音檔，全部當場合成。sfx('coin') 放一個音效；score('intro', 秒) 從動畫的那一秒開始放配樂。兩個都回傳「停下來」
+// 用 Web Audio，不用 <audio>：手機正在放的歌不會被停掉
+const KEY = 'gym-sound', { random, max, min, ceil } = Math, flag = k => { try { return localStorage[k] !== '0'; } catch { return true; } }, keep = (k, v) => { try { localStorage[k] = v ? '1' : '0'; } catch { /* 無痕模式：這次有效 */ } };
+let ax, room, noise0, Q, sleep, on = flag(KEY), film = flag('gym-film');
+export const sounding = () => on;
+export const setSound = v => { on = v; keep(KEY, v); if (v) wake(); else ax?.suspend(); };
+export const filming = () => film, setFilm = v => { film = v; keep('gym-film', v); };   // 要不要播動畫。聲音和動畫都是每台裝置自己記
+
+// 出口：全部的聲音 → 壓縮（同時很多聲音也不會破音）→ 喇叭；另外一路送進殘響，聽起來像在一個空間裡
+function wire(A) {
+  const press = A.createDynamicsCompressor(), top = A.createWaveShaper(), verb = A.createConvolver(), back = A.createGain(), L = A.sampleRate * 1.9, ir = A.createBuffer(2, L, A.sampleRate);
+  for (const c of [0, 1]) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < L; i++) { y += ((random() * 2 - 1) - y) * .42; d[i] = y * (1 - i / L) ** 3.2; } }
+  press.threshold.value = -13; press.ratio.value = 6; press.attack.value = .003; press.release.value = .16; top.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.15) * .86); verb.buffer = ir;   // 最後一關：再大聲也只會變飽滿，不會爆
+  back.gain.value = .55; verb.connect(back).connect(press); press.connect(top).connect(A.destination);
+  noise0 = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const n = noise0.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = random() * 2 - 1; return { press, verb };
+}
+// 瀏覽器規定要碰過畫面才能出聲，所以第一次按下去就先叫醒
+export const wake = () => { if (!on) return null; if (!ax) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ax = new A(); room = wire(ax); try { navigator.audioSession.type = 'ambient'; } catch { /* 只有 iPhone 有 */ } } if (ax.state !== 'running') ax.resume().catch(() => {}); clearTimeout(sleep); sleep = setTimeout(() => ax.suspend(), 25e3); return ax; };
+if (globalThis.addEventListener) { addEventListener('pointerdown', () => (ax || document.querySelector('.intro')) && wake(), true); document.addEventListener('visibilitychange', () => { if (document.hidden) ax?.suspend(); }); }
+export const loud = () => on && ax?.state === 'running';   // 現在真的放得出來嗎
+
+// ---------- 兩種原料：有音高的、沒音高的 ----------
+const send = (g, pan, w) => { let o = g; if (pan && ax.createStereoPanner) { o = ax.createStereoPanner(); o.pan.value = pan; g.connect(o); } o.connect(Q.dry); if (w) { const s = ax.createGain(); s.gain.value = w; o.connect(s).connect(Q.wet); } };
+// hold：按著不放（弦、銅管），不然就是敲一下自己消掉。to：滑到哪個音高；lp、lpTo：亮度從哪到哪
+function tone(t, f, d, { type = 'sine', v = .2, a = .004, r = .08, to, glide = d, det = 0, lp, lpTo, bright = d, q = .8, pan = 0, w = .2, hold, vib = 0 } = {}) {
+  const at = Q.t0 + t, end = at + d; if (at < ax.currentTime - .04) return; const g = ax.createGain(); let into = g; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + a);
+  if (hold) { g.gain.setValueAtTime(v, max(at + a, end - r)); g.gain.linearRampToValueAtTime(0, end); } else g.gain.exponentialRampToValueAtTime(.0006, end);
+  if (lp) { into = ax.createBiquadFilter(); into.type = 'lowpass'; into.Q.value = q; into.frequency.setValueAtTime(lp, at); if (lpTo) into.frequency.exponentialRampToValueAtTime(lpTo, at + bright); into.connect(g); }
+  let lfo; if (vib) { lfo = ax.createOscillator(); lfo.frequency.value = 5.6; const k = ax.createGain(); k.gain.setValueAtTime(0, at); k.gain.linearRampToValueAtTime(vib, at + min(.3, d * .6)); lfo.connect(k); lfo.start(at); lfo.stop(end); lfo = k; }
+  for (const c of [].concat(det)) { const o = ax.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + glide); o.detune.value = c; lfo?.connect(o.detune); o.connect(into); o.start(at); o.stop(end + .03); }
+  send(g, pan, w);
+}
+function hiss(t, d, { v = .2, f = 1200, to, q = .8, type = 'bandpass', a = .003, pan = 0, w = .15, swell } = {}) {
+  const at = Q.t0 + t, end = at + d; if (at < ax.currentTime - .04) return; const s = ax.createBufferSource(), F = ax.createBiquadFilter(), g = ax.createGain(); s.buffer = noise0; s.loop = true; F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f, at); if (to) F.frequency.exponentialRampToValueAtTime(to, end);
+  g.gain.setValueAtTime(.0005, at); if (swell) { g.gain.exponentialRampToValueAtTime(v, at + d * swell); g.gain.linearRampToValueAtTime(0, end); } else { g.gain.linearRampToValueAtTime(v, at + a); g.gain.exponentialRampToValueAtTime(.0006, end); }
+  s.connect(F).connect(g); s.start(at, random()); s.stop(end + .03); send(g, pan, w);
+}
+
+// ---------- 樂器 ----------
+const hz = n => 440 * 2 ** (('C D EF G A B'.indexOf(n[0]) + (n[1] === '#') + 12 * +n.at(-1) - 57) / 12);
+const INS = {
+  mar: (t, f, d, v) => { tone(t, f, .5, { v: v * .62, w: .3 }); tone(t, f * 3.95, .13, { v: v * .16, w: .3 }); hiss(t, .02, { v: v * .1, f: 2600 }); },   // 木琴
+  bell: (t, f, d, v) => { for (const [m, k, q] of [[1, .4, 1], [2.76, .2, .62], [5.4, .1, .4], [8.93, .05, .22]]) if (f * m < 16e3) tone(t, f * m, max(.5, d) * 1.5 * q, { v: v * k, w: .6 }); },
+  brass: (t, f, d, v) => tone(t, f, d, { type: 'sawtooth', det: [-8, 0, 9], v: v * .17, a: .018, r: .09, lp: 420, lpTo: 3400, bright: .1, hold: 1, w: .38 }),
+  str: (t, f, d, v) => tone(t, f, d, { type: 'sawtooth', det: [-13, -4, 5, 12], v: v * .075, a: min(.16, d * .3), r: min(.3, d * .4), lp: 1900, hold: 1, w: .7 }),
+  lead: (t, f, d, v) => tone(t, f, d, { type: 'square', det: [-4, 5], v: v * .11, a: .008, r: .05, lp: 3000, hold: 1, vib: d > .3 ? 14 : 0, w: .3 }),
+  pick: (t, f, d, v) => tone(t, f, .34, { type: 'triangle', v: v * .5, lp: 5200, lpTo: 700, w: .3 }),
+  bass: (t, f, d, v) => { tone(t, f, d, { type: 'sawtooth', v: v * .3, lp: 900, lpTo: 260, bright: .16, hold: 1, r: .04, w: 0 }); tone(t, f, d, { v: v * .34, hold: 1, r: .05, w: 0 }); },
+  choir: (t, f, d, v) => { for (const [F, k] of [[700, 1], [1150, .5]]) tone(t, f, d, { type: 'sawtooth', det: [-10, 7], v: v * .12 * k, a: .14, r: .4, lp: F, q: 5, hold: 1, vib: 9, w: .8 }); },
+};
+const DRUM = {
+  k: (t, v) => { tone(t, 165, .34, { to: 44, glide: .11, v: v * .95, w: .05 }); hiss(t, .02, { v: v * .3, f: 2400 }); },
+  s: (t, v) => { hiss(t, .2, { v: v * .5, f: 2100, q: .5, type: 'highpass', w: .25 }); tone(t, 215, .12, { to: 150, type: 'triangle', v: v * .4 }); },
+  h: (t, v) => hiss(t, .05, { v: v * .2, f: 8600, type: 'highpass', w: .05 }), o: (t, v) => hiss(t, .26, { v: v * .2, f: 7600, type: 'highpass', w: .1 }),
+  c: (t, v) => { hiss(t, 1.7, { v: v * .34, f: 5200, type: 'highpass', w: .5 }); hiss(t, .5, { v: v * .2, f: 3000, w: .4 }); }, p: (t, v) => { for (const d of [0, .012, .027]) hiss(t + d, d ? .16 : .03, { v: v * .4, f: 1500, q: 1.1, w: .35 }); },
+  t: (t, v) => tone(t, 240, .3, { to: 130, v: v * .7, w: .25 }), T: (t, v) => tone(t, 130, .5, { to: 62, v: v * .9, w: .3 }),
+};
+// 樂譜：一格一格寫，'C5 - E5:2 C4+E4+G4:4'，- 是休息，:2 是兩格長，+ 是一起彈
+const line = (t, step, ins, notes, v = .5, len = .92) => { let n = 0; for (const w of notes.trim().split(/\s+/)) { const [p, k = 1] = w.split(':'); if (p !== '-') for (const q of p.split('+')) INS[ins](t + n * step, hz(q), k * step * len, v); n += +k; } };
+const beat = (t, step, s, v = .5) => [...s].forEach((c, i) => DRUM[c]?.(t + i * step, v)), roll = (t, d, v = .4, n = 18) => { for (let i = 0; i < d * n; i++) DRUM.s(t + i / n, v * (.3 + .7 * i / (d * n))); };
+
+// ---------- 音效的零件 ----------
+const boom = (t, v = 1) => { tone(t, 118, 1.3, { to: 27, glide: .5, v: v * .95, w: .35 }); hiss(t, .5, { v: v * .5, f: 900, to: 90, q: .6, type: 'lowpass', w: .4 }); }, punch = (t, v = 1) => { boom(t, v); hiss(t, .09, { v: v * .8, f: 1900, q: .5 }); tone(t, 330, .1, { type: 'square', to: 70, v: v * .3, lp: 2200 }); };
+const woosh = (t, d = .4, v = .4, pan = 0, up) => hiss(t, d, { v, f: up ? 500 : 700, to: up ? 5200 : 2600, q: 1.1, swell: up ? .85 : .45, pan, w: .3 }), rise = (t, d, v = .4) => { hiss(t, d, { v, f: 260, to: 7600, q: 1.6, swell: .97, w: .4 }); tone(t, 110, d, { type: 'sawtooth', to: 880, det: [-9, 8], v: v * .16, a: d * .9, r: .03, hold: 1, lp: 700, lpTo: 5200, w: .4 }); };
+const twink = (t, n = 6, v = .3, top = 1) => { const S = ['E6', 'G6', 'B6', 'D7', 'E7', 'G7', 'B7']; for (let i = 0; i < n; i++) INS.bell(t + i * .052, hz(S[i % 7]) * top, .5, v * (1 - i / n * .4)); }, thud = (t, v = .7) => { tone(t, 150, .22, { to: 60, v: v * .8 }); hiss(t, .08, { v: v * .4, f: 700, type: 'lowpass' }); };
+const knock = (t, v = .7, f = 250) => { tone(t, f, .09, { to: f * .66, type: 'triangle', v, w: .35 }); hiss(t, .035, { v: v * .5, f: f * 4, q: 2 }); }, clank = (t, v = .5, f = 520) => { for (const [m, k, d] of [[1, 1, .5], [1.51, .7, .42], [2.36, .6, .3], [3.81, .5, .2], [5.2, .3, .12]]) tone(t, f * m, d, { type: 'triangle', v: v * .3 * k, w: .35 }); hiss(t, .03, { v: v * .5, f: 5200 }); };
+const cheer = (t, d = 1.6, v = .3) => { for (let i = 0; i < 9; i++) hiss(t + random() * .16, d * (.7 + random() * .3), { v: v * .3, f: 620 + i * 210, to: 760 + i * 230, q: 3.4, swell: .3, pan: i / 4 - 1, w: .4 }); for (let i = 0; i < d * 26; i++) hiss(t + .1 + random() * d * .85, .03, { v: v * (.16 + random() * .2), f: 1100 + random() * 900, q: 1.4, pan: random() * 1.6 - .8, w: .3 }); };
+const roar = (t, d = 1.1, v = .8) => { for (const [f, k, F] of [[62, 1, 620], [93, .7, 940], [47, .8, 380]]) tone(t, f * 1.25, d, { type: 'sawtooth', det: [-34, 0, 31], to: f * .7, v: v * .22 * k, a: .09, r: d * .4, hold: 1, lp: F * .5, lpTo: F * 1.7, bright: d * .4, q: 4, vib: 95, w: .5 }); hiss(t, d, { v: v * .4, f: 420, to: 190, q: 1.3, swell: .25, w: .5 }); };
+const spring = (t, v = .3, a = 260, b = 980, d = .2) => tone(t, a, d, { to: b, type: 'triangle', v, w: .25 }), step = (t, v = .3) => hiss(t, .06, { v, f: 420, q: .7, type: 'lowpass' }), rip = (t, d = .34, v = .5) => { for (let i = 0; i < 26; i++) hiss(t + d * i / 26 + random() * .008, .02 + random() * .02, { v: v * (.35 + random() * .65), f: 2600 + i * 90 + random() * 1600, q: 1.2, pan: i / 20 - .6, w: .12 }); };
+const chord = (t, d, ins, s, v) => line(t, d, ins, s, v, 1);
+// 開到東西那一刻：越稀有越長越亮。0 普通、1 不錯、2 大獎、3 隱藏賞
+const reward = [
+  () => { line(0, .09, 'mar', 'E5 G5 C6:2', .6); twink(.2, 3, .16); },
+  () => { line(0, .085, 'mar', 'C5 E5 G5 C6 E6:3', .6); chord(.34, 1, 'str', 'C4+E4+G4+C5', .6); twink(.4, 6, .22); DRUM.c(.34, .4); },
+  () => { boom(0, .7); line(0, .11, 'brass', 'G4+C5+E5 G4+C5+E5 - G4+C5+E5 A4+C5+F5:2 B4+D5+G5:2 C5+E5+G5+C6:7', .75); line(0, .11, 'bass', 'C2:4 F2:2 G2:2 C2:7', .6); beat(0, .11, 'c--kc-k-c', .6); twink(.9, 9, .24); cheer(.8, 1.7, .26); },
+  () => { boom(0, 1); DRUM.c(0, .8); chord(0, 2.9, 'choir', 'C4+G4+C5+E5', .9); line(.1, .1, 'bell', 'C6 E6 G6 C7 G6 E6 C6 E6 G6 C7 E7:3', .34); line(.62, .12, 'brass', 'C5+E5+G5 C5+E5+G5 C5+E5+G5 D5+F5+A#5:3 D5+F5+A#5 E5+G5+C6:8', .8); line(.62, .12, 'bass', 'C2:3 A#1:4 C2:8', .7); beat(.62, .12, 'k-kc--kc--k-k', .7); cheer(1.4, 2, .3); twink(1.5, 14, .2, 2); },
+];
+
+// ---------- 音效 ----------
+const SFX = {
+  tap: () => tone(0, 720, .05, { to: 520, type: 'triangle', v: .16, w: .05 }), pop: () => spring(0, .34, 300, 1150, .11), coin: () => { INS.bell(0, hz('A5'), .3, .4); INS.bell(.075, hz('E6'), .6, .42); },
+  buy: () => { SFX.coin(); hiss(.02, .05, { v: .2, f: 4200 }); line(.2, .08, 'mar', 'C6 E6 G6:2', .42); }, wear: () => { hiss(0, .16, { v: .2, f: 1500, to: 3600, swell: .5 }); hiss(.12, .12, { v: .16, f: 2600, to: 1300, swell: .4 }); spring(.2, .2, 420, 900, .1); },
+  set: () => { clank(0, .55, 410); thud(.01, .6); clank(.09, .2, 430); }, pr: () => { clank(0, .5, 470); line(.1, .08, 'brass', 'G4+D5 G4+D5 C5+E5+G5:4', .6); twink(.3, 6, .2); }, rest: () => { line(0, .16, 'bell', 'E6 - C6 E6', .6); },
+  hit: () => { punch(0, .55); woosh(.04, .16, .2); }, plant: () => { hiss(0, .12, { v: .3, f: 500, type: 'lowpass' }); hiss(.12, .1, { v: .24, f: 420, type: 'lowpass' }); line(.24, .09, 'mar', 'C5 G5', .5); }, send: () => { woosh(0, .16, .2, .2, 1); spring(.1, .22, 500, 1300, .09); }, place: () => { thud(0, .7); knock(.02, .3, 180); }, merge: () => { woosh(0, .26, .3, 0, 1); line(.24, .07, 'mar', 'C5 E5 G5 C6:3', .55); twink(.4, 5, .2); },
+  squeak: () => { tone(0, 1250, .09, { to: 1900, v: .16, w: .2 }); tone(.1, 1500, .13, { to: 1050, v: .14, w: .2 }); }, bark: () => { for (const t of [0, .19]) { tone(t, 430, .11, { type: 'sawtooth', to: 190, v: .3, lp: 1500, lpTo: 500, w: .2 }); hiss(t, .06, { v: .16, f: 900 }); } }, cheer: () => cheer(0, 1.8, 1),
+  knock: () => { knock(0, .8, 210); for (let i = 0; i < 5; i++) clank(.03 + i * .045, .12 * (1 - i / 6), 900 + random() * 500); }, creak: () => { clank(0, .4, 1500); for (let i = 0; i < 11; i++) tone(.08 + i * .052, 190 + i * 21 + random() * 26, .06, { type: 'sawtooth', to: 240 + i * 24, v: .11, lp: 1300, q: 5, w: .4 }); rise(.05, .7, .3); chord(.2, .6, 'str', 'C5+E5+G5', .5); },
+  charge: () => { rise(0, .88, .5); for (let i = 0; i < 9; i++) INS.bell(i * .1, hz('C5') * 2 ** (i / 6), .2, .16); }, rip: () => rip(0), whoosh: () => woosh(0, .34, .36), get0: reward[0], get1: reward[1], get2: reward[2], get3: reward[3],
+};
+
+// ---------- 動畫的配樂。秒數對著 intro.js 和 films.js 的分鏡 ----------
+const fanfare = (t, s = .12, v = .72) => { line(t, s, 'brass', 'G4+C5 G4+C5 G4+C5 C5+E5+G5:3 A#4+D5+F5:2 C5+E5+G5+C6:7', v); line(t, s, 'bass', 'C2:3 C2:3 A#1:2 C2:7', v * .8); beat(t, s, 'k-kc--k-c---k---', v * .8); };
+export const SCORE = {
+  intro: () => {
+    chord(0, 2.1, 'str', 'C4+G4+E5', .8); line(.25, .15, 'mar', 'G4 C5 E5 G5 - E5 G5 C6 - G5 C6 E6', .5); for (const t of [.35, .5, 1.05, 1.2, 1.32]) tone(t, 3100, .07, { to: 4100, v: .035, pan: t - .8 }); rise(1.15, .95, .42);
+    punch(2.1, .6); DRUM.c(2.1, .4); for (const t of [2.14, 2.3, 2.44, 2.56]) DRUM.T(t, .5); clank(2.62, .3, 2100); twink(2.64, 8, .3); chord(2.62, .5, 'str', 'A4+C5+E5+A5', .7); hiss(2.7, .45, { v: .3, f: 5000, type: 'highpass', swell: .95, w: .3 });
+    ['C4+E4+G4', 'D4+F#4+A4', 'E4+G#4+B4', 'F#4+A#4+C#5', 'G4+B4+D5+G5'].forEach((c, i) => { const t = 3.15 + i * .27; woosh(max(0, t - .1), .24, .4, i % 2 ? .6 : -.6); chord(t, i > 3 ? .6 : .22, 'brass', c, .85); DRUM.k(t, .8); DRUM.p(t + .135, .5); knock(t + .16, .34, 340 + i * 60); }); beat(3.15, .0675, 'h-hhh-hhh-hhh-hhh-hhh', .5); line(4.5, .108, 'bass', 'G1 G1 G1 G1 G1 G1', .7); beat(4.64, .0675, 's-s-ssss', .55);
+    boom(5.15, .8); roar(5.17, .85, .8); line(5.15, .14, 'bass', 'E2 E2 G2 E2 A#2 A2 G2 F#2', .75); beat(5.15, .14, 'k-ks-kkk', .75); rise(5.6, .66, .45); punch(6.27, 1.25); DRUM.c(6.27, 1); clank(6.28, .3, 300); for (let i = 0; i < 5; i++) thud(6.42 + i * .09, .3 - i * .05);
+    boom(6.95, .6); DRUM.c(6.95, .8); line(6.95, .135, 'brass', 'C5+E5+G5:2 G4+C5+E5 C5+E5+G5 C5+F5+A5:2 C5+F5+A5 D5+G5+B5 D5+G5+B5:2 E5+G5+C6:9', .7); line(6.95, .135, 'lead', 'E6 G6 E6 C6 F6 A6 F6 C6 D6 G6 G6:8', .55); line(6.95, .135, 'bass', 'C2 C2 G2 C2 F2 F2 C2 F2 G2 G2 C2:8', .8); beat(6.95, .135, 'k-s-k-s-kskc-----', .7); twink(7.5, 10, .3); cheer(7.5, 2, .3); twink(8, 8, .16, 2); chord(8.3, 1.4, 'str', 'C4+E4+G4+C5', .8);
+  },
+  foe: () => {   // 魔王登場
+    for (let i = 0; i < 3; i++) { tone(i * .3, 620, .15, { type: 'square', v: .16, hold: 1, lp: 2400, w: .4 }); tone(i * .3 + .15, 440, .15, { type: 'square', v: .16, hold: 1, lp: 2400, w: .4 }); } chord(0, 2, 'str', 'E2+A#2', 1.1); for (const [i, t] of [1, 1.4, 1.8].entries()) { boom(t, .7 + i * .18); hiss(t + .05, .5, { v: .16, f: 300, type: 'lowpass' }); } rise(1.55, .62, .4);
+    boom(2.2, 1.1); hiss(2.2, .4, { v: .7, f: 6200, to: 600, q: .5, w: .6 }); DRUM.c(2.2, .9); roar(2.26, 1.2, 1); line(2.6, .15, 'bass', 'E2 E2 - E2 G2 - F#2 F2 E2 E2 - A#1 E2:3', .95); line(2.6, .15, 'brass', 'E3+B3 - - E3+B3 G3+D4 - F#3+C#4 F3+C4 E3+B3 - - A#3+E4 E3+B3+E4:3', .7); beat(2.6, .15, 'k-ksk-kkk-ksc--', .8);
+  },
+  win: () => {   // 打倒魔王
+    punch(0, .5); twink(.12, 5, .26); chord(0, .7, 'str', 'A3+C4+E4', .8); rise(.55, .95, .55); for (let i = 0; i < 12; i++) DRUM.t(.6 + i * .075, .2 + i * .04); punch(1.5, 1.3); DRUM.c(1.5, 1); clank(1.51, .3, 260);
+    tone(1.7, 520, .95, { to: 2600, glide: .95, v: .13, vib: 40, hold: 1, w: .4 }); INS.bell(2.72, hz('E7'), .9, .5); INS.bell(2.78, hz('B7'), .6, .3); woosh(2.65, .3, .3); thud(2.98, 1); clank(3.0, .35, 700); clank(3.12, .16, 760); fanfare(3.1); cheer(3.3, 2.2, .36); twink(4, 8, .2, 2);
+  },
+  best: () => {   // 新紀錄
+    DRUM.p(.12, .8); DRUM.p(.42, .7); hiss(.12, .5, { v: .12, f: 3000, type: 'highpass' }); for (const t of [.8, .98, 1.3, 1.48]) DRUM.T(t, .55); rise(.85, 1.1, .4); tone(.9, 82, 1.05, { type: 'sawtooth', to: 164, det: [-8, 9], v: .14, a: .3, hold: 1, lp: 420, lpTo: 1500, w: .3 }); clank(1.98, 1, 380); punch(2, .8); DRUM.c(2, .8);
+    for (let i = 0; i < 9; i++) tone(2.12 + i * .06, 700 + i * 70, .04, { type: 'triangle', v: .16 }); fanfare(2.7, .1); twink(3, 8, .24); cheer(2.75, 1.8, .34);
+  },
+  level: () => {   // 升級變身
+    line(0, .085, 'bell', 'C5 E5 G5 B5 C6 E6 G6 B6 C6 E6 G6 B6 C7 E7 G7 B7 C7 E7 G7 B7', .3); chord(0, 1.8, 'str', 'C4+E4+G4+B4', .8); rise(.7, 1.15, .5); boom(1.85, .9); DRUM.c(1.85, .9); chord(1.85, 1.9, 'choir', 'C4+G4+C5+E5', .8); line(1.85, .12, 'brass', 'C5+E5+G5:2 C5+E5+G5 D5+F#5+A5:2 D5+F#5+A5 E5+G5+C6:8', .75); line(1.85, .12, 'bass', 'C2:3 D2:3 C2:8', .7); beat(1.85, .12, 'k-kc-kc-----', .7); twink(2.6, 12, .2, 2);
+  },
+  mate: () => {   // 新夥伴
+    for (const t of [.25, .47, .69]) knock(t, .9, 230); for (let i = 0; i < 8; i++) INS.pick(.95 + i * .07, hz('C4') * 2 ** (i / 12), .1, .3); roll(1, .55, .3); for (let i = 0; i < 6; i++) tone(1.02 + i * .05, 170 + i * 18, .06, { type: 'sawtooth', to: 220 + i * 20, v: .1, lp: 1200, q: 5, w: .4 });
+    punch(1.6, .6); DRUM.c(1.6, .9); woosh(1.55, .4, .4, 0, 1); line(1.6, .12, 'brass', 'G4+B4+D5 G4+B4+D5 C5+E5+G5:6', .8); knock(2.1, .7, 420); thud(2.1, .7); line(2.35, .13, 'mar', 'G5 E5 C5 E5 G5 G5 A5 G5 E5 C5 D5 E5 C5:3', .6); line(2.35, .26, 'bass', 'C2 G2 C2 G2 F2 C2 G2 C2', .5); beat(2.35, .13, 'k-h-s-h-k-h-s-kk', .5); cheer(1.75, 1.3, .24); twink(3.9, 6, .2);
+  },
+  build: () => {   // 地標蓋好
+    for (const [i, t] of [.1, .38, .66, .94, 1.08, 1.22].entries()) { knock(t, .7, i % 2 ? 300 : 260); clank(t, .3, 900 + i * 60); } line(.1, .14, 'pick', 'C4 - G4 - C4 - G4 - C4 G4 C4', .5); roll(1.35, .5, .34); woosh(1.8, .5, .5, .3, 1); boom(1.95, .5); DRUM.c(1.95, .8); fanfare(1.95, .115);
+    for (const [t, p] of [[2.5, -.5], [2.95, .5], [3.35, 0]]) { tone(t - .32, 700, .3, { to: 1900, v: .05, pan: p, w: .4 }); boom(t, .45); for (let i = 0; i < 16; i++) hiss(t + .05 + random() * .55, .02, { v: .12, f: 5200 + random() * 3000, pan: p, w: .4 }); } cheer(2.2, 2, .3);
+  },
+  pull: () => {   // 拔出來
+    for (const [t, f] of [[.1, 180], [.62, 230]]) { tone(t, f, .4, { to: f * 1.9, type: 'sawtooth', v: .13, a: .05, r: .05, hold: 1, lp: 700, q: 6, w: .2 }); hiss(t, .38, { v: .14, f: 700, to: 1300, swell: .8 }); } spring(1.18, .6, 180, 1500, .13); hiss(1.18, .1, { v: .5, f: 1400, q: .6 }); for (let i = 0; i < 6; i++) step(1.3 + i * .06, .16); tone(1.24, 620, .66, { to: 1700, v: .1, hold: 1, vib: 50, w: .3 }); thud(1.92, .5); line(2, .1, 'mar', 'C5 E5 G5 E5 C6:3', .6); twink(2.1, 5, .2);
+  },
+  title: () => {   // 頒稱號
+    clank(.1, .3, 1300); hiss(.1, .05, { v: .4, f: 2400 }); clank(.42, .3, 1300); hiss(.42, .05, { v: .4, f: 2400 }); roll(.7, .95, .36, 22); rise(.8, .85, .3); boom(1.68, .8); DRUM.c(1.68, .9); chord(1.68, 2.4, 'choir', 'D4+A4+D5+F#5', .85); line(1.68, .13, 'brass', 'A4+D5+F#5 - A4+D5+F#5 A4+D5+F#5 B4+E5+G5:3 C#5+E5+A5:3 D5+F#5+A5+D6:8', .75); line(1.68, .13, 'bass', 'D2:4 G1:3 A1:3 D2:8', .7); beat(1.68, .13, 'k-kkc--k--c-----', .7); twink(2.3, 10, .24); cheer(2, 2, .28);
+  },
+};
+// 放在自己的一條線上，要停就只停這一條。from：動畫已經播到第幾秒，前面的就不補放
+function run(f, from = 0, v = 1) {
+  if (!wake() || ax.state === 'closed') return () => {}; const dry = ax.createGain(), wet = ax.createGain(); dry.gain.value = wet.gain.value = v; dry.connect(room.press); wet.connect(room.verb); Q = { dry, wet, t0: ax.currentTime + .02 - from }; f();
+  return () => { const t = ax.currentTime; for (const g of [dry, wet]) { g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .18); } setTimeout(() => { dry.disconnect(); wet.disconnect(); }, 260); };
+}
+export const sfx = (name, v = 1) => (on && SFX[name] ? run(SFX[name], 0, v) : () => {}), score = (name, from = 0) => (on && SCORE[name] ? run(SCORE[name], from, .9) : () => {});
+// 測試用：不出聲，直接算成一段聲波
+export async function bake(name, secs) { const real = ax, keep = room, O = new OfflineAudioContext(2, ceil(secs * 44100), 44100); ax = O; room = wire(O); const dry = O.createGain(), wet = O.createGain(); dry.connect(room.press); wet.connect(room.verb); Q = { dry, wet, t0: .02 }; (SCORE[name] || SFX[name])(); const b = await O.startRendering(); ax = real; room = keep; return b; }
+export const SOUNDS = Object.keys(SFX);

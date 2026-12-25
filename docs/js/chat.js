@@ -7,6 +7,7 @@ import { mine as owned } from './prize.js';
 import { how } from './shop.js';
 import { S as SIZE, SETS, STICKERS, sticker } from './stickers.js';
 import * as S from './social.js';
+import { sfx } from './sound.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
@@ -35,7 +36,7 @@ export default function Chat({ f, st, up, soc, say, look, crowd, onVisit, onClos
     tick(); return () => { on = false; clearTimeout(t); };
   }, [id]);
   useEffect(() => { const t = log.at(-1)?.t; if (t && t > (st.read[id] || 0)) up(s => { s.read[id] = t; }); end.current?.scrollIntoView({ block: 'end' }); }, [log]);
-  const send = async (k, v, also = []) => { setBusy(true); try { for (const p of also) await S.tell(p, k, v); const l = await S.tell(id, k, v); setLog(C.readChat(l)); soc.heard(id, l); setTray(''); vibrate(12); return true; } catch (e) { say(e.say || (navigator.onLine ? '沒傳出去，等一下再試' : '現在沒有網路')); } finally { setBusy(false); } };
+  const send = async (k, v, also = []) => { setBusy(true); try { for (const p of also) await S.tell(p, k, v); const l = await S.tell(id, k, v); sfx('send'); setLog(C.readChat(l)); soc.heard(id, l); setTray(''); vibrate(12); return true; } catch (e) { say(e.say || (navigator.onLine ? '沒傳出去，等一下再試' : '現在沒有網路')); } finally { setBusy(false); } };
   const text = ev => { ev.preventDefault(); const el = ev.target.elements.t, v = el.value.trim(); if (v) send('text', v.slice(0, 200)).then(ok => { if (ok) el.value = ''; }); };
   const meets = Object.fromEntries(C.meetsIn(log).map(m => [m.id, m])), face = u => (u === uid ? look : f.look); let day = '';
   const body = m => {

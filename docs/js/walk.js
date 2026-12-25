@@ -2,13 +2,13 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
-import { Crew } from './dex.js';
+import { Crew, Mate } from './dex.js';
 import { Face, still } from './doll.js';
 import { Seed } from './event.js';
-import { glow, rays, starry } from './fx.js';
 import { FLOWER, flowers, garden, HUGE, hues, MOODS, plant, pull, SEED, stepper } from './life.js';
 import { dayText, num } from './log.js';
 import { AI, StepShot } from './quick.js';
+import { sfx } from './sound.js';
 import * as T from './town.js';
 import { Art, Bars, Icon, Sheet, vibrate } from './ui.js';
 
@@ -68,13 +68,13 @@ const Pot = ({ i, q }) => html`<${Art} w=${100} h=${112} live=${!!q?.ripe} every
 // 走了多遠：從中大出發，大約到哪裡了
 const WAY = [[1.7, '繞環校道路一圈'], [6, '中大到中壢車站'], [18, '中大到永安漁港'], [32, '中大到桃園機場來回'], [45, '中大到台北車站'], [70, '中大到台中的一半'], [130, '中大到台中'], [250, '中大到嘉義'], [330, '中大到高雄'], [430, '中大到鵝鑾鼻'], [1000, '環島一圈']];
 const far = km => WAY.filter(([k]) => k <= km).at(-1);
-export function Walk({ st, up, say, rw, look, go, soc }) {
+export function Walk({ st, up, say, rw, look, go, soc, film }) {
   const today = C.ymd(), [day, setDay] = useState(today), [on, setOn] = useState(false), [met, setMet] = useState(null), [help, setHelp] = useState(false), [shot, setShot] = useState(false), gd = garden(st), n = st.steps[day] || 0, week = Array.from({ length: 7 }, (_, i) => C.ymd(Date.now() - (6 - i) * C.DAY)), out = !week.includes(day), { crew, all, pots: pt } = rw.crew, km = gd.steps * .0007, way = far(km);
   const put = (v, d = day) => { const k = Math.min(2e5, Math.max(0, Math.round(+v || 0))); up(s => { k ? s.steps[d] = k : delete s.steps[d]; }); if (k) say(flowers(k) ? `${num(k)} 步，開了 ${flowers(k)} 朵花` : `${num(k)} 步，再走一點就會開花`); };
   const start = async () => { if (!(await allow())) return say('沒有允許動作感應，就不能自己數步'); setDay(today); setOn(true); };
   const paste = async () => { try { const v = C.readSteps(await navigator.clipboard.readText()); v ? put(v) : say('剛剛複製的東西裡沒有步數'); } catch { say('瀏覽器不讓我讀剪貼簿，直接打數字'); } };
-  const sow = r => { const s = structuredClone(st), id = plant(s, rw.crew, r); if (!id) return; up(x => { x.pots = s.pots; }); vibrate(20); };
-  const pluck = q => { const s = structuredClone(st), got = pull(s, q.no, today); if (!got) return; up(x => { x.pots = s.pots; x.met = s.met; }); vibrate([20, 40, 20, 40, 60]); setMet({ ...got, fresh: 1, rare: !!q.r }); };
+  const sow = r => { const s = structuredClone(st), id = plant(s, rw.crew, r); if (!id) return; up(x => { x.pots = s.pots; }); vibrate(20); sfx('plant'); };
+  const pluck = q => { const s = structuredClone(st), got = pull(s, q.no, today); if (!got) return; up(x => { x.pots = s.pots; x.met = s.met; }); film('pull', { id: got.id, rare: !!q.r }, () => setMet({ ...got, fresh: 1, rare: !!q.r })); };
   const last30 = Array.from({ length: 30 }, (_, i) => C.ymd(Date.now() - (29 - i) * C.DAY)).map(d => ({ label: `${+d.slice(8)}`, name: dayText(d), v: st.steps[d] || 0 })), back = Object.entries(st.diary).sort().reverse(), m = met && all.find(c => c.id === met.id);
   return html`<section><div class="row between"><h2>花盆</h2><span class="seeds num"><${Seed} size=${24} rare=${0} />${pt.seeds}${pt.rainbow ? html`<${Seed} size=${28} />${pt.rainbow}` : ''}</span></div>
       <div class="pots">${Array.from({ length: pt.room }, (_, i) => { const q = pt.list[i]; return q ? html`<button key=${q.no} class=${q.ripe ? 'ripe' : ''} disabled=${!q.ripe} onClick=${() => pluck(q)}><${Pot} i=${+q.no} q=${q} />${q.ripe ? html`<b>拔起來</b>` : html`<div class="meter"><i style=${`width:${q.part * 100}%`}></i></div><small class="num">再 ${num(q.left)} 步</small>`}</button>` : html`<button key=${'e' + i} class="empty" disabled=${!pt.seeds && !pt.rainbow} onClick=${() => sow(pt.rainbow ? 1 : 0)}><${Pot} i=${i + 7} />${pt.rainbow ? html`<b>種彩虹種子</b>` : pt.seeds ? html`<b>種一顆</b>` : html`<small>沒有種子了</small>`}</button>`; })}</div>
@@ -93,8 +93,7 @@ export function Walk({ st, up, say, rw, look, go, soc }) {
     ${on && html`<${Stroll} st=${st} up=${up} say=${say} look=${look} rw=${rw} onClose=${() => setOn(false)} />`}
     ${help && html`<${Link} say=${say} onClose=${() => setHelp(false)} />`}
     ${shot && html`<${StepShot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onClose=${() => setShot(false)} />`}
-    ${m && html`<${Sheet} title=${m.name} onClose=${() => setMet(null)}><div class="sky pop-in"><${Art} w=${300} h=${200} live every=${40} deps=${[m.id, m.hearts]} label=${m.name} draw=${(x, w, h, t) => { if (met.fresh) { glow(x, w / 2, h * .5, 150, met.rare ? '#FFE27A' : '#FFFFFF', .8); rays(x, w / 2, h * .5, 240, 16, t * .4, met.rare ? '#FFB6DC' : '#FFF3C4', .7); } T.put(x, crewStill(m.id, { h: 178, res: 3, t, gold: m.hearts > 3 }), w / 2, h - 14); if (met.fresh) for (let i = 0; i < 12; i++) { const k = Math.sin((t * .6 + rand(i)) * Math.PI) ** 2; starry(x, rand(i + 3) * w, rand(i + 9) * h * .8, 9 * k, ['#FFFFFF', '#FFD36B', '#FF9AC4'][i % 3], k); } }} /></div>
-      <p class="hearts big">${'♥'.repeat(m.hearts)}<s>${'♥'.repeat(4 - m.hearts)}</s></p><p>${met.fresh ? (met.again ? `又遇到${m.name}了，友情多一顆心。` : '加入小隊了！') : `${m.met?.replaceAll('-', '/')} 入隊。`}${m.can || m.rare || m.test({ food: Object.values(st.food).flatMap(x => x.items.map(i => i.name)), f: rw.f }) ? `因為你${m.how}。` : '牠是被風吹過來的。'}</p><//>`}`;
+    ${m && html`<${Mate} st=${st} rw=${rw} m=${m} fresh=${met.fresh} again=${met.again} rare=${met.rare} onClose=${() => setMet(null)} />`}`;
 }
 // 手機的健康 App 怎麼接過來。網頁讀不到健康資料，所以靠捷徑複製、截圖或自己填
 function Link({ say, onClose }) {

@@ -1,4 +1,5 @@
 // 貼近生活的部分：走路種花、松鼠小隊、日記、松鼠鎮日報。都從紀錄算，存檔只多記步數、日記、哪幾隻已經拔起來
+import { BIO } from './bios.js';
 import { cameIn, DAY, intake, macros, proteinGoal, setText, ymd } from './core.js';
 import { EX } from './data.js';
 import { drawn } from './prize.js';
@@ -120,7 +121,7 @@ const ROWS = [
   // 彩虹種子才開得出來
   ...[['king', '國王'], ['astro', '太空人'], ['ninja', '忍者'], ['wizar', '魔法師'], ['unico', '獨角獸'], ['robot', '機器人'], ['dino', '恐龍'], ['mushr', '香菇'], ['pirat', '海盜'], ['angel', '天使'], ['ufo', '幽浮']].map(([id, name]) => [id, name, '彩虹種子才開得出來', '種了彩虹種子', () => false, 1]),
 ];
-export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test, rare]) => [id, { id, name, hint, how, test, rare }]));
+export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test, rare]) => [id, { id, name, hint, how, test, rare, bio: BIO[id] }]));
 // ---------- 花盆：種子種下去，走路和訓練讓它長大，熟了才拔得起來 ----------
 // 種子從每天的生活來：走滿 walk 步一顆、有練一顆，一開始送 first 顆；彩虹種子從魔王的寶箱來
 // 長大要 grow 步。沒走路也會長：練一天抵 train 步，蛋白質吃夠一天抵 food 步

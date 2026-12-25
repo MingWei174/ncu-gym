@@ -15,6 +15,7 @@ import { garden } from './life.js';
 import { dayText, Moves } from './log.js';
 import { DRAW } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
+import { sfx } from './sound.js';
 import { titleOf } from './titles.js';
 import { THEMES } from './themes.js';
 import * as T from './town.js';
@@ -227,7 +228,7 @@ export function House({ part, lv = 1, size = 76, dim }) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
-export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal, onSign, guest }) {
+export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal, onSign, guest, film }) {
   const cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
   const { list, marks, decos } = data, homes = [...list, ...decos], sig = `${homes.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}|${data.land}|${JSON.stringify(data.at)}|${data.garden.n}`, map = useMemo(() => layout(homes, data), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(map.lots[a.at], map.lots[cur.at]) - near(map.lots[b.at], map.lots[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving: moving?.type, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
@@ -247,7 +248,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     const sights = marks.filter(id => !was.is[`mark:${id}`]), fresh = list.filter(b => !was.is[b.k]), grown = list.filter(b => was.is[b.k] && b.lv > was.is[b.k] && !W.fx[b.k]);
     fresh.slice(0, 12).forEach((b, i) => { W.fx[b.k] = { kind: 'new', t0: t + i * 260 }; }); grown.forEach(b => { W.fx[b.k] = { kind: 'up', t0: t }; });
     const bought = [...data.land, ...decos.map(b => b.deco)].filter(id => !was.is[`good:${id}`]); if (bought.length) { bought.slice(0, 6).forEach((id, i) => { W.fx[`good:${id}`] = { t0: t + 300 + i * 300 }; }); visit(bought[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return say(`${bought.map(id => GOODS[id].name).join('、')}蓋好了。長按可以拖著搬家`); }
-    if (sights.length) { sights.slice(0, 6).forEach((id, i) => { W.fx[`mark:${id}`] = { t0: t + 300 + i * 300 }; }); visit(sights[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return say(sights.length > 1 ? `解鎖 ${sights.length} 個地標：${sights.map(id => MARKS[id][0]).join('、')}` : `解鎖地標：${MARKS[sights[0]][0]}`); }
+    if (sights.length) return film('build', { id: sights[0] }, () => { sights.slice(0, 6).forEach((id, i) => { W.fx[`mark:${id}`] = { t0: performance.now() + 500 + i * 300 }; }); visit(sights[0]); say(sights.length > 1 ? `解鎖 ${sights.length} 個地標：${sights.map(id => MARKS[id][0]).join('、')}` : `解鎖地標：${MARKS[sights[0]][0]}`); });
     const one = fresh[0] || grown[0]; if (!one) return;
     look(one); setTimeout(() => vibrate(30), 800);
     say(fresh.length > 1 ? `蓋好 ${fresh.length} 棟新房子` : fresh.length ? `蓋好一棟${nameOf(one.part)}` : `${nameOf(one.part)}升到 Lv.${one.lv}`);
@@ -256,7 +257,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   const join = () => {
     if (!twin) return say(cur.lv >= C.TOP ? '已經是最高級了' : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
     const t = performance.now(); W.ghosts = [{ part: twin.part, lv: twin.lv, from: map.lots[twin.at], to: map.lots[cur.at], t0: t }]; W.fx[cur.k] = { kind: 'up', t0: t + 400 };
-    up(s => { C.merge(s, cur.k, twin.k); }); setTimeout(() => vibrate([20, 60, 40]), 400); say(`合成 Lv.${cur.lv + 1} 的${nameOf(cur.part)}`);
+    up(s => { C.merge(s, cur.k, twin.k); }); setTimeout(() => { vibrate([20, 60, 40]); sfx('merge'); }, 400); say(`合成 Lv.${cur.lv + 1} 的${nameOf(cur.part)}`);
   };
 
   useEffect(() => {
@@ -322,7 +323,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (moving) { W.carry = { id: moving.id, type: moving.type, p: { x: q.x, y: q.y + 30 }, t0: 0 }; W.aim(); const { to } = W.carry; W.carry = null; if (!to) return say(moving.type === 'lot' ? '點一塊建地' : '點一塊亮框的地'); settle(moving.type, moving.id, to); setMoving(null); return setSel(''); }
     const h = pick(p); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
     if (h.k) { setSel(h.k === sel ? '' : h.k); return h.k !== sel && look(list.find(b => b.k === h.k)); }
-    setSel(''); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
+    setSel(''); if (!h.sign) sfx(h.pet ? 'bark' : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
   };
   // 長按拿起來，放開就放下。蓋到一半的地標也可以搬
   const settle = (type, id, to) => up(s => { type === 'lot' ? C.move(s, id, to.n) : moveSite(s, id, to.key); });
@@ -330,7 +331,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (away || moving || guest) return; const p = { x: q.x - (W.cx - W.w / 2), y: q.y }, h = pick(p), id = h && (h.k || h.id || h.mark); if (!id) return;
     W.tap = null; W.carry = { id, type: h.k || id.startsWith('deco|') ? 'lot' : 'site', p: q, t0: performance.now() }; document.body.classList.add('panning'); setSel(''); vibrate(25); W.aim();
   };
-  const drop = ({ detail: ok }) => { const c = W.carry; W.carry = null; W.dirty = true; if (!ok || !c?.to) return; vibrate(15); settle(c.type, c.id, c.to); };
+  const drop = ({ detail: ok }) => { const c = W.carry; W.carry = null; W.dirty = true; if (!ok || !c?.to) return; vibrate(15); sfx('place'); settle(c.type, c.id, c.to); };
   useEffect(() => { document.body.classList.toggle('moving', !!moving); return () => document.body.classList.remove('moving'); }, [moving]);   // 選地的時候把蓋在地圖上的東西收起來
   const relocate = id => { setPlace(''); setMoving(decos.some(b => b.deco === id) ? { type: 'lot', id: `deco|${id}`, name: GOODS[id].name } : { type: 'site', id, name: MARKS[id]?.[0] || GOODS[id].name }); };
   return html`<div class="map"><canvas ref=${cv} tabindex="0" role="application" aria-label=${`松鼠鎮，${list.length} 棟建築。${data.word ? `重訓室看板：${data.word}。` : ''}方向鍵移動，加減鍵縮放。`} ontap=${tap} onhold=${hold} onput=${drop}></canvas>
