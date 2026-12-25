@@ -1,5 +1,6 @@
 // 動作示範：果果的立體骨架在兩個姿勢之間來回。骨頭長度固定（rig.js），身體和器材的樣子在 gear.js
-import { ready, render } from './figure.js';
+import { DRILL_HOW, DRILLS } from './drills.js';
+import { at, mul, ready, render, spot } from './figure.js';
 import { add, barbell, bell, bells, between, body, box, dir, disc, floor, FRAME, grip, INK, legs, line, pad, PAD, pole, post, rod, slab, smith, STEEL, tower } from './gear.js';
 import { blend, solve } from './rig.js';
 
@@ -133,6 +134,7 @@ const POSES = {
 };
 // 同樣的姿勢，換成史密斯機
 for (const [k, m] of [['smithbench', 'bench'], ['incsmith', 'incbb'], ['smithohp', 'ohp']]) POSES[k] = { ...POSES[m], g: j => [...(k === 'smithbench' ? bench() : k === 'incsmith' ? slope(j) : []), ...smith(j)] };
+Object.assign(POSES, DRILLS({ STAND, SPLIT, LIE, SIT, SQUAT, FOUR, supine, bench, seat, chair, cross, hold }));
 // 幾台機器共用的零件
 function knee(j) { const c = between(j.K[0], j.K[1]); return [box(0, c[1] - .34, c[2] - .1, 1.5, .22, .9, PAD), rod([0, c[1] - .4, c[2]], [0, c[1] - .4, 1.7], .09, FRAME), tower(0, 1.95, 0, 5.2)]; }
 function beams(j) { return [0, 1].flatMap(i => { const S = j.S[i], p = j.G[i], c = [p[0], 5.15, p[2]]; return [grip(p), rod(p, c, .07, FRAME), rod(c, [S[0] * .6, 5.15, S[2]], .09, FRAME)]; }); }
@@ -152,13 +154,13 @@ function phase(p, t) {
   return x < a ? ease(x / a) : x < b ? 1 : 1 - ease((x - b) / (c - b));
 }
 // 某個動作在 t 秒時的骨架，k 是做到哪裡（0 開始、1 另一頭）
-export function frame(m, t) { const p = POSES[m], k = p.c ? 0 : phase(p, t); return { p, k, j: { ...solve(p.c ? p.c(t) : p.m ? blend(blend(p.a, p.m, k), blend(p.m, p.b, k), k) : blend(p.a, p.b, k)), on: p.on } }; }
+export function frame(m, t) { const p = POSES[m], k = p.c ? 0 : phase(p, t); return { p, k, j: { ...solve(p.c ? p.c(t) : p.m ? blend(blend(p.a, p.m, k), blend(p.m, p.b, k), k) : blend(p.a, p.b, k)), on: p.on, lean: p.a?.roll && (q => at(2.1, q.lift, 0, 0, 0, q.roll))(blend(p.a, p.b, k)) } }; }
 
 // 鏡頭：整個動作從頭到尾都要在畫面裡，所以先走一遍，看最高、最低、最左、最右在哪
 const seen = {};
 function view(m) {
   if (seen[m]) return seen[m]; const { v: [turn, tip], c, sec } = POSES[m], r = turn * Math.PI / 180, T = c ? 2 * Math.PI : sec || 3.4, X = [], Y = [0];
-  for (let i = 0; i < 24; i++) { const { j } = frame(m, T * i / 24); for (const [p, a, b] of [[j.head, .72, 1.05], ...j.G.map(p => [p, .3, .55]), ...[...j.E, ...j.F, ...j.K].map(p => [p, .3, .3]), [j.P, .5, .4], j.tail === 'up' ? [add(j.P, [0, 1.8, -1.1]), .6, .35] : j.tail === 'side' ? [add(j.P, [1.4, 1.3, -.3]), .4, .3] : [add(j.P, [2.2, .2, 0]), .2, .2]]) { const x = p[0] * Math.cos(r) + p[2] * Math.sin(r); X.push(x - a, x + a); Y.push(p[1] + b); } }
+  for (let i = 0; i < 24; i++) { const { j } = frame(m, T * i / 24); for (const [q, a, b] of [[j.head, .72, 1.05], ...j.G.map(p => [p, .3, .55]), ...[...j.E, ...j.F, ...j.K].map(p => [p, .3, .3]), [j.P, .5, .4], j.tail === 'up' ? [add(j.P, [0, 1.8, -1.1]), .6, .35] : j.tail === 'side' ? [add(j.P, [1.4, 1.3, -.3]), .4, .3] : [add(j.P, [2.2, .2, 0]), .2, .2]]) { const p = j.lean ? spot(j.lean, q) : q, x = p[0] * Math.cos(r) + p[2] * Math.sin(r); X.push(x - a, x + a); Y.push(p[1] + b); } }
   const lo = Math.min(...X), hi = Math.max(...X), top = Math.max(...Y), size = Math.max(5, (top + .75) * 1.04, (hi - lo + .7) * SIZE.h / SIZE.w); return seen[m] = { turn, tip, size, look: size / 2 - .62, side: (lo + hi) / 2 };
 }
 
@@ -168,7 +170,8 @@ export function drawDemo(ctx, m, t, g = FLAT_G, turn = 0) {
   const { w, h } = SIZE, sky = ctx.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#DCEBF7'); sky.addColorStop(1, '#F4F8FB'); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
   if (!ready()) { ctx.fillStyle = '#5A6B80'; ctx.font = '6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('這台裝置畫不出立體示範', w / 2, h / 2 - 3); ctx.fillText('請看下面的步驟', w / 2, h / 2 + 6); return; }
   const { p, k, j } = frame(m, t), b = body(j, g, p.hot, p.hold ? .5 : p.up || p.c ? k : 1 - k * .4, t), q = ctx.getTransform(), s = Math.hypot(q.a, q.b), W = Math.round(w * s), H = Math.round(h * s), v = view(m);
-  ctx.drawImage(render([...floor(j), ...p.g(j, k).flat(2), ...b.parts], W, H, { orb: b.orb, ...v, turn: v.turn + turn, side: v.side * Math.cos(turn * Math.PI / 180) }), 0, 0, W, H, 0, 0, w, h);
+  const M = j.lean, tilt = l => (M ? l.map(o => ({ ...o, m: mul(M, o.m) })) : l), J = M ? { F: j.F.map(q => spot(M, q)), G: j.G.map(q => spot(M, q)), K: j.K.map(q => spot(M, q)) } : j;   // 側躺的動作：先站著擺好，再整個放倒
+  ctx.drawImage(render([...floor(J), ...p.g(j, k, t).flat(2), ...tilt(b.parts)], W, H, { orb: tilt(b.orb), ...v, turn: v.turn + turn, side: v.side * Math.cos(turn * Math.PI / 180) }), 0, 0, W, H, 0, 0, w, h);
 }
 // 同一個姿勢換一台器材、換個方向
 POSES.smithhip = { ...POSES.hipthrust, g: j => [box(0, 1.1, -1.12, 2.4, .24, .95, PAD), ...[-1, 1].map(m => rod([m, 1, -1.12], [m, .05, -1.12], .07, FRAME)), ...smith(j)] };
@@ -293,5 +296,5 @@ hamstring|坐著腳伸直，膝蓋可以微彎|從骨盆往前折，手往腳的
 quad|一手扶牆，另一手抓同側的腳背|膝蓋靠攏，腳跟往屁股|身體站直，不要往前倒
 chestopen|站在門框中間，手肘 90 度靠在兩側|身體慢慢往前，感覺胸口拉開|肩膀不要聳起來
 sidebend|手舉高，身體往旁邊彎|左右慢慢換|不要往前倒`;
-const CUES = Object.fromEntries(HOW.trim().split('\n').map(r => { const [k, ...v] = r.split('|'); return [k, v]; }));
+const CUES = Object.fromEntries((HOW + DRILL_HOW).trim().split('\n').map(r => { const [k, ...v] = r.split('|'); return [k, v]; }));
 export const cuesOf = id => CUES[id] || CUES[demoOf(id)];   // 自己有寫要領就用自己的，沒有才用同一個姿勢的那份

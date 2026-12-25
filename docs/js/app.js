@@ -238,7 +238,7 @@ function Today({ st, up, crowd, soc, say, p, look, rw, go, open, pen, onChat }) 
     <section><button class="link" onClick=${() => go('more')}>設定、備份、健身房</button></section>`;
 }
 // 今天還剩多少，像預算一樣。熱量快用完變黃、超過變紅；蛋白質吃夠變綠，晚上還差很多變黃
-const Budget = ({ left: { kcal: k, protein: p } }) => html`<div class="budget">${k && html`<div class=${`k ${k.tone}`}><small>${k.left < 0 ? '熱量超過' : '熱量還可以吃'}</small><b class="num">${Math.abs(k.left).toLocaleString()}<small>大卡</small></b><i><i style=${`width:${k.part * 100}%`}></i></i></div>`}${p && html`<div class=${`p ${p.tone}`}><small>${p.left ? '蛋白質還差' : '蛋白質吃夠了'}</small><b class="num">${p.left || p.ate}<small>公克</small></b><i><i style=${`width:${p.part * 100}%`}></i></i></div>`}</div>`;
+const Budget = ({ left: { kcal: k, protein: p } }) => html`<div class="budget">${k && html`<div class=${`k ${k.tone}`}><small>${k.left < 0 ? '熱量超過' : '熱量還可以吃'}</small><b class="num">${Math.abs(k.left).toLocaleString()}<small>大卡</small></b><i><i style=${`width:${k.part * 100}%`}></i></i></div>`}${p && html`<div class=${`p ${p.tone}`}><small>${p.left ? '蛋白質還差' : '蛋白質吃夠了'}</small><b class="num">${p.left || p.ate}<small>公克</small></b><i><i style=${`width:${p.part * 100}%`}></i></i></div>`}</div>${k?.fair && html`<p class="soft">熱量剛剛好。今天收在這裡，明天會多一間暖胃小館。</p>`}`;
 // 松鼠鎮日報：每天三則，從紀錄寫出來
 const GOTO = { me: 'log', food: 'body', walk: 'walk', diary: 'walk', feat: 'feats', boss: 'boss', crew: 'walk' };
 function Paper({ st, rw, b, look, go }) {
@@ -401,7 +401,7 @@ function Picker({ st, up, onPick, onClose }) {
 
 function Done({ d, st, up, say, pen, onClose }) {
   const ups = Object.keys(MUSCLES).filter(m => C.level(d.now.xp[m]) > C.level(d.was.xp[m])), gain = Math.round(d.now.total - d.was.total);
-  const g = useMemo(() => C.body(st), [st]), got = useMemo(() => gained(rewards({ ...st, sessions: st.sessions.filter(s => s.start !== d.s.start) }), rewards(st)), [st]), rests = d.s.sets.map(x => x.rest).filter(Boolean), day = C.ymd(d.s.start), built = C.town(st).filter(b => b.part !== 'tree' && b.from.some(f => f[0] === day)).slice(0, 4);
+  const g = useMemo(() => C.body(st), [st]), got = useMemo(() => gained(rewards({ ...st, sessions: st.sessions.filter(s => s.start !== d.s.start) }), rewards(st)), [st]), rests = d.s.sets.map(x => x.rest).filter(Boolean), day = C.ymd(d.s.start), built = C.town(st).filter(b => !C.EATEN[b.part] && b.from.some(f => f[0] === day)).slice(0, 4);
   return html`<${Sheet} title="今日戰報" onClose=${onClose}>
     <div class="cheer"><${Art} w=${150} h=${120} live label="果果慶祝" draw=${(x, w, h, t) => T.put(x, still({ who: 'me', g, wear: st.wear.me, pose: ['cheer', 'trophy', 'jump', 'hero'][d.s.sets.length % 4] }, { h: 128, t }), w / 2 - 8, h - 6)} />${built.map(m => html`<${House} part=${m.part} lv=${m.lv} size=${84} />`)}</div>
     ${built.length > 0 && html`<p>今天的訓練蓋了：${built.map(m => `Lv.${m.lv} ${nameOf(m.part)}`).join('、')}。</p>`}

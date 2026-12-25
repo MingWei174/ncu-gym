@@ -49,6 +49,19 @@ test('成就：每一種都算得到，地標跟著解鎖', () => {
   const g = R.gained(R.rewards(st(), NOW), R.rewards(s, NOW)); assert.ok(g.coin > 0 && g.gem > 0 && g.feats.some(f => f.id === 'lulin'));
 });
 
+test('第五批成就和稱號：代號不重複、級數跟鑽石一樣多，每個數字都算得出來', () => {
+  const r0 = R.rewards(st(), NOW); assert.equal(new Set(r0.feats.map(f => f.id)).size, r0.feats.length); assert.equal(new Set(r0.feats.map(f => f.name)).size, r0.feats.length);
+  for (const f of r0.feats) { assert.equal(f.goals.length, f.gems.length, f.id); assert.ok(f.goals.length < 8 && f.goals.every((g, i) => !i || g > f.goals[i - 1]), f.id); assert.equal(f.n, 0, `${f.id} 沒有紀錄的時候是 0`); }
+  for (const t of r0.titles) assert.equal(t.n, 0, t.id);
+  // 2026-11-02 是星期一；14、15 日是週末；11/11 是雙十一。一個月練 12 天
+  const days = [2, 4, 6, 9, 11, 14, 15, 16, 18, 20, 23, 25].map(d => `2026-11-${String(d).padStart(2, '0')}`), s = st({ inbody: [{ date: '2026-10-01', kg: 60, bmr: 1500 }], sessions: days.map(d => ses(d, [set('squat', 100, 5), set('bench', 60, 24), set('assdip', 80, 8), set('plank', 0, 45)])), steps: { '2026-11-03': 8881 } }), n = id => feat(s, id).n;
+  assert.equal(n('month'), 1); assert.equal(n('monda'), 4); assert.equal(n('wkend'), 1); assert.equal(n('twobar'), 1); assert.equal(n('valen'), 0); assert.equal(n('lucky'), 1); assert.equal(n('cent'), 12); assert.equal(n('many'), 24); assert.equal(n('holdo'), 45);
+  assert.equal(n('mirro'), 2, '輔助的重量是扣掉的，不算舉起自己'); s.inbody = []; assert.equal(n('mirro'), 0, '沒有體重就不猜');
+  s.own = { mary: 1, bcherry: 1, hug: 1 }; assert.equal(n('shoes'), 1); assert.equal(n('cutey'), 1);
+  // 蛋白質和熱量同一天都達標：隔天各蓋一間
+  const t = st({ inbody: [{ date: '2026-09-01', kg: 60, smm: 28, pbf: 18, bmr: 1500 }] }), want = C.macros(t).k; C.eat(t, day(0), { name: '便當', p: 200, k: want }); C.eat(t, day(1), { name: '白飯', p: 5, k: want }); C.settle(t); assert.equal(feat(t, 'kcals').n, 2); assert.equal(feat(t, 'bals').n, 1);
+});
+
 test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const { DRAW } = await import('../docs/js/marks.js'), ids = Object.keys(R.MARKS), feats = R.rewards(st(), NOW).feats.map(f => f.id);
   for (const id of ids) { assert.ok(DRAW[id], `${id} 沒有畫`); assert.ok(feats.includes(id), `${id} 沒有成就`); }
@@ -79,7 +92,7 @@ test('請假卡：連續 4 週送一張、最多 2 張，沒練的那週自動�
 test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
   const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域');
   const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
-  assert.equal(east.goal, R.inRegion('東部').length); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  assert.deepEqual(east.goals, [6, R.inRegion('東部').length], '先收集到第一批的數量也給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
   s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').n, 3);
   assert.ok(!R.rewards(st(), NOW).soon.length);
 });

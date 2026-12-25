@@ -1,18 +1,19 @@
 // 2D 特效：稱號的光環、抽獎的光、煙火。位置只跟時間有關，不用記狀態
+import { MORE } from './auras.js';
 import { drawSign, SIGNS } from './signs.js';
 export const TAU = Math.PI * 2;
 const { sin, cos, abs, floor, PI } = Math;
 export const rnd = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
-const fr = x => x - floor(x), hump = p => sin(fr(p) * PI);
+export const fr = x => x - floor(x), hump = p => sin(fr(p) * PI);
 export const rgba = (h, a) => `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))},${a})`;
 export const glow = (c, x, y, r, col, a = 1) => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, rgba(col, a)); q.addColorStop(.4, rgba(col, a * .45)); q.addColorStop(1, rgba(col, 0)); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); };
 export const starry = (c, x, y, r, col, a = 1, n = 4) => { c.fillStyle = rgba(col, a); c.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i * PI / n - PI / 2, k = i % 2 ? r * (n > 4 ? .46 : .28) : r; c[i ? 'lineTo' : 'moveTo'](x + cos(q) * k, y + sin(q) * k); } c.closePath(); c.fill(); };
-const oval = (c, x, y, rx, ry, col, w, a = 1, from = 0, to = TAU) => { c.strokeStyle = rgba(col, a); c.lineWidth = w; c.beginPath(); c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, from, to); c.stroke(); };
-const at = (c, x, y, turn, s, f) => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(s, s); f(); c.restore(); };
-const flame = (c, x, y, w, h, a, b, t, al = 1) => { const s = sin(t * 9 + x) * w * .3, q = c.createLinearGradient(0, y, 0, y - h); q.addColorStop(0, rgba(b, al)); q.addColorStop(.55, rgba(a, al * .9)); q.addColorStop(1, rgba(a, 0)); c.fillStyle = q; c.beginPath(); c.moveTo(x - w / 2, y); c.quadraticCurveTo(x - w * .62, y - h * .4, x + s, y - h); c.quadraticCurveTo(x + w * .62, y - h * .4, x + w / 2, y); c.quadraticCurveTo(x, y + w * .3, x - w / 2, y); c.fill(); };
+export const oval = (c, x, y, rx, ry, col, w, a = 1, from = 0, to = TAU) => { c.strokeStyle = rgba(col, a); c.lineWidth = w; c.beginPath(); c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, from, to); c.stroke(); };
+export const at = (c, x, y, turn, s, f) => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(s, s); f(); c.restore(); };
+export const flame = (c, x, y, w, h, a, b, t, al = 1) => { const s = sin(t * 9 + x) * w * .3, q = c.createLinearGradient(0, y, 0, y - h); q.addColorStop(0, rgba(b, al)); q.addColorStop(.55, rgba(a, al * .9)); q.addColorStop(1, rgba(a, 0)); c.fillStyle = q; c.beginPath(); c.moveTo(x - w / 2, y); c.quadraticCurveTo(x - w * .62, y - h * .4, x + s, y - h); c.quadraticCurveTo(x + w * .62, y - h * .4, x + w / 2, y); c.quadraticCurveTo(x, y + w * .3, x - w / 2, y); c.fill(); };
 export const rays = (c, x, y, r, n, turn, col, a) => { const q = c.createRadialGradient(x, y, r * .1, x, y, r); q.addColorStop(0, rgba(col, a)); q.addColorStop(1, rgba(col, 0)); c.fillStyle = q; c.beginPath(); for (let i = 0; i < n; i++) { const p = turn + i * TAU / n, d = PI / n * .52; c.moveTo(x, y); c.lineTo(x + cos(p - d) * r, y + sin(p - d) * r); c.lineTo(x + cos(p + d) * r, y + sin(p + d) * r); c.closePath(); } c.fill(); };
 // 繞著身體轉的東西：n 個，front 決定現在畫前面還是後面那半圈。f(第幾個, x, y, 遠近)
-const orbit = (o, n, speed, high, f, wide = 1.18, flatter = .3) => { for (let i = 0; i < n; i++) { const a = o.t * speed + i * TAU / n, z = sin(a); if (z > 0 === !!o.front) f(i, o.x + cos(a) * o.w * wide, o.y - o.h * high(i) + z * o.w * flatter, .82 + z * .18); } };
+export const orbit = (o, n, speed, high, f, wide = 1.18, flatter = .3) => { for (let i = 0; i < n; i++) { const a = o.t * speed + i * TAU / n, z = sin(a); if (z > 0 === !!o.front) f(i, o.x + cos(a) * o.w * wide, o.y - o.h * high(i) + z * o.w * flatter, .82 + z * .18); } };
 
 const FX = {
   // 星座：背後一整張自己的星圖，兩圈星軌繞著身體，腳邊星星往上飄
@@ -69,5 +70,5 @@ export function halo(c, title, w, t) {
 }
 export function aura(c, title, x, y, h, t, front) {
   if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, front };
-  c.save(); if (!front) floorRing(o); FX[title.fx](o); c.restore();
+  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx])(o); c.restore();
 }

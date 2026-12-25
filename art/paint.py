@@ -1,4 +1,4 @@
-"""把 scenes.js 畫出來的四層（背景、背景的光、人物、前面的光）變成水彩加鉛筆線的插圖。python3 paint.py 來源資料夾 輸出資料夾 [代號...]"""
+"""把 scenes.js 畫出來的三層（背景、人物、光）變成水彩加鉛筆線的插圖。python3 paint.py 來源資料夾 輸出資料夾 [代號...]"""
 import sys, os, glob, numpy as np, cv2
 from PIL import Image
 src, dst, *ids = sys.argv[1:]; os.makedirs(dst, exist_ok=True)

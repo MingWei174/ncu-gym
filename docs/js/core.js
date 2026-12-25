@@ -152,6 +152,8 @@ export function boss(st, wk, get = w => week(st, w)) {
   for (const k in by) by[k] = Math.round(by[k]); const hit = sum(Object.values(by)), left = Math.max(0, Math.round(hp - hit));
   const b = { ...foe, hp, left, hit, by, stage: staged(hit, hp, left) }; return { ...b, list: [b], won: left ? 0 : 1, no: 1, first: !past.length };
 }
+// 大隻的名單變長以前的週，照當時的 6 隻輪：打贏過的不會換成別隻。之後再加新的，這一行也要多記一段
+const nth = (list, n, wk) => { const m = wk < '2026-12-28' ? 6 : list.length; return list[(n % m + m) % m]; };
 // 世界魔王：所有登入的人一起打，每週一隻，打滿三階段。比有沒有來、有沒有吃好和走路，不比重量，一個人一週最多 100 下
 export const SWING = { day: 12, food: 4, walk: 2 };
 export const swing = (st, wk, w = week(st, wk)) => Math.min(100, Math.min(5, w.visits) * SWING.day + w.protein * SWING.food + Math.min(6, Math.floor(w.steps / 7e3)) * SWING.walk);
@@ -159,7 +161,7 @@ export const LEAST = 10;   // 至少打 10 下才分得到寶箱
 // now、was 是資料庫裡這週和上週的 {n 總共幾下, who 幾個人}。血量照上週的人數算，人多人少都打得完
 export function worldBoss(wk, now, was) {
   const hp = 30 * Math.max(1, was?.who || 0), n = now?.n || 0, lv = Math.min(3, Math.floor(n / hp)), hit = lv > 2 ? hp : n - lv * hp;
-  return { ...WORLDS[((Math.round((+new Date(wk + 'T00:00') - CHAIN) / (7 * DAY)) - 1) % WORLDS.length + WORLDS.length) % WORLDS.length], hp, hit, left: hp - hit, n, lv, who: now?.who || 0, stage: staged(hit, hp, hp - hit) };
+  return { ...nth(WORLDS, Math.round((+new Date(wk + 'T00:00') - CHAIN) / (7 * DAY)) - 1, wk), hp, hit, left: hp - hit, n, lv, who: now?.who || 0, stage: staged(hit, hp, hp - hit) };
 }
 export function quests(st, wk, get = x => week(st, x)) {
   const w = get(wk), past = before(wk, 4).map(get), parts = ['legs', 'back', 'chest', 'shoulder', 'core', 'arms'];
@@ -324,15 +326,16 @@ export function fixSet(st, [start, i], x, day = ymd(start)) {
 export function moveVisit(st, start, day) { const s = visit(st, start), t = freeStart(st, +new Date(`${day}T${hm(minuteOf(start))}`) + start % 6e4), k = t - start; s.start = t; if (s.end) s.end += k; for (const x of s.sets) if (x.t) x.t += k; }
 export const brief = sets => { const n = new Map(); for (const x of sets) n.set(x.ex, (n.get(x.ex) || 0) + 1); return [...n].map(([id, k]) => `${EX[id]?.name || '已刪除的動作'}${EX[id]?.kind === 't' ? '' : ` ${k} 組`}`).join('、'); };
 
-// ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹 ----------
+// ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹，熱量剛剛好的日子開一間小館 ----------
 // 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
-export const TOP = 6;   // 第 6 級會發光
+export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (EATEN[part] ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級
+export const fair = (k, goal) => goal > 0 && k >= goal * .6 && k <= goal * 1.05;   // 熱量剛剛好：沒有超過目標，也不是餓肚子或只記了一餐
 const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
 function deeds(st) {
-  const by = {}, goal = proteinGoal(st), { at, into } = st.town;
+  const by = {}, goal = proteinGoal(st), want = macros(st)?.k, today = ymd(), { at, into } = st.town;
   for (const s of all(st)) for (const x of s.sets) { const e = EX[x.ex]; if (e) { const k = `${ymd(s.start)}|${e.main}`; by[k] = (by[k] || 0) + (e.load === 'min' ? x.reps / 7 : 1); } }
   // 種下去的樹會留著：之後體重變了、目標提高，也不會回頭砍掉
-  for (const [d, f] of Object.entries(st.food)) { const k = `${d}|tree`; if ((goal && intake(f.items).p >= goal) || (f.items.length && (k in at || k in into))) by[k] = 1; }
+  for (const [d, f] of Object.entries(st.food)) { const e = intake(f.items), keep = k => f.items.length && (k in at || k in into), k = `${d}|tree`, q = `${d}|kcal`; if ((goal && e.p >= goal) || keep(k)) by[k] = 1; if (d < today && (fair(e.k, want) || keep(q))) by[q] = 1; }   // 熱量要等那天過完才算數
   return by;
 }
 export const decos = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'deco').map(id => ({ k: `deco|${id}`, deco: id, at: st.town.at[`deco|${id}`] }));
@@ -344,7 +347,7 @@ export function town(st) {
     const b = out[r] ||= { k: r, part: r.split('|')[1], at: at[r], n: 0, from: [] };
     b.n += 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
   }
-  return Object.values(out).map(b => ({ ...b, lv: Math.min(TOP, 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
+  return Object.values(out).map(b => ({ ...b, lv: Math.min(topOf(b.part), 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
 }
 // 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
 export function settle(st) {
@@ -356,7 +359,7 @@ export function settle(st) {
   for (const b of list) if (t.at[b.k] == null) { while (used.has(n)) n++; used.add(n); t.at[b.k] = n; }
   return st;
 }
-export const twins = (list, b) => (b.lv < TOP ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
+export const twins = (list, b) => (b.lv < topOf(b.part) ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
 // b 併進 a：兩棟一樣的變成一棟高一級的
 export function merge(st, a, b) { const list = town(st), x = list.find(y => y.k === a); if (!x || !twins(list, x).some(y => y.k === b)) return false; st.town.into[b] = a; delete st.town.at[b]; return true; }
 export function mergeAll(st) { let n = 0; for (let go = true; go;) { go = false; const list = town(st); for (const a of list) { const b = twins(list, a)[0]; if (b) { merge(st, a.k, b.k); n++; go = true; break; } } } return n; }
@@ -560,7 +563,7 @@ export const lastWeek = wk => ymd(before(+new Date(wk + 'T12:00'), 1)[0]);
 export const cameIn = (m, wk) => (m.wk === wk ? m.now : lastWeek(m.wk) === wk ? m.prev : 0);
 export function teamBoss(who, wk) {
   const days = Object.values(who).map(m => Math.min(3, cameIn(m, wk))), n = days.length, all = n > 1 && days.every(Boolean) ? 1 : 0, hp = n * 2, hit = sum(days) + all, left = Math.max(0, hp - hit);   // all：每個人都來過，多打一下
-  return { ...GIANTS[Math.floor(new Date(wk + 'T12:00') / (7 * DAY)) % GIANTS.length], hp, left, hit, all, win: n > 1 && !left, stage: left ? Math.min(2, Math.floor(hit / hp * 3)) : 3 };
+  return { ...nth(GIANTS, Math.floor(new Date(wk + 'T12:00') / (7 * DAY)), wk), hp, left, hit, all, win: n > 1 && !left, stage: left ? Math.min(2, Math.floor(hit / hp * 3)) : 3 };
 }
 // 現場回報：每種器材看最新的一則，30 分鐘後失效
 export function queues(list, now = Date.now()) {

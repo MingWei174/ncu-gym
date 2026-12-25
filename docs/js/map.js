@@ -146,7 +146,7 @@ export function drawTown(ctx, v, d, t) {
   function lifted() {
     const { id, x, y, t0, to } = held, k = ease((T0 - t0) / 200), q = [x + X, y + Y + (0 - 14 * k) * z], o = all.find(a => (a.b?.k || a.k || a.mark || a.good) === id), side = o?.lot ? 1 : 2; if (!o) return; q[0] = x * z + X; q[1] = y * z + Y - (side * A / 2 + 16 * k) * z;
     ctx.fillStyle = 'rgba(28,30,70,.28)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + (side * A / 2 + 20 * k) * z, 34 * side * z, 16 * side * z, 0, 0, 7); ctx.fill(); ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1 + .05 * k, 1 + .05 * k); ctx.rotate(Math.sin(T0 / 130) * .018);
-    if (o.b) { show(T.building(o.b.part, o.b.lv, res, tn), [0, 0]); T.top(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); } else if (o.good) drawGood(ctx, o.good, 0, 0, z, t, tn, res); else show(S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]), [0, 0]); ctx.restore();
+    if (o.b) { T.under(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); show(T.building(o.b.part, o.b.lv, res, tn), [0, 0]); T.top(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); } else if (o.good) drawGood(ctx, o.good, 0, 0, z, t, tn, res); else show(S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]), [0, 0]); ctx.restore();
     pill(ctx, q[0], q[1] + (side * A + 22) * z, to ? (to.swap ? '放開就交換位置' : '放開就放這裡') : '這裡不能放', to ? (to.swap ? '#F6A034' : '#2F9455') : '#8A2E2E', to?.swap ? '#2A2140' : '#FFFFFF', 13);
   }
   function good(o, [cx, cy]) {
@@ -161,7 +161,7 @@ export function drawTown(ctx, v, d, t) {
     let up = on ? (7 + Math.sin(t * 3) * 1.5) * z : d.sel && d.twins?.has(b.k) ? Math.abs(Math.sin(t * 4 + b.at)) * 5 * z : 0, sx = 1, sy = 1;
     if (f?.kind === 'new') { if (k < .42) up = (1 - (k / .42) ** 2) * 300 * z; else if (k < .8) { const e = Math.sin((k - .42) / .38 * Math.PI) * (1 - (k - .42) / .38); sy = 1 - .3 * e; sx = 1 + .16 * e; } }
     if (f?.kind === 'up' && k > 0 && k < .6) { const e = Math.sin(k / .6 * Math.PI); sx = sy = 1 + .17 * e; }
-    ctx.save(); ctx.translate(cx, foot - up); ctx.scale(sx, sy); ctx.translate(-cx, -foot); show(c, q); T.top(ctx, b.part, lv, cx, cy, z, t + b.at, tn); ctx.restore();
+    ctx.save(); ctx.translate(cx, foot - up); ctx.scale(sx, sy); ctx.translate(-cx, -foot); T.under(ctx, b.part, lv, cx, cy, z, t + b.at, tn); show(c, q); T.top(ctx, b.part, lv, cx, cy, z, t + b.at, tn); ctx.restore();
     hits.push({ k: b.k, c, x: q[0], y: q[1], s: z });
     if (f?.kind === 'new' && k > .4 && k < 1) { const e = ease((k - .4) / .6); ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (22 + 34 * e) * z, foot - 8 * z + Math.sin(a) * (10 + 15 * e) * z, (9 - 4 * e) * z, 0, 7); ctx.fill(); } }
     if (f?.kind === 'up' && k > 0 && k < 1) { T.paint(ctx); const e = ease(k); ctx.globalAlpha = 1 - k; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 - 1.57; T.star(cx + Math.cos(a) * (14 + 44 * e) * z, cy - 44 * z + Math.sin(a) * (14 + 44 * e) * z, 6 * z, '#FFD36B'); } ctx.globalAlpha = 1; }
@@ -223,8 +223,8 @@ export function Inside({ n, word, open, note, me, pet }) {
 }
 // 單獨一棟：圖鑑、記錄表單用
 export function House({ part, lv = 1, size = 76, dim }) {
-  const ref = useRef(); useEffect(() => { const go = () => { const c = T.building(part, lv, 2, 'day'), cv = ref.current, x = cv.getContext('2d'); cv.width = c.width; cv.height = c.height; x.drawImage(c, 0, 0); x.scale(2, 2); T.top(x, part, lv, 64, 162, 1, .4, 'day'); }; go(); return T.back(ref.current, go); }, [part, lv]);
-  return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:128/190`} aria-hidden="true"></canvas>`;
+  const ref = useRef(); useEffect(() => { const go = () => { const c = T.building(part, lv, 2, 'day'), cv = ref.current, x = cv.getContext('2d'); const [, , X, Y] = T.lot(lv); cv.width = c.width; cv.height = c.height; x.save(); x.scale(2, 2); T.under(x, part, lv, X, Y + 24, 1, .4, 'day'); x.restore(); x.drawImage(c, 0, 0); x.scale(2, 2); T.top(x, part, lv, X, Y + 24, 1, .4, 'day'); }; go(); return T.back(ref.current, go); }, [part, lv]);
+  return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:${T.lot(lv).slice(0, 2).join('/')}`} aria-hidden="true"></canvas>`;
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -256,7 +256,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   }, [sig, away, data.boss?.left]);
 
   const join = () => {
-    if (!twin) return say(cur.lv >= C.TOP ? '已經是最高級了' : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
+    if (!twin) return say(cur.lv >= C.topOf(cur.part) ? '已經是最高級了' : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
     const t = performance.now(); W.ghosts = [{ part: twin.part, lv: twin.lv, from: map.lots[twin.at], to: map.lots[cur.at], t0: t }]; W.fx[cur.k] = { kind: 'up', t0: t + 400 };
     up(s => { C.merge(s, cur.k, twin.k); }); setTimeout(() => { vibrate([20, 60, 40]); sfx('merge'); }, 400); say(`合成 Lv.${cur.lv + 1} 的${nameOf(cur.part)}`);
   };
@@ -340,8 +340,8 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     ${moving && html`<div class="hint">點一塊地，${moving.name}就搬過去<button class="link" onClick=${() => setMoving(null)}>取消</button></div>`}
     ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
     ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onMove=${relocate} onClose=${() => setPlace('')} />`}
-    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${cur.part === 'tree' ? '蛋白質吃夠的日子種的：' : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><p class="soft">${cur.lv < C.TOP ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
-      ${[...cur.from].reverse().map(([d]) => html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${cur.part === 'tree' ? html`<p class="num">蛋白質 ${C.intake(st.food[d]?.items || []).p} g</p>` : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
+    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
+      ${[...cur.from].reverse().map(([d]) => html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
       ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
 }
 

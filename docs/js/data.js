@@ -5,18 +5,19 @@ export const MUSCLES = { chest: '胸', back: '背', legs: '腿', shoulder: '肩'
 // 松鼠鎮：練哪個部位蓋哪種房子。顏色也用在記錄表單的部位按鈕
 export const HALL = {
   chest: ['臥推館', '#E2574C'], back: ['攀岩塔', '#4C86D9'], legs: ['腿力神殿', '#3BA776'], shoulder: ['扛水塔', '#E0A21F'],
-  arms: ['打鐵舖', '#D9782F'], core: ['瑜伽館', '#2FB0A6'], cardio: ['風車', '#E878A6'], tree: ['橡樹', '#5FB169'],
+  arms: ['打鐵舖', '#D9782F'], core: ['瑜伽館', '#2FB0A6'], cardio: ['風車', '#E878A6'], tree: ['橡樹', '#5FB169'], kcal: ['暖胃小館', '#9B7BD8'],
 };
 
 export const EQUIP = {
   rack: '槓鈴架（臥推／深蹲）', smith: '史密斯機', db: '啞鈴＋訓練椅', cable: 'Cable 滑輪機', mat: '墊上空間', bar: '單槓／雙槓',
   assist: '單／雙槓重量輔助訓練機', lat: '滑輪下拉機', row: '坐姿划船機', chest: '坐姿胸推機', fly: '蝴蝶機', shoulder: '肩推機',
   legpress: '腿推機', hack: '哈克深蹲機', legext: '腿伸展機', legcurl: '腿彎舉機', hip: '髖外展／內收機', glute: '臀推機', calf: '提踵機', back45: '羅馬椅', ab: '腹部訓練機', curl: '二頭彎舉機', tri: '三頭訓練機', band: '彈力帶／彈力圈',
-  tread: '跑步機', bike: '健身車', ellip: '橢圓機', rower: '划船機（有氧）', stair: '登階機',
+  trap: '六角槓', kb: '壺鈴', latm: '側平舉機', hirow: '高拉背機', dipm: '坐姿撐體機', pend: '鐘擺深蹲機', kickm: '後踢機', lowb: '下背伸展機', twist: '轉體機', trx: '懸吊訓練帶', wheel: '健腹輪', swiss: '抗力球', ball: '藥球', plyo: '跳箱',
+  tread: '跑步機', bike: '健身車', ellip: '橢圓機', rower: '划船機（有氧）', stair: '登階機', airb: '風扇車', ski: '滑雪機', sled: '雪橇', rope: '戰繩', jumpr: '跳繩',
 };
 
 // 用插銷選重量片的機器：旁邊通常有小加重
-export const STACK = ['cable', 'lat', 'row', 'chest', 'fly', 'shoulder', 'legpress', 'legext', 'legcurl', 'hip', 'glute', 'calf', 'ab', 'curl', 'tri'];
+export const STACK = ['cable', 'lat', 'row', 'chest', 'fly', 'shoulder', 'legpress', 'legext', 'legcurl', 'hip', 'glute', 'calf', 'ab', 'curl', 'tri', 'latm', 'dipm', 'kickm', 'lowb', 'twist'];
 
 // 中大重訓室：只預選有根據的器材（官網場館介紹的文字與照片、實際用過的），其他到現場再勾
 export const NCU_EQUIP = ['rack', 'db', 'cable', 'mat', 'bar', 'assist', 'lat', 'legext', 'legcurl', 'tread', 'bike'];
@@ -124,7 +125,44 @@ ellip,橢圓機,cardio,cardio,,ellip,t,min
 rower,划船機,cardio,cardio,,rower,t,min
 stair,登階機,cardio,cardio,,stair,t,min
 lunge,弓箭步,,legs,core,mat,c,bw
-climber,登山者,,core,legs,mat,i,sec`;
+climber,登山者,,core,legs,mat,i,sec
+decline,下斜槓鈴臥推,push,chest,shoulder arms,rack,c,kg
+closebench,窄握臥推,tri,arms,chest shoulder,rack,c,kg
+benchdip,椅上撐體,tri,arms,chest shoulder,db,c,bw
+dipm,坐姿機械撐體,tri,arms,chest,dipm,c,kg
+arnold,阿諾肩推,press,shoulder,arms,db,c,db
+frontraise,啞鈴前平舉,,shoulder,,db,i,db
+latm,機械側平舉,side,shoulder,,latm,i,kg
+conc,集中彎舉,curl,arms,,db,i,db
+revcurl,槓鈴反手彎舉,fore,arms,,rack,i,kg
+chinup,反手引體向上,pulldown,back,arms,bar,c,bw
+highrow,機械高拉背,pulldown,back,arms,hirow,c,kg
+trxrow,懸吊划船,row,back,arms,trx,c,bw
+superman,超人式,,back,legs,mat,i,bw
+lowbackm,機械下背伸展,,back,,lowb,i,kg
+sumo,相撲硬舉,hinge,legs,back,rack,c,kg
+trapdl,六角槓硬舉,hinge,legs,back,trap,c,kg
+swing,壺鈴擺盪,hinge,legs,back core,kb,c,kg
+pullthru,Cable 穿腿拉,hinge,legs,,cable,c,kg
+pendsq,鐘擺深蹲,squat,legs,,pend,c,kg
+kickm,機械後踢腿,glute,legs,,kickm,i,kg
+seatcalf,坐姿提踵,calf,legs,,calf,i,kg
+boxjump,跳箱,,legs,,plyo,c,bw
+wallball,藥球深蹲拋,,legs,shoulder core,ball,c,kg
+abwheel,健腹輪,core,core,,wheel,i,bw
+ballcrunch,抗力球捲腹,core,core,,swiss,i,bw
+russian,俄羅斯轉體,core,core,,mat,i,bw
+sideplank,側棒式,core,core,,mat,i,sec
+deadbug,死蟲式,core,core,,mat,i,bw
+twistm,機械轉體,core,core,,twist,i,kg
+woodchop,Cable 伐木,core,core,,cable,i,kg
+pallof,Cable 抗旋轉前推,core,core,,cable,i,kg
+farmer,農夫走路（記步數）,,core,back arms,db,c,db
+sledpush,推雪橇,cardio,cardio,legs,sled,t,min
+ropes,戰繩,cardio,cardio,,rope,t,min
+jumprope,跳繩,cardio,cardio,,jumpr,t,min
+airbike,風扇車,cardio,cardio,,airb,t,min
+ski,滑雪機,cardio,cardio,,ski,t,min`;
 
 export const LIST = ROWS.trim().split('\n').map(r => {
   const [id, name, pat, main, also, equip, kind, load] = r.split(',');
@@ -140,6 +178,7 @@ export const SAID = Object.entries({
   '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '輔助雙槓 輔助撐體': 'assdip', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',
   '深蹲 蹲舉': 'squat smithsquat goblet hack bwsquat', '哈克': 'hack', '高腳杯': 'goblet', '腿推 腿推機 腿舉 蹬腿': 'legpress', '保加利亞 分腿蹲 單腿蹲': 'bss', '硬舉': 'deadlift bbrdl dbrdl', '羅馬尼亞 羅馬尼亞硬舉 rdl': 'bbrdl dbrdl', '臀推': 'hipthrust glutem bridge', '腿伸展機 腿伸屈 腿伸 踢腿': 'legext', '腿彎舉機 腿彎 勾腿': 'legcurl', '外展': 'hipm', '提踵 小腿': 'calf calfm',
   '彎舉 二頭 二頭彎舉': 'dbcurl bbcurl cablecurl curlm', '錘式 槌式': 'hammer', '牧師椅': 'preacher', '三頭 下壓 三頭下壓': 'pushdown trim', '過頭伸展 法式推舉': 'ohext ohcable',
+  '下斜臥推 下斜': 'decline', '窄握臥推': 'closebench', '椅上撐體 板凳撐體': 'benchdip', '阿諾 阿諾德': 'arnold', '前平舉': 'frontraise', '側平舉機': 'latm', '集中彎舉': 'conc', '反手彎舉 反握彎舉': 'revcurl', '反手引體 反握引體': 'chinup', '高拉背': 'highrow', '懸吊划船': 'trxrow', '超人': 'superman', '下背機': 'lowbackm backext', '相撲 相撲硬舉': 'sumo', '六角槓 六角槓硬舉': 'trapdl', '壺鈴 壺鈴擺盪 擺盪': 'swing', '穿腿拉': 'pullthru', '鐘擺 鐘擺深蹲': 'pendsq', '後踢機 後踢腿 後踢': 'kickm kickback', '坐姿提踵 坐姿小腿': 'seatcalf', '跳箱': 'boxjump', '藥球 牆球': 'wallball', '健腹輪 滾輪': 'abwheel', '抗力球 瑜伽球': 'ballcrunch', '俄羅斯轉體 俄轉': 'russian', '側棒式 側平板': 'sideplank', '死蟲 死蟲式': 'deadbug', '轉體機': 'twistm', '伐木': 'woodchop', '抗旋轉': 'pallof', '農夫走路': 'farmer', '雪橇 推雪橇': 'sledpush', '戰繩': 'ropes', '跳繩': 'jumprope', '風扇車 空氣腳踏車': 'airbike', '滑雪機': 'ski',
   '仰臥起坐': 'crunch', '抬腿 舉腿': 'hangleg benchleg', '平板 平板撐 核心撐': 'plank', '跑步 慢跑 跑': 'tread', '飛輪 腳踏車 踩腳踏車 單車': 'bike', '滑步機': 'ellip', '樓梯機 爬樓梯': 'stair',
 }).flatMap(([k, v]) => k.split(' ').map(n => [n, v.split(' ')]));
 
@@ -172,14 +211,14 @@ export const SPLIT = { 1: FULL.slice(0, 2), 2: FULL.slice(0, 2), 3: FULL, 4: UPL
 export const MIX = {
   chest: { name: '胸', why: '先練上胸，再推平的，最後用夾的收尾。', slots: [['incsmith incbb incm incdb', 3], ['chestpress smithbench bench dbbench pushup', 3], ['lowfly flym cablefly dbfly', 2]] },
   back: { name: '背', why: '先叫醒背，再從上往下拉、往後拉、往兩側打開。', slots: [['cablepull', 1], ['latpull closepull asspull pullup', 3], ['tbar rowm cablerow dbrow bbrow invrow', 3], ['rearm cablerear rearfly facepull', 2]] },
-  shoulder: { name: '肩', why: '一個推、一個側平舉，再補後面和斜方。', slots: [['dbohp shoulderm smithohp ohp', 3], ['lateral cablelat', 3], ['rearm cablerear rearfly facepull', 2], ['smithshrug shrug', 2]] },
+  shoulder: { name: '肩', why: '一個推、一個側平舉，再補後面和斜方。', slots: [['dbohp shoulderm smithohp ohp', 3], ['lateral latm cablelat', 3], ['rearm cablerear rearfly facepull', 2], ['smithshrug shrug', 2]] },
   arms: { name: '手臂', why: '二頭三頭輪流做，一個練的時候另一個休息，最後練前臂。', slots: [['preacher curlm cablecurl bbcurl dbcurl', 2], ['ohcable ohext', 2], ['incurl hammer dbcurl', 2], ['pushdown trim', 2], ['wrist', 2], ['wristup', 2]] },
-  quad: { name: '腿前側', why: '先徒手蹲和腿伸展，讓腿先累，之後不用扛很重。', slots: [['bwsquat', 1], ['legext', 3], ['hack smithsquat legpress squat goblet bss', 3], ['legpress goblet lunge', 2]] },
-  glute: { name: '臀和腿後', why: '先把腿後拉長，再推臀，最後練臀的側邊。', slots: [['bbrdl dbrdl', 3], ['glutem hipthrust bridge', 3], ['legcurl backext', 2], ['hipm kickback', 3]] },
+  quad: { name: '腿前側', why: '先徒手蹲和腿伸展，讓腿先累，之後不用扛很重。', slots: [['bwsquat', 1], ['legext', 3], ['hack pendsq smithsquat legpress squat goblet bss', 3], ['legpress goblet lunge', 2]] },
+  glute: { name: '臀和腿後', why: '先把腿後拉長，再推臀，最後練臀的側邊。', slots: [['bbrdl dbrdl', 3], ['glutem hipthrust bridge', 3], ['legcurl backext', 2], ['hipm kickm kickback', 3]] },
   core: { name: '核心', why: '往上捲、往下捲、撐住，各一種。', slots: [['cablecrunch abm crunch', 3], ['kneeraise hangleg benchleg', 3], ['vup', 2], ['plank', 2]] },
-  upper: { name: '上半身', why: '胸、背、肩都有。跟下半身輪流，一週各兩次。', slots: [['incsmith incbb incm incdb', 3], ['latpull asspull pullup', 3], ['dbohp shoulderm smithohp ohp', 2], ['rowm cablerow tbar dbrow bbrow', 3], ['lateral cablelat', 2]] },
+  upper: { name: '上半身', why: '胸、背、肩都有。跟下半身輪流，一週各兩次。', slots: [['incsmith incbb incm incdb', 3], ['latpull asspull pullup', 3], ['dbohp shoulderm smithohp ohp', 2], ['rowm cablerow tbar dbrow bbrow', 3], ['lateral latm cablelat', 2]] },
   lower: { name: '下半身', why: '腿前、腿後、臀、小腿都有。跟上半身輪流，一週各兩次。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['legext', 2], ['legcurl', 2], ['hipm', 2], ['calfm calf', 2]] },
-  push: { name: '推', why: '胸、肩、三頭，都是往外推的動作。', slots: [['incsmith incbb incm incdb', 3], ['chestpress smithbench bench dbbench', 2], ['dbohp shoulderm smithohp ohp', 2], ['lateral cablelat', 3], ['ohcable pushdown ohext trim', 2]] },
+  push: { name: '推', why: '胸、肩、三頭，都是往外推的動作。', slots: [['incsmith incbb incm incdb', 3], ['chestpress smithbench bench dbbench', 2], ['dbohp shoulderm smithohp ohp', 2], ['lateral latm cablelat', 3], ['ohcable pushdown ohext trim', 2]] },
   pull: { name: '拉', why: '背、後三角、二頭，都是往身體拉的動作。', slots: [['latpull asspull pullup', 3], ['tbar rowm cablerow dbrow bbrow', 3], ['rearm cablerear rearfly facepull', 2], ['preacher curlm cablecurl dbcurl bbcurl', 2], ['hammer incurl', 2]] },
   legs: { name: '腿', why: '整條腿一次練完。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['legext', 2], ['legcurl backext', 2], ['glutem hipthrust hipm bridge', 2], ['calfm calf', 2]] },
   two: { name: '全身（兩天版）', why: '一週只能來兩天，就每次都練全身。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['incsmith chestpress incdb bench dbbench', 3], ['dbohp shoulderm smithohp ohp', 2], ['latpull rowm asspull dbrow', 3], ['rearm cablerear rearfly facepull', 2]] },
@@ -221,9 +260,18 @@ export const FOES = [
   ['cal', '行程滿滿怪', 'back', '這週滿了，下週再說。', '每一格都塗滿顏色，仔細看，有一半是「想一下要做什麼」。', '空白的一格', ['#FBE3DD', '#DE9A8C']],
   ['quack', '偏方大師', 'chest', '三天瘦十公斤，不用動。', '每週換一種神奇配方。真的有效的都很無聊：練、吃、睡。', '寫著「多喝水」的處方', ['#DDF4E3', '#84C69A']],
   ['cat', '不讓你走貓', 'arms', '呼嚕……你一動我就醒了。', '牠沒有惡意，牠只是很重。用手臂的力氣，輕輕把牠抱到旁邊。', '一撮橘色的毛', ['#FFEBCF', '#EDB46E']],
+  // 第三批，2026 年 12 月 28 日那週一起加進來
+  ['gaze', '大家都在看你', 'chest', '那個新來的，姿勢怪怪的喔。', '第一次進重訓室都會遇到。其實每個人都在看鏡子裡的自己，抬頭挺胸走進去就好。', '一副不在意的墨鏡', ['#E3DDFB', '#A496E8']],
+  ['card', '會員卡幽靈', 'chest', '有繳錢，就等於有練。', '一年份的會員，來過零次，角落都長蜘蛛網了。刷一次，牠就會變薄一點。', '第一個到訪章', ['#FFEFC9', '#F2BE62']],
+  ['dust', '灰塵兔', 'arms', '這組啞鈴現在是我家。', '啞鈴放著不動，就會長出一隻。沒有惡意，很好抱，舉起來拍一拍就搬走了。', '一團軟軟的灰塵', ['#F6E9F2', '#D3B4CC']],
+  ['plug', '延長線蛇', 'arms', '我還剩 3%，先不要走。', '繞著插座睡覺，只要手機在充電，人就跟著不動。伸手拔掉，兩個都自由了。', '充飽的行動電源', ['#FFE9D1', '#F0B074']],
+  ['mirro', '自拍魔鏡', 'shoulder', '這張角度不好，再拍一張。', '拍了四十分鐘，一組都還沒做。先練完再拍，那時候的肩膀最好看。', '一張沒修過的照片', ['#DDF1FA', '#93C8E0']],
+  ['parro', '比較鸚鵡', 'shoulder', '人家三個月就練成了。', '只會重複別人的進度，從來不說那個人練了幾年。你要比的只有上禮拜的自己。', '一把只量自己的尺', ['#E0F5DC', '#93CF8E']],
+  ['hotpo', '麻辣鍋大王', 'cardio', '湯可以續，飯也可以續。', '一半紅一半白，兩邊都很會講話。多吃肉和菜、少喝湯，牠就沒有台詞了。', '一瓶解辣的鮮奶', ['#FFDCD2', '#EC8A74']],
+  ['sunny', '三十八度太陽', 'cardio', '出去會融化喔。', '夏天中午的大魔王。等牠下山再去操場，或者躲進有冷氣的重訓室，都算你贏。', '一支冰透的水壺', ['#FFF0C2', '#F9C14E']],
 ].map(foe);
 // 打贏一隻馬上換下一隻：照這個順序輪，連著五隻的弱點都不一樣（最後接回第一隻也是）
-export const ROTA = 'rain towel sofa bag bed tv talk scale phone cup wing chair owl ego boba mos due cat lift soda quack cal ache snail'.split(' ');
+export const ROTA = 'rain towel sofa bag bed owl talk wing phone scale mirro snail due dust hotpo gaze ache boba lift cat mos chair quack parro cup ego cal sunny card soda plug tv'.split(' ');
 export const GIANTS = [
   ['yeti', '冷氣雪怪', '', '外面三十五度，別出門。', '頭上頂著一台永遠十六度的冷氣。要大家一起把牠推出去曬太陽。', '冰箱貼：雪怪的腳印', ['#D6EEFB', '#7FB4DA']],
   ['octo', '遊戲機大章魚', '', '再一場，真的最後一場。', '八隻手各拿一支搖桿，要同時打掉才會停。', '破關的記憶卡', ['#E8D9F8', '#8E63C4']],
@@ -231,6 +279,9 @@ export const GIANTS = [
   ['donut', '甜甜圈三頭怪', '', '吃一個，不，三個。', '三顆頭輪流勸你再吃一口。分給隊友，一人一口就沒事。', '糖霜徽章', ['#FFDDE8', '#EE8CAE']],
   ['hole', '懶惰黑洞', '', '……', '中大天文台觀測到的。靠太近，時間會變慢，一個下午就不見了。', '一小瓶星塵', ['#2E2A60', '#0E0C2A']],
   ['bird', '外送大鵬鳥', '', '已送達，請到樓下領取。', '一張開翅膀，整條宵夜街都暗下來。', '一根金色的羽毛', ['#D5F0EA', '#4FAE9C']],
+  ['jam', '塞車長龍', '', '前面回堵三公里，叭——', '從校門口一路排到交流道。用走的反而比較快，還順便熱身。', '一個一直綠燈的路口', ['#E3E8F2', '#96A3BE']],
+  ['whale', '吃到飽鯨魚', '', '用餐九十分鐘，現在開始。', '為了吃回本，什麼都往嘴裡倒。大家約好一人先夾一盤菜，牠就吃不到那麼多了。', '剛剛好的七分飽', ['#D3E6F8', '#7FA8D9']],
+  ['laund', '髒衣服山', '', '再放一天，又不會長腳。', '室友四個人，誰也不先洗，最下面那件是去年的。一人抱一堆，三分鐘就平了。', '一雙成對的襪子', ['#E8E3F8', '#A99CD6']],
 ].map(foe);
 // 世界魔王：所有登入的人一起打，每週一隻
 export const WORLDS = [
@@ -240,5 +291,8 @@ export const WORLDS = [
   ['moon', '不睡月亮', '', '全世界都醒著，你睡什麼。', '黑眼圈比隕石坑還深。大家一起早點睡，牠就沒有觀眾了。', '一小塊會發光的月石', ['#3E3E7C', '#1C1B45']],
   ['statue', '久坐石像', '', '坐著，就好。', '坐了一萬年，身上長滿青苔，頭上住了一隻鳥。大家一起推，牠才會想起自己有腳。', '長在肩膀上的小草', ['#E4EDD8', '#9DB484']],
   ['grav', '地心引力', '', '放下吧。大家最後都會放下。', '全世界最老的對手。牠每天都贏，但是只要你再舉一下，那一下就是你贏。', '一顆飄著的小石頭', ['#E3DCF0', '#7F739C']],
+  ['volca', '壓力火山', '', '期中、報告、實習，全部一起來。', '全世界的煩惱都塞在牠肚子裡，快要噴出來了。流汗是最好的洩氣閥，大家一起幫牠消一點。', '一塊涼掉的火山石', ['#FBD9C9', '#E08A66']],
+  ['quilt', '棉被海嘯', '', '外面十度，被窩二十八度。', '冬天早上六點，從宿舍一路捲到校門口。一個人爬不出來，一百個人可以一起把牠摺好。', '一塊摺成豆腐的棉被', ['#FFE3EB', '#F0A6BC']],
+  ['spide', '演算法蜘蛛', '', '下一支，你一定會喜歡。', '牠知道你喜歡什麼，所以你走不掉。全世界一起把手機放下十分鐘，牠的網就破了。', '十分鐘的安靜', ['#3B3570', '#191640']],
 ].map(foe);
 export const FOE = Object.fromEntries([...FOES, ...GIANTS, ...WORLDS].map(f => [f.id, f]));

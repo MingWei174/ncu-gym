@@ -58,7 +58,7 @@ const wr = (y0, y1, x, z0, z1) => { const [c, raw] = glass(); R(y0, y1, x, z0, z
 const shade = (x, y, w, d, h) => { const k = h / 170; g.fillStyle = SHADE; g.beginPath(); [P(x, y + d), P(x + w, y + d), P(x + w + k, y + d - k * .35), P(x + w + k, y - k * .35), P(x + w, y), P(x, y)].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.fill(); };
 const bush = (x, y, r = 6, c = TH.leaf[5]) => { const [a, b] = P(x, y); for (const [dx, dy, k] of [[-.7, -.2, .8], [.7, -.2, .8], [0, -.7, 1]]) oval(a + dx * r, b + dy * r - 2, r * k, r * k, k === 1 ? lite(c, .14) : c); };
 const flag = (x, y, z, h, c) => { const [a, b] = P(x, y, z); line([[a, b], [a, b - h]], '#8892A8', 2); poly([[a + 1, b - h], [a + 14, b - h + 4], [a + 1, b - h + 8.5]], c, .6); };
-const star = (x, y, r, c) => poly(Array.from({ length: 10 }, (_, i) => { const q = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return [x + Math.cos(q) * k, y + Math.sin(q) * k]; }), c, .8);
+const star = (x, y, r, c, raw) => poly(Array.from({ length: 10 }, (_, i) => { const q = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return [x + Math.cos(q) * k, y + Math.sin(q) * k]; }), c, .8, raw);
 
 // ---------- 樹 ----------
 const pine = (x, y, s = 1, c = TH.leaf[0]) => {
@@ -71,9 +71,10 @@ const oak = (x, y, s = 1, nuts = 0) => {
   for (const [dx, dy] of [[-14, -24], [10, -26], [-3, -36], [14, -38], [-8, -48], [4, -20]].slice(0, nuts)) { oval(a + dx * s, b + dy * s + 1.5, 3 * s, 3.6 * s, '#F6A034'); oval(a + dx * s, b + dy * s - 1.2, 3.5 * s, 2.1 * s, '#7A4A28'); }
 };
 
-// ---------- 建築：每個部位一種，n 是等級 1 到 5 ----------
-// 地基：越高級越講究，5 級鑲金邊
+// ---------- 建築：每個部位一種，n 是等級。練的六級，吃的（橡樹、暖胃小館）七級 ----------
+// 地基：越高級越講究，5 級鑲金邊，7 級再多一層會發光的金階
 const base = n => {
+  if (n > 6) { box(-.06, -.06, 1.12, 1.12, -5, 3, '#F2B632', '#FFE9A8'); for (const [x, y] of [[-.02, 1.02], [1.02, -.02], [1.02, 1.02]]) { const [a, b] = P(x, y, -1); line([[a, b], [a, b - 9]], '#F2B632', 2.2); oval(a, b - 12, 3.6, 3.6, '#FFF3C4', true); } }
   if (n > 5) box(.01, .01, .98, .98, -2, 3, '#7A3B9A', '#C9A6E4');   // 第 6 級再墊一層紫色
   if (n > 2) box(.05, .05, .9, .9, 0, 3, n > 4 ? '#F2B632' : '#D8D2E4', n > 4 ? '#FFE39A' : '#ECE8F4');
   if (n > 4) flat(.1, .1, .8, .8, 3.4, '#F4F0FA');
@@ -96,14 +97,51 @@ export const BUILD = {
   core: n => { const z = 11 + n * 2, k = 24 + n * 4; oval(...P(.62, .52), 38, 18, SHADE, 2); disc(.5, .5, 0, .46, '#BFE3DA'); disc(.5, .5, 2.5, .44, '#E6F7F2'); cyl(.45, .45, .32, 2.5, z, '#F4FFFC'); for (const q of [.16, .32, .68, .84]) { const [x, y] = P(.45, .45, 6), w = .32 * A * 1.414, [c, raw] = glass(); g.fillStyle = col(c, raw); g.beginPath(); const k = 7.4 * Math.sin(q * Math.PI); g.roundRect(x - Math.cos(q * Math.PI) * w - k / 2, y + Math.sin(q * Math.PI) * w / 2 - z + 4, k, z - 5, [k / 2, k / 2, 0, 0]); g.fill(); } const [a, b] = P(.45, .45, 2); g.fillStyle = col('#7A3B2A'); g.beginPath(); g.roundRect(a - 5, b + 15.5 - z, 10, z, [5, 5, 0, 0]); g.fill(); dome(.45, .45, .335, z + 2, k, n > 4 ? '#F2B632' : '#2FB0A6'); const [c, d] = P(.45, .45, z + k + 2); oval(c, d + 1, 4, 4, '#F6A034'); disc(.86, .86, 2.5, .1, WIN); },
   // 心肺：風車。扇葉在地圖上轉
   cardio: n => { const h = 34 + n * 6; shade(.3, .3, .4, .4, h); disc(.5, .5, 0, .4, '#F6E7C8'); cyl(.5, .5, .24, 0, h, '#FFF6E6', .15, null); cyl(.5, .5, .245, 0, 6, '#E878A6', .235, null); cyl(.5, .5, .175, h - 3, 14, n > 4 ? '#F2B632' : '#E878A6', .02, null); const [a, b] = P(.5, .5), y = b + 16; g.fillStyle = col('#7A3B2A'); g.beginPath(); g.roundRect(a - 5, y - 15, 10, 15, [5, 5, 0, 0]); g.fill(); const [c, raw] = glass(); for (let z = 24; z < h - 12; z += 14) oval(a, y - z - 2, 3.6, 4, c, raw); },
-  // 蛋白質吃夠的日子：一棵結滿橡實的樹
-  tree: n => { if (n > 2) { oak(.28, .34, .7, 2); oak(.74, .28, .66, 1); } if (n > 3) oak(.24, .76, .62, 2); if (n === 2) { oak(.62, .26, .74, 3); oak(.4, .66, .94, 6); } else oak(.54, .56, .9 + n * .07, 6); if (n > 4) flag(.86, .86, 0, 26, '#F2B632'); bush(.16, .9, 4.6); bush(.9, .5, 4.6); },
+  // 熱量剛剛好的日子：暖胃小館。從小餐車開到七層樓高，屋頂永遠頂著一大碗
+  kcal: n => {
+    const V = '#9B7BD8', W = '#FFF7EA', roof = (x, y, w, d, z, k = 7, m = 8) => { const c = (i, f, u) => P(x + w * i / k, y + d * f, z + u); for (let i = 0; i < k; i++) poly([c(i, 0, m), c(i + 1, 0, m), c(i + 1, 1, 0), c(i, 1, 0)], i % 2 ? '#FFFFFF' : V, .5); for (let i = 0; i < k; i++) { const [a, b] = c(i + .5, 1, 0); oval(a, b + 1, w * A / k * .56, 3, i % 2 ? '#FFFFFF' : V); } poly([c(k, 0, m), c(k, 1, 0), c(k, 0, 0)], dark(V, .2), .5); };
+    const pot = (x, y, z, r, food = 1) => { const [a, b] = P(x, y, z), q = g.createLinearGradient(a - r, 0, a + r, 0); oval(a, b - r * .86, r * 1.06, r * .5, '#FFFFFF'); if (food) { oval(a, b - r * .9, r * .9, r * .4, '#7A4A28'); for (const [u, v, s, c] of [[-.52, -.98, .34, '#6CBF6A'], [.5, -1, .32, '#8FCB5A'], [0, -1.14, .36, '#5FB169'], [-.2, -.9, .22, '#E8503A'], [.28, -.86, .24, '#FFFDF4'], [-.62, -.8, .17, '#F6A034'], [.62, -.8, .16, '#E8503A']]) oval(a + u * r, b + v * r, s * r, s * r * .8, c); oval(a + r * .28, b - r * .86, r * .11, r * .1, '#FFC93C'); } q.addColorStop(0, col('#FFFFFF')); q.addColorStop(.5, col('#F3ECFB')); q.addColorStop(1, col('#B9A3DE')); g.fillStyle = q; g.beginPath(); g.ellipse(a, b - r * .86, r * 1.06, r * .5, 0, 0, Math.PI); g.bezierCurveTo(a - r * .98, b - r * .1, a - r * .5, b, a - r * .34, b + r * .04); g.lineTo(a + r * .34, b + r * .04); g.bezierCurveTo(a + r * .5, b, a + r * .98, b - r * .1, a + r * 1.06, b - r * .86); g.fill(); line([[a - r * .74, b - r * .42], [a + r * .74, b - r * .42]], n > 4 ? '#F2B632' : V, r * .13); if (food > 1) line([[a + r * .5, b - r * 1.05], [a + r * 1.3, b - r * 2]], '#C9822A', r * .1), line([[a + r * .3, b - r * 1.1], [a + r * 1, b - r * 2.15]], '#C9822A', r * .1); };
+    const table = (x, y, c) => { const [a, b] = P(x, y); oval(a, b, 8, 4, SHADE, 2); line([[a, b], [a, b - 21]], '#FFFFFF', 1.6); oval(a, b - 7, 6, 3, '#E3C9A0'); g.fillStyle = col(c); g.beginPath(); g.moveTo(a - 12, b - 19); g.quadraticCurveTo(a, b - 33, a + 12, b - 19); g.quadraticCurveTo(a, b - 15, a - 12, b - 19); g.fill(); g.fillStyle = col('#FFFFFF'); g.beginPath(); g.moveTo(a - 4, b - 17.6); g.quadraticCurveTo(a - 2, b - 26, a, b - 26.5); g.quadraticCurveTo(a + 2, b - 26, a + 4, b - 17.6); g.fill(); };
+    if (n < 3) { const w = n > 1 ? .52 : .5, x = n > 1 ? .12 : .24; shade(x, .34, w, .36, 40); for (const y of [.42, .68]) for (const k of [.1, w - .1]) { const [a, b] = P(x + k, y, 5); oval(a, b, 4.6, 5.4, '#5E6377'); oval(a, b, 1.9, 2.3, '#E9E4F1'); } box(x, .36, w, .32, 6, 14, W, '#E3C9A0'); L(x + .02, x + w - .02, .68, 8, 11, V); for (const [a, b] of [[x + .02, .38], [x + w - .02, .38], [x + .02, .66], [x + w - .02, .66]]) line([P(a, b, 20), P(a, b, 37)], '#C9A27A', 1.8); pot(x + w * .3, .54, 22, 5, 1); roof(x - .04, .3, w + .08, .46, 35, 6, 8); pot(x + w / 2, .4, 42, 7 + n, 1); if (n > 1) table(.82, .72, '#F6A8C4'); return; }
+    const F = n > 6 ? 4 : n > 5 ? 3 : n > 3 ? 2 : 1, h = [0, 0, 0, 22, 21, 22, 22, 23][n]; shade(.1, .14, .78, .7, h * F + 20); let z = 0, k = 0;
+    for (let f = 0; f < F; f++) { k = f * (n > 6 ? .055 : .07); const x = .1 + k, y = .12 + k, w = .76 - k * 2, d = .64 - k * 2, X = x + w, Y = y + d; box(x, y, w, d, z, h, f % 2 ? '#FBEBD9' : W, '#EADCF6'); if (!f) { wl(x + .08, x + w * .52, Y, 5, h - 7); L(x + w * .62, x + w * .84, Y, 0, h - 6, '#7A3B2A', .8); const [a, b] = P(x + w * .8, Y, h * .34); oval(a, b, 1, 1, '#F2B632'); wr(y + .1, y + d * .46, X, 6, h - 7); wr(y + d * .58, y + d - .08, X, 6, h - 7); roof(x + .02, Y, w - .04, .11, h - 6, 8, 6); } else { for (let i = 0; i < 3; i++) wl(x + w * (.1 + i * .3), x + w * (.3 + i * .3), Y, z + 6, z + h - 6); for (let i = 0; i < 2; i++) wr(y + d * (.14 + i * .42), y + d * (.44 + i * .42), X, z + 6, z + h - 6); for (let i = 0; i < 5; i++) { const [a, b] = P(x + w * (.1 + i * .2), Y + .02, z + 3); oval(a, b, 3, 2.4, ['#6CBF6A', '#F6A8C4', '#6CBF6A', '#FFD36B', '#6CBF6A'][i]); } if (n > 4) L(x, X, Y, z + h - 3, z + h, '#F2B632', .3); } z += h; }
+    const q = .12 + k, Q = .76 - k * 2, D = .64 - k * 2; if (n > 5) { cyl(q - .02 + Q / 2, q + D / 2, Math.min(Q, D) * .5, z, 6, '#F2B632', undefined, '#FFE9A8'); z += 6; } else { flat(.1 + k, q, Q, D, z + .4, '#EADCF6'); } pot(.1 + k + Q / 2, q + D / 2, z + (n > 5 ? 2 : 1), 10 + n * 1.7 + (n > 6 ? 5 : 0), n > 4 ? 2 : 1);
+    if (n > 3) table(.93, .3, '#F6A8C4');
+  },
+  // 蛋白質吃夠的日子：一棵結滿橡實的樹。第 7 級是世界樹
+  tree: n => { if (n > 6) return world();
+    if (n > 2) { oak(.28, .34, .7, 2); oak(.74, .28, .66, 1); } if (n > 3) oak(.24, .76, .62, 2); if (n === 2) { oak(.62, .26, .74, 3); oak(.4, .66, .94, 6); } else oak(.54, .56, .9 + n * .07, 6); if (n > 4) flag(.86, .86, 0, 26, '#F2B632'); bush(.16, .9, 4.6); bush(.9, .5, 4.6); },
+};
+// 世界樹：樹幹裡有一扇亮著的門，枝頭掛燈籠，葉子由綠轉金
+function world() {
+  const [a, b] = P(.5, .52), G = (dx, dy, r, c, raw = dy < -125) => { const X = a + dx, Y = b + dy, q = g.createRadialGradient(X - r * .35, Y - r * .45, r * .1, X, Y, r); q.addColorStop(0, col(lite(c, .5), raw)); q.addColorStop(.55, col(c, raw)); q.addColorStop(1, col(dark(c, .26), raw)); g.fillStyle = q; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); };
+  oval(a + 12, b + 4, 44, 17, SHADE, 2); for (const [dx, dy, w] of [[-34, 8, 7], [34, 6, 7], [-17, 17, 8], [19, 17, 8], [2, 21, 8]]) { g.strokeStyle = col('#8A5A3A'); g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(a + dx * .24, b - 14); g.quadraticCurveTo(a + dx * .55, b - 2, a + dx, b + dy); g.stroke(); }
+  const q = g.createLinearGradient(a - 19, 0, a + 19, 0); q.addColorStop(0, col('#B07A4C')); q.addColorStop(.5, col('#94623C')); q.addColorStop(1, col('#66402A')); g.fillStyle = q; g.beginPath(); g.moveTo(a - 22, b + 8); g.bezierCurveTo(a - 9, b - 20, a - 14, b - 50, a - 25, b - 80); g.lineTo(a - 12, b - 86); g.quadraticCurveTo(a - 3, b - 66, a + 3, b - 66); g.quadraticCurveTo(a + 11, b - 70, a + 17, b - 88); g.lineTo(a + 29, b - 80); g.bezierCurveTo(a + 14, b - 50, a + 9, b - 20, a + 22, b + 8); g.quadraticCurveTo(a, b + 18, a - 22, b + 8); g.fill();
+  g.fillStyle = col('#5B3A2E'); g.beginPath(); g.roundRect(a - 8.5, b - 16, 17, 25, [9, 9, 2, 2]); g.fill(); g.fillStyle = col('#FFD98A', true); g.beginPath(); g.roundRect(a - 6, b - 13, 12, 21, [6, 6, 1, 1]); g.fill(); oval(a + 3, b - 3, 1, 1, '#8A5A3A'); oval(a - 1, b - 38, 5, 6, '#5B3A2E'); oval(a - 1, b - 38, 3.4, 4.4, '#FFD98A', true);
+  for (const [dx, dy, r, c] of [[-46, -88, 25, '#4E9F56'], [46, -90, 25, '#57A85C'], [-25, -78, 21, '#5FB169'], [26, -78, 21, '#66B86A'], [-52, -112, 22, '#8CC45A'], [53, -114, 22, '#97CB58'], [0, -92, 28, '#74BF62'], [-29, -128, 27, '#BCD455'], [31, -130, 27, '#C9D950'], [0, -118, 30, '#A9D057'], [0, -152, 28, '#FFD84F'], [-20, -146, 17, '#F2D24A'], [22, -148, 17, '#FFE07A']]) G(dx, dy, r, c);
+  for (const [dx, dy] of [[-50, -78], [-34, -106], [-12, -84], [14, -104], [36, -84], [55, -100], [-8, -134], [24, -138], [-26, -148], [44, -124], [-54, -116], [6, -164]]) { oval(a + dx, b + dy + 2.6, 4.4, 5.4, '#FFC23C', true); oval(a + dx - 1.2, b + dy + 1, 1.4, 1.8, '#FFF6D0', true); oval(a + dx, b + dy - 1.8, 5, 3, '#8A5A3A'); }
+  for (const [dx, dy, L0] of [[-38, -66, 13], [39, -68, 11], [-16, -60, 9]]) { line([[a + dx, b + dy], [a + dx, b + dy + L0]], '#8A5A3A', 1.2); g.fillStyle = col('#E8503A'); g.beginPath(); g.roundRect(a + dx - 4, b + dy + L0, 8, 9, 3); g.fill(); oval(a + dx, b + dy + L0 + 4.5, 2, 3, '#FFE9A8', true); }
+  oval(a, b - 184, 13, 13, 'rgba(255,240,170,.55)', 2); star(a, b - 184, 9, '#FFC93C', true);
+}
+// 七級的特效：先畫後面的（光、放射線、彩虹、光環後半圈），房子畫完再畫前面的
+const ORBIT = { tree: ['#FFD84F', '#FFF1A8', '#F2B632'], kcal: ['#E8503A', '#6CBF6A', '#FFC93C', '#F6A8C4', '#FFFFFF', '#F6A034'] };
+const orbit = (ctx, part, x, y, s, t, front) => { const n = part === 'tree' ? 22 : 12, C = ORBIT[part], H = part === 'tree' ? 96 : 116; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * .7; if ((Math.sin(a) > 0) !== front) continue; const X = x + Math.cos(a) * 74 * s, Y = y - (H + Math.sin(a * 2 + t) * 5) * s + Math.sin(a) * 22 * s, k = .8 + .3 * Math.sin(a); ctx.fillStyle = C[i % C.length]; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = .8 * s; ctx.save(); ctx.translate(X, Y); ctx.rotate(a * 2 + i); ctx.beginPath(); part === 'tree' ? ctx.ellipse(0, 0, 5.2 * s * k, 2.6 * s * k, 0, 0, 7) : ctx.arc(0, 0, 4.4 * s * k, 0, 7); ctx.fill(); ctx.stroke(); if (part === 'kcal') { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(-1.4 * s * k, -1.5 * s * k, 1.2 * s * k, 0, 7); ctx.fill(); } ctx.restore(); } };
+export const under = (ctx, part, n, x, y, s, t, tn) => {
+  if (n < 7) return; const day = tn === 'day', cy = y - 96 * s, c = part === 'tree' ? '#FFD84F' : '#D9B8FF'; glow(ctx, x, cy, 128 * s, c, day ? .5 : .72);
+  ctx.save(); ctx.translate(x, cy); ctx.rotate(t * .12); for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); const q = ctx.createLinearGradient(0, 0, 0, -130 * s); q.addColorStop(0, `rgba(255,246,208,${day ? .5 : .42})`); q.addColorStop(1, 'rgba(255,246,208,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(-3 * s, 0); ctx.lineTo(-13 * s, -130 * s); ctx.lineTo(13 * s, -130 * s); ctx.lineTo(3 * s, 0); ctx.fill(); } ctx.restore();
+  if (part === 'kcal') ['#FF8A7A', '#FFC36B', '#FFF08A', '#8FE3A0', '#8FCBFF', '#C9A6FF'].forEach((k, i) => { ctx.strokeStyle = k; ctx.globalAlpha = .55; ctx.lineWidth = 4.2 * s; ctx.beginPath(); ctx.arc(x, y - 84 * s, (84 - i * 4.2) * s, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke(); }); ctx.globalAlpha = 1;
+  orbit(ctx, part, x, y, s, t, false);
+};
+const crest = (ctx, part, x, y, s, t, tn) => {
+  orbit(ctx, part, x, y, s, t, true); for (let i = 0; i < 14; i++) { const k = (t * .22 + i / 14) % 1, X = x + (rand(i) - .5) * 130 * s + Math.sin(k * 7 + i) * 9 * s, Y = y - (part === 'tree' ? 150 * (1 - k) + 4 : 20 + 150 * k) * s; ctx.save(); ctx.globalAlpha = Math.sin(k * Math.PI); if (part === 'tree') { ctx.translate(X, Y); ctx.rotate(k * 9 + i); ctx.fillStyle = i % 3 ? '#FFD84F' : '#FFF6C8'; ctx.beginPath(); ctx.ellipse(0, 0, 3.8 * s, 1.9 * s, 0, 0, 7); ctx.fill(); } else starry(ctx, X, Y, 5 * s, ['#FFFFFF', '#FFE27A', '#F6B8E0'][i % 3], 1); ctx.restore(); }
+  const k = t * .8 % 2.4; if (k < 1) for (let j = 0; j < 2; j++) { const X = x + (j ? 58 : -56) * s, Y = y - (j ? 176 : 160) * s, r = (6 + 26 * Math.sqrt(k)) * s; ctx.globalAlpha = (1 - k) * (tn === 'day' ? .85 : 1); for (let i = 0; i < 12; i++) { const a = i * .5236; ctx.fillStyle = ['#FFD36B', '#FF8FB0', '#8FE3F5'][(i + j) % 3]; ctx.beginPath(); ctx.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r + k * k * 10 * s, 2.2 * s * (1.2 - k * .6), 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }   // 小煙火
 };
 // 風車的扇葉和打鐵舖的煙要動，所以分開畫。x、y 是這塊地正中央
 export const top = (ctx, part, n, x, y, s, t, tn) => {
-  g = ctx; setTone(tn);
+  g = ctx; setTone(tn); if (n > 6) crest(ctx, part, x, y, s, t, tn);
+  if (part === 'kcal') { const Y = y - [0, 66, 68, 53, 73, 77, 107, 145][n] * s; for (let i = 0; i < 3; i++) { const k = (t * .3 + i / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${.6 * Math.sin(k * Math.PI)})`; ctx.beginPath(); ctx.ellipse(x + (Math.sin(k * 5 + i * 2) * 3 + (i - 1) * 4 - (n === 2 ? 11 : 1)) * s, Y - k * 20 * s, (2 + k * 3) * s, (3 + k * 4) * s, 0, 0, 7); ctx.fill(); } }
   if (part === 'cardio') { g.save(); g.translate(x, y - (34 + n * 6 - 4) * s); g.scale(s, s); g.rotate(t * .9); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); line([[0, 0], [0, -27]], '#C9A27A', 1.7); g.fillStyle = col('#FFFFFF'); g.beginPath(); g.roundRect(1, -28, 8, 20, 2); g.fill(); } oval(0, 0, 3.4, 3.4, '#7A3B9A'); g.restore(); }
-  if (n > 5) { const Y = y - 40 * s; glow(ctx, x, Y, (tn === 'day' ? 46 : 70) * s, '#FFD36B', tn === 'day' ? .32 : .5); for (let i = 0; i < 6; i++) { const k = Math.sin((t * .5 + i / 6) % 1 * Math.PI), a = i * 2.4 + t * .5; starry(ctx, x + Math.cos(a) * 34 * s, Y - 8 * s + Math.sin(a * 1.3) * 34 * s, 5.4 * s * k, '#FFF6D0', k); } }
+  if (n === 6) { const Y = y - 40 * s; glow(ctx, x, Y, (tn === 'day' ? 46 : 70) * s, '#FFD36B', tn === 'day' ? .32 : .5); for (let i = 0; i < 6; i++) { const k = Math.sin((t * .5 + i / 6) % 1 * Math.PI), a = i * 2.4 + t * .5; starry(ctx, x + Math.cos(a) * 34 * s, Y - 8 * s + Math.sin(a * 1.3) * 34 * s, 5.4 * s * k, '#FFF6D0', k); } }
   if (part === 'arms') { const [a, b] = P(.685, .285, 40 + n * 8); for (let i = 0; i < 3; i++) { const k = (t * .35 + i / 3) % 1; g.fillStyle = `rgba(255,255,255,${.5 * (1 - k)})`; g.beginPath(); g.arc(x + (a + Math.sin(k * 5 + i) * 4) * s, y + (b - A / 2 - k * 30) * s, (3 + k * 6) * s, 0, 7); g.fill(); } }
 };
 
@@ -233,5 +271,6 @@ export const back = (cv, f) => {
 };
 export const lighten = () => { cache.clear(); px = 0; };   // 要切去相簿之前先把記憶體讓出來，網頁才不會被手機關掉
 export const paint = ctx => { g = ctx; };
-export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, 128, 190, 64, 138, res, tn, () => { base(n); BUILD[part](n); });
+export const lot = n => (n > 6 ? [200, 270, 100, 214] : [128, 190, 64, 138]);   // 畫布多大、這塊地的上角在哪。七級的比較大
+export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, ...lot(n), res, tn, () => { base(n); BUILD[part](n); });
 export { star };

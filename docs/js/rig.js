@@ -15,10 +15,11 @@ export function bend(p, q, a, b, pole) {
 }
 // 姿勢 → 關節。[0] 是近的那邊，[1] 是遠的；欄位後面加 2 是遠的那邊另外指定
 //   h 骨盆 [y, z]；t 腰的角度、u 胸口的角度（沒寫就跟 t 一樣）；n 臉朝的角度；side 側彎；shrug 聳肩；yaw 轉頭
+//   tw 胸口往旁邊轉幾度
 //   手三選一：hand 位置 [往外, y, z]；hb 相對胸口；A 角度 [上臂, 前臂]，az 往外偏幾度。el 手肘往哪凸；w 手腕彎幾度
 //   腳二選一：foot 腳底 [往外, y, z]；L 角度 [大腿, 小腿]，la 往外偏幾度。kn 膝蓋往哪凸；f 腳尖抬幾度；toe 腳尖往外幾度
 export function solve(p) {
-  const { u = p.t, side = 0 } = p, P = [p.x || 0, ...p.h], Bp = at(...P, 90 - p.t, 0, side * -.4), M = spot(Bp, [0, BONE.low, 0]), Bc = at(...M, 90 - u, 0, -side), N = spot(Bc, [0, BONE.high, 0]), n = p.n ?? Math.max(-40, Math.min(40, (u - 90) * .4));
+  const { u = p.t, side = 0 } = p, P = [p.x || 0, ...p.h], Bp = at(...P, 90 - p.t, 0, side * -.4), M = spot(Bp, [0, BONE.low, 0]), Bc = at(...M, 90 - u, p.tw || 0, -side), N = spot(Bc, [0, BONE.high, 0]), n = p.n ?? Math.max(-40, Math.min(40, (u - 90) * .4));
   const Hd = at(0, 0, 0, -n, p.yaw || 0, -side * .6), top = spot(Bc, [0, BONE.high + .26, 0]), head = add(add(top, spot(Hd, [0, 1, 0]), .4), spot(Hd, [0, 0, 1]), .06), j = { P, M, N, Bp, Bc, n, side, head, Hm: at(...head, -n, p.yaw || 0, -side * .6), S: [], E: [], H: [], G: [], hip: [], K: [], F: [], foot: [], miss: 0, tail: p.tail || 'up' };
   [-1, 1].forEach((m, i) => {
     const q = k => (i && p[k + '2'] !== undefined ? p[k + '2'] : p[k]), own = i && ['hand2', 'hb2', 'A2'].some(k => p[k] !== undefined), S = spot(Bc, [m * .56, .72 + (p.shrug || 0), (p.reach || 0)]), pole = (q('el') || [.45, -1, -.3]).map((v, k) => (k ? v : v * m)); let E, H, miss = 0;

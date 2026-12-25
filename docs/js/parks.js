@@ -5,12 +5,12 @@ import { glow, rgba, rnd, starry, TAU } from './fx.js';
 import * as T from './town.js';
 
 const { P, poly, L, R, flat, box, oval, disc, cyl, dome, line, gable, wl, wr, glass, shade, bush, flag, pine, oak, col, lite, dark, SHADE, pen, lit } = T.kit, { sin, cos, abs, PI } = Math;
-const blob = (c, x, y, a, b, s, r = 0) => { c.fillStyle = s; c.beginPath(); c.ellipse(x, y, Math.max(0, a), Math.max(0, b), r, 0, 7); c.fill(); };
+export const blob = (c, x, y, a, b, s, r = 0) => { c.fillStyle = s; c.beginPath(); c.ellipse(x, y, Math.max(0, a), Math.max(0, b), r, 0, 7); c.fill(); };
 // 貼在左邊那面牆上的字
-const wall = (x0, x1, y, z0, z1, t, bg, fg, size) => { L(x0, x1, y, z0, z1, bg, 1); const g = pen(), [a, b] = P(x0, y, z1); g.save(); g.transform(1, .5, 0, 1, a, b); g.fillStyle = col(fg); g.font = `700 ${size}px GoRound, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, (x1 - x0) * 24, (z1 - z0) / 2 + .5, (x1 - x0) * 46); g.restore(); };
+export const wall = (x0, x1, y, z0, z1, t, bg, fg, size) => { L(x0, x1, y, z0, z1, bg, 1); const g = pen(), [a, b] = P(x0, y, z1); g.save(); g.transform(1, .5, 0, 1, a, b); g.fillStyle = col(fg); g.font = `700 ${size}px GoRound, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, (x1 - x0) * 24, (z1 - z0) / 2 + .5, (x1 - x0) * 46); g.restore(); };
 const tree = (x, y, s, cs, trunk = '#7A5138') => { const [a, b] = P(x, y); oval(a + 7 * s, b + 1, 17 * s, 7 * s, SHADE, 2); line([[a, b], [a, b - 26 * s]], trunk, 4.6 * s); for (const k of [-1, 1]) line([[a, b - 15 * s], [a + k * 11 * s, b - 29 * s]], trunk, 2.8 * s); for (const [i, [u, v, r]] of [[-12, -33, 12], [12, -35, 12], [0, -46, 14], [0, -30, 11]].entries()) oval(a + u * s, b + v * s, r * s, r * .86 * s, cs[i % cs.length]); for (let i = 0; i < 9; i++) oval(a + (rnd(i) - .5) * 40 * s, b - (24 + rnd(i + 9) * 32) * s, 2 * s, 1.8 * s, cs.at(-1)); };
 const lampAt = (o, x, y, r, s) => { glow(o.c, x, y, r * o.z, s, o.dark ? .75 : .35); dot(o.c, [x, y], r * .16 * o.z, '#FFFDF0'); };
-const crowd = (o, list) => { for (const [x, y, s, up] of list) { const [a, b] = o.S(x, y, up || 0), z = o.z; blob(o.c, a, b, 5 * z, 2 * z, 'rgba(30,20,60,.2)'); blob(o.c, a, b - 6 * z, 3.6 * z, 5 * z, s); blob(o.c, a, b - 13 * z, 3.6 * z, 3.4 * z, '#C67C3E'); for (const k of [-1, 1]) blob(o.c, a + k * 2.6 * z, b - 17 * z, 1 * z, 2 * z, '#C67C3E'); } };
+export const crowd = (o, list) => { for (const [x, y, s, up] of list) { const [a, b] = o.S(x, y, up || 0), z = o.z; blob(o.c, a, b, 5 * z, 2 * z, 'rgba(30,20,60,.2)'); blob(o.c, a, b - 6 * z, 3.6 * z, 5 * z, s); blob(o.c, a, b - 13 * z, 3.6 * z, 3.4 * z, '#C67C3E'); for (const k of [-1, 1]) blob(o.c, a + k * 2.6 * z, b - 17 * z, 1 * z, 2 * z, '#C67C3E'); } };
 
 export const PARKS = {
   // ---------- 活動：一塊地的裝飾 ----------
