@@ -6,6 +6,7 @@ import { SETS } from './goods.js';
 import { GALA } from './gala.js';
 import { MORE } from './more.js';
 import { bust, fade, POSES, poseId } from './poses.js';
+import { ZODIAC } from './zodiac.js';
 
 export const SLOTS = { dog: '角色', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後', bg: '背景', stick: '貼圖' };
 const GOLD = '#F2B632'; export const H = (f, ...a) => G(f.A.head, ...a), R = (f, ...a) => G(f.A.root, ...a), dogs = f => f.A.kind === 'dog', S0 = { skip: 0 };
@@ -34,8 +35,8 @@ export const paintCoat = wear => Object.assign(COAT, coatOf(wear, 0));
 
 // [代號, 名稱, 部位, 以前的金幣（負數 = 鑽石，0 = 一開始就有）, 顏色們, 做法]。顏色每組：[主色, 配色]。這一批後來漲價，買過的人算以前的價錢，見下面的 ITEMS
 const ROWS = [
-  // ---- 陪練的狗：模型在 cast.js，選了就換一隻。負數是鑽石，也可以靠隱藏成就拿到 ----
-  ...Object.entries(DOGS).map(([id, d], i) => [id, d.name, 'dog', d.limit ? 0 : i && -30, [[d.coat, d.patch]], () => [], { limit: d.limit }]),
+  // ---- 夥伴：模型在 cast.js（狗）和 kin.js（其他動物），選了就換一隻。沒寫 cost 的是 30 顆鑽石，也可以靠隱藏成就拿到；feat 是只有隱藏成就才會來 ----
+  ...Object.entries(DOGS).map(([id, d], i) => [id, d.name, 'dog', d.limit || d.feat ? 0 : d.cost ?? (i && -30), [[d.coat, d.patch]], () => [], { limit: d.limit, ...(d.feat && { feat: [id, 1] }) }]),
   // ---- 頭上 ----
   ['band', '運動頭帶', 'hat', 60, [['#E2574C'], ['#7A3B9A'], ['#F2B632'], ['#FFFFFF'], ['#2B2B3A']], (f, [c]) => [band(f, .5, .075, 2.1, c, 1.03), egg(H(f, 1.06, .5, -.32), [.1, .1, .1], c, S0), limb(H(f, 1.08, .5, -.36), [0, 0, 0], .07, [.4, -.2, -.1], .11, c, { S: [1, 1, .4], skip: 0 }), limb(H(f, 1.08, .46, -.36), [0, 0, 0], .07, [.26, -.42, -.06], .1, c, { S: [1, 1, .4], skip: 0 })]],
   ['cap', '電繡棒球帽', 'hat', 160, [['#1F3260', '#F2B632'], ['#7A3B9A', '#FFFFFF'], ['#24222E', '#FFFFFF'], ['#C93A35', '#FFFFFF'], ['#FFFFFF', '#1F3260']], (f, [c, d]) => [crown(f, .34, 1.05, c, { pic: word('cap' + c, 'NCU', d, mix(c, '#000000', .35) && (c === '#FFFFFF' ? '#D9DEEA' : '#0E1530')), box: [0, .66, .98, .46] }), egg(H(f, 0, .37, 1.2, 14), [.7, .055, .52], c, { e: [.7, .9], skip: 0 }), egg(H(f, 0, 1.08, 0), [.09, .06, .09], d, S0), band(f, .36, .03, 1.5, mix(c, '#000000', .25), 1.05)]],
@@ -120,7 +121,7 @@ export function pants(f, c, d, long, tall = 1.5) {
 }
 // 代號 → 東西。第一批（ROWS）漲價：金幣 2.5 倍、鑽石 2 倍；was 是以前的價錢，那時候買的還是算那個數
 const item = old => ([id, name, slot, price, colors, make, more = {}]) => { const up = old && slot !== 'dog', p = Math.abs(price), now = up ? (price > 0 ? Math.round(p / 4) * 10 : p * 2) : p; return [id, { id, name, slot, coin: price > 0 ? now : 0, gem: price < 0 ? now : 0, was: p, free: !price && !more.limit, colors, make, ...more }]; };
-export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...MORE.map(item()), ...GALA.map(item()),
+export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...MORE.map(item()), ...GALA.map(item()), ...ZODIAC.map(item()),
   ...FURS.map(([id, name, price, v, limit]) => item()([id, name, 'coat', price, [typeof v === 'function' ? ['#8FD3EE', '#C9A6F2'] : [v[0], v[2]]], () => [], { limit }])),
   ...Object.values(POSES).map(p => item()([`p${p.id}`, p.name, 'pose', p.price, [['#7A3B9A', '#F6A034']], () => [], { pose: p.id, who: p.who, limit: p.limit }])),
   ...BACKS.map(b => item()([b.id, b.name, 'bg', b.price, [['#7A3B9A', '#F6A034']], () => [], { rare: b.rare, limit: b.limit, feat: b.feat }])), ...Object.entries(SETS).slice(1).map(([id, [name, price, limit]]) => item()([id, name, 'stick', price, [['#7A3B9A', '#F6A034']], () => [], { limit }]))]);
@@ -136,6 +137,7 @@ export const outfit = (who, wear = {}) => {
 };
 export const breed = wear => String(wear?.dog || 'iron').split('.')[0];
 export const kindOf = (who, wear) => (who === 'me' ? 'me' : DOGS[breed(wear)] ? breed(wear) : 'iron');
+export const cry = wear => DOGS[breed(wear)]?.voice || 'bark';   // 牠怎麼叫，聲音在 sound.js
 export const dogName = wear => DOGS[breed(wear)]?.name || DOGS.iron.name;
 // 穿搭 → 零件
 export function dress(f, wear) {

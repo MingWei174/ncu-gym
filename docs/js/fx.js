@@ -1,4 +1,5 @@
 // 2D 特效：稱號的光環、抽獎的光、煙火。位置只跟時間有關，不用記狀態
+import { drawSign, SIGNS } from './signs.js';
 export const TAU = Math.PI * 2;
 const { sin, cos, abs, floor, PI } = Math;
 export const rnd = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
@@ -14,6 +15,22 @@ export const rays = (c, x, y, r, n, turn, col, a) => { const q = c.createRadialG
 const orbit = (o, n, speed, high, f, wide = 1.18, flatter = .3) => { for (let i = 0; i < n; i++) { const a = o.t * speed + i * TAU / n, z = sin(a); if (z > 0 === !!o.front) f(i, o.x + cos(a) * o.w * wide, o.y - o.h * high(i) + z * o.w * flatter, .82 + z * .18); } };
 
 const FX = {
+  // 星座：背後一整張自己的星圖，兩圈星軌繞著身體，腳邊星星往上飄
+  sign: o => { const { c, x, y, h, w, t, a, b, sign } = o; if (!o.front) { glow(c, x, y - h * .6, h * .82, b, .7); rays(c, x, y - h * .6, h * .86, 16, t * .12, a, .32); drawSign(c, sign, x, y - h * .66, h * .74, t, { color: '#FFFFFF', width: h / 150 }); } for (const [r, k, s] of [[1.36, .32, .9], [1.62, .5, -.6]]) { const q = t * s; c.strokeStyle = rgba(a, .75); c.lineWidth = h * .009; c.beginPath(); c.ellipse(x, y - h * k, w * r, w * r * .28, .16 * (s > 0 ? 1 : -1), o.front ? 0 : PI, o.front ? PI : TAU); c.stroke(); for (let i = 0; i < 4; i++) { const p = q + i * TAU / 4, z = sin(p); if (z > 0 !== !!o.front) continue; const e = .16 * (s > 0 ? 1 : -1), X = cos(p) * w * r, Y = z * w * r * .28; starry(c, x + X * cos(e) - Y * sin(e), y - h * k + X * sin(e) + Y * cos(e), h * .045 * (.7 + .3 * sin(t * 4 + i)), '#FFFFFF'); } } if (o.front) for (let i = 0; i < 9; i++) { const k = fr(t * .3 + rnd(i)); starry(c, x + (rnd(i + 3) - .5) * w * 2.9, y - k * h * 1.05, h * .032 * hump(k), i % 2 ? a : '#FFFFFF', hump(k)); } },
+  // 尊爵：金色的黃道盤在背後慢慢轉，十二星座各一顆，雙層光翼、頭上一頂光冠、滿地升起的金光
+  zodiac: o => {
+    const { c, x, y, h, w, t } = o, Y = '#FFE9A8', G = '#F2B632', cy = y - h * .56, ids = Object.keys(SIGNS);
+    if (!o.front) {
+      glow(c, x, cy, h * 1.05, '#8A5BE8', .75); rays(c, x, cy, h * 1.05, 24, t * .14, Y, .75); rays(c, x, cy, h * .95, 12, -t * .1, '#C9A6FF', .5);
+      for (const s of [-1, 1]) for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) { const q = -1.2 + i * .3 + .06 * sin(t * 2 + i * .5) + j * .13, L = h * (.86 - i * .07 - j * .2); at(c, x + s * h * .08, y - h * .5, 0, 1, () => { c.scale(s, 1); c.rotate(q); const g = c.createLinearGradient(0, 0, L, 0); g.addColorStop(0, rgba('#FFFFFF', .95)); g.addColorStop(.6, rgba(j ? '#C9A6FF' : Y, .7)); g.addColorStop(1, rgba(j ? '#8A5BE8' : G, .15)); c.fillStyle = g; c.beginPath(); c.moveTo(0, -h * .012); c.quadraticCurveTo(L * .6, -h * .08, L, 0); c.quadraticCurveTo(L * .6, h * .05, 0, h * .03); c.fill(); }); }
+      for (const [r, l, s] of [[.76, .02, G], [.735, .006, '#FFFFFF'], [.54, .013, G]]) oval(c, x, cy, h * r, h * r, s, h * l, .95);
+      ids.forEach((id, i) => { const q = i * TAU / 12 + t * .16, X = x + cos(q) * h * .645, Z = cy + sin(q) * h * .645, s = SIGNS[id].bg; c.fillStyle = s[1]; c.beginPath(); c.arc(X, Z, h * .082, 0, 7); c.fill(); oval(c, X, Z, h * .082, h * .082, Y, h * .009, 1); drawSign(c, id, X, Z, h * .064, t + i, { color: '#FFFFFF', width: h / 420 }); const m = q + TAU / 24; c.strokeStyle = rgba(G, .9); c.lineWidth = h * .008; c.beginPath(); c.moveTo(x + cos(m) * h * .55, cy + sin(m) * h * .55); c.lineTo(x + cos(m) * h * .73, cy + sin(m) * h * .73); c.stroke(); });
+    } else {
+      const K = y - h * 1.04 + sin(t * 2) * h * .012; glow(c, x, K, h * .2, Y, .8); c.fillStyle = G; c.strokeStyle = '#FFFFFF'; c.lineWidth = h * .006; c.beginPath(); c.moveTo(x - h * .13, K + h * .04); for (let i = 0; i < 5; i++) { const u = x + (i - 2) * h * .065; c.lineTo(u - h * .0325, K - h * .012); c.lineTo(u, K - h * (i === 2 ? .12 : i % 2 ? .085 : .07)); c.lineTo(u + h * .0325, K - h * .012); } c.lineTo(x + h * .13, K + h * .04); c.closePath(); c.fill(); c.stroke(); for (let i = 0; i < 5; i++) starry(c, x + (i - 2) * h * .065, K - h * (i === 2 ? .135 : i % 2 ? .1 : .085), h * .022 * (1 + .4 * sin(t * 5 + i)), '#FFFFFF');
+      for (let i = 0; i < 22; i++) { const k = fr(t * .32 + rnd(i)), X = x + (rnd(i + 3) - .5) * w * 3.3 + sin(t * 1.5 + i) * w * .1; if (i % 3) { glow(c, X, y - k * h * 1.25, h * .03 * hump(k), Y, hump(k)); } starry(c, X, y - k * h * 1.25, h * .03 * hump(k), i % 4 ? '#FFF6D8' : '#D9B8FF', hump(k)); }
+    }
+    orbit(o, 12, .7, i => .16 + .05 * sin(t * 2 + i), (i, X, Z, k) => { const s = SIGNS[ids[i]].bg[2]; glow(c, X, Z, h * .06 * k, s, .9); starry(c, X, Z, h * .038 * k, '#FFFFFF'); }, 1.5, .44);
+  },
   sun: o => { const { c, x, y, h, t, a, b } = o; if (!o.front) { rays(c, x, y - h * .56, h * .72, 14, t * .25, a, .75); glow(c, x, y - h * .56, h * .5, b, .5); } else for (let i = 0; i < 6; i++) { const k = hump(t * .5 + i / 6); starry(c, x + cos(i * 2.4) * h * .42, y - h * (.2 + rnd(i) * .75), h * .035 * k, '#FFFFFF', k); } },
   fly: o => { const { c, x, y, h, w, t, a } = o; for (let i = 0; i < 12; i++) if (sin(t * .5 + i) > 0 === !!o.front) { const k = .35 + .65 * hump(t * .6 + rnd(i)), X = x + sin(t * .55 + i * 2.1) * w * 1.35, Y = y - h * (.1 + rnd(i + 5) * .9) + sin(t * 1.1 + i * 1.7) * h * .05; glow(c, X, Y, h * .07, a, k); c.fillStyle = rgba('#F6FFD8', k); c.beginPath(); c.arc(X, Y, h * .011, 0, 7); c.fill(); } },
   leaf: o => { const { c, x, y, h, w, t, a, b } = o; for (let i = 0; i < 12; i++) { const k = fr(t * .22 + i / 12), q = k * 7 + i * 2.2, z = sin(q); if (z > 0 !== !!o.front) continue; at(c, x + cos(q) * w * (1.25 - k * .35), y - h * (k * 1.05) + z * w * .25, q * 1.7, h * .034 * (.6 + hump(k) * .6), () => { c.fillStyle = rgba(i % 2 ? a : b, hump(k)); c.beginPath(); c.moveTo(-1.5, 0); c.quadraticCurveTo(0, -1.3, 1.5, 0); c.quadraticCurveTo(0, 1.3, -1.5, 0); c.fill(); }); } },
@@ -45,7 +62,12 @@ function floorRing({ c, x, y, h, w, t, a, b, rank }) {
   if (rank > 2) { const q = c.createLinearGradient(0, y, 0, y - h * 1.05); q.addColorStop(0, rgba(a, .5)); q.addColorStop(1, rgba(a, 0)); c.fillStyle = q; c.beginPath(); c.ellipse(x, y, w * 1.3, w * .4, 0, 0, PI); c.lineTo(x - w * 1.3, y - h * 1.05); c.lineTo(x + w * 1.3, y - h * 1.05); c.fill(); c.strokeStyle = rgba('#FFFFFF', .75); c.lineWidth = h * .006; c.beginPath(); for (const s of [0, PI / 3]) for (let i = 0; i < 4; i++) { const k = t * .5 + s + i * TAU / 3; c[i ? 'lineTo' : 'moveTo'](x + cos(k) * w * 1.28, y + sin(k) * w * .39); } c.stroke(); }
 }
 // title 是 titles.js 的一筆；x、y 是腳底中間，h 是角色多高。先畫 front=0，再畫角色，最後 front=1
+// 頭像外圈：戴星座稱號是一圈會繞的星星，尊爵是彩虹圈。w 是頭像多寬
+export function halo(c, title, w, t) {
+  const R = w / 2, r = R * .93, top = title.rank > 4, q = c.createConicGradient ? c.createConicGradient(t * .6, R, R) : title.ink[0]; if (q.addColorStop) (top ? ['#FFD36B', '#FF8FB0', '#B08CFF', '#6FD0F8', '#8FE3B0', '#FFD36B'] : [title.ink[1], '#FFFFFF', title.ink[0], title.ink[1]]).forEach((k, i, l) => q.addColorStop(i / (l.length - 1), k));
+  c.strokeStyle = q; c.lineWidth = w * .075; c.beginPath(); c.arc(R, R, r, 0, 7); c.stroke(); const n = top ? 12 : 8; for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + t * .25, k = .5 + .5 * sin(t * 2 + i * 2.1); starry(c, R + cos(a) * r, R + sin(a) * r, w * (.035 + .045 * k), '#FFFFFF', .6 + .4 * k); }
+}
 export function aura(c, title, x, y, h, t, front) {
-  if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, front };
+  if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, front };
   c.save(); if (!front) floorRing(o); FX[title.fx](o); c.restore();
 }

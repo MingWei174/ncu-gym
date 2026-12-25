@@ -17,6 +17,7 @@ import { DRAW } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
 import { sfx } from './sound.js';
 import { titleOf } from './titles.js';
+import { cry } from './wear.js';
 import { THEMES } from './themes.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
@@ -323,7 +324,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (moving) { W.carry = { id: moving.id, type: moving.type, p: { x: q.x, y: q.y + 30 }, t0: 0 }; W.aim(); const { to } = W.carry; W.carry = null; if (!to) return say(moving.type === 'lot' ? '點一塊建地' : '點一塊亮框的地'); settle(moving.type, moving.id, to); setMoving(null); return setSel(''); }
     const h = pick(p); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
     if (h.k) { setSel(h.k === sel ? '' : h.k); return h.k !== sel && look(list.find(b => b.k === h.k)); }
-    setSel(''); if (!h.sign) sfx(h.pet ? 'bark' : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
+    setSel(''); if (!h.sign) sfx(h.pet ? cry(st.wear.pet) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
   };
   // 長按拿起來，放開就放下。蓋到一半的地標也可以搬
   const settle = (type, id, to) => up(s => { type === 'lot' ? C.move(s, id, to.n) : moveSite(s, id, to.key); });

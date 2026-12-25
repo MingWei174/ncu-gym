@@ -17,7 +17,8 @@ import { chart, KIND } from './stats.js';
 import * as T from './town.js';
 import { RANK } from './titles.js';
 import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, speak, Trend, vibrate, Voice } from './ui.js';
-import { breed, dogName, ITEMS } from './wear.js';
+import { sfx } from './sound.js';
+import { breed, cry, dogName, ITEMS } from './wear.js';
 
 // ---------- 圖表 ----------
 export function Charts({ st, go }) {
@@ -55,9 +56,9 @@ export function Feats({ st, up, rw, go, say, look, aim }) {
 // 稱號：每張都是自己的角色站在那個特效裡。還沒拿到的一樣看得到，才知道在拚什麼
 function Titles({ st, up, rw, say, look }) {
   const put = t => { const off = st.title === t.id; up(s => { s.title = off ? '' : t.id; }); vibrate(20); say(off ? '稱號拿下來了' : `戴上「${t.name}」了`); };
-  return [3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2><div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
-      <${Art} w=${170} h=${190} every=${50} deps=${[t.id, JSON.stringify(st.wear.me)]} label=${`${t.name}的特效`} draw=${(x, w, h, s) => { aura(x, t, w / 2, h - 34, 104, s, 0); T.put(x, still(look.me, { h: 142, res: 2, turn: -12 }), w / 2, h - 34); aura(x, t, w / 2, h - 34, 104, s, 1); }} />
-      <${Plate} t=${t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} /><small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}</div>`)}</div></section>`);
+  return [5, 4, 3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2>${r === 4 ? html`<p class="soft">集滿一個星座的八件限定，名字和特效才會打開。背後那張星圖就是那個星座。</p>` : r === 5 ? html`<p class="soft">十二個星座全部集滿才有，全鎮最高級的稱號。</p>` : ''}<div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
+      <${Art} w=${170} h=${190} every=${50} deps=${[t.id, JSON.stringify(st.wear.me)]} label=${`${t.name}的特效`} draw=${(x, w, h, s) => { if (t.sign && !t.got) { x.fillStyle = '#FFE27A'; x.font = '700 84px Rounded, sans-serif'; x.textAlign = 'center'; return x.fillText('？', w / 2, h * .62 + 5 * Math.sin(s * 2)); } aura(x, t, w / 2, h - 34, 104, s, 0); T.put(x, still(look.me, { h: 142, res: 2, turn: -12 }), w / 2, h - 34); aura(x, t, w / 2, h - 34, 104, s, 1); }} />
+      <${Plate} t=${t.sign && !t.got ? { ...t, name: '？？？' } : t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} /><small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}</div>`)}</div></section>`);
 }
 
 // ---------- 跟阿鐵聊天 ----------
@@ -66,7 +67,7 @@ export function CoachCap({ st, talk }) {
   const box = useRef(), now = useRef({ ...LOOK, h: 0, n: 0, k: 0, a: 1 }).current, d = { who: 'pet', wear: st.wear.pet };
   // 頭會跟著手指或滑鼠，點牠會歪頭跳一下
   useEffect(() => { const f = e => { const r = box.current?.getBoundingClientRect(); if (r) Object.assign(now, { x: (e.clientX - r.left - r.width / 2) / r.width, y: (e.clientY - r.top - r.height * .42) / r.width, at: performance.now() / 1000 }); }; addEventListener('pointermove', f); addEventListener('pointerdown', f); return () => { removeEventListener('pointermove', f); removeEventListener('pointerdown', f); }; }, []);
-  const poke = () => { now.poke = performance.now() / 1000; now.tilt = now.x > 0 ? 16 : -16; vibrate(20); };
+  const poke = () => { now.poke = performance.now() / 1000; now.tilt = now.x > 0 ? 16 : -16; vibrate(20); sfx(cry(d.wear)); };
   return html`<button class="pet" ref=${box} aria-label=${`摸摸${dogName(d.wear)}`} onClick=${poke}><${Art} w=${460} h=${250} live every=${32} deps=${[JSON.stringify(d.wear)]} draw=${(x, w, h, t) => {
     T.put(x, T.sprite(`doll-office-${ready()}`, w, h, 0, 0, 2.5, 'day', () => drawCap(T.kit.pen(), 'office')), 0, 0);
     const idle = t - now.at > 3.5, p = t - now.poke; let to = idle ? [Math.sin(t * .55) * 16, Math.sin(t * .4) * 5, t % 9 < 1.8 ? 9 : 0] : [Math.max(-42, Math.min(42, now.x * 95)), Math.max(-20, Math.min(24, -now.y * 60)), 0]; if (p < 1.1) to[2] = now.tilt;
@@ -74,7 +75,7 @@ export function CoachCap({ st, talk }) {
     now.h += (to[0] - now.h) * .13; now.n += (to[1] - now.n) * .13; now.k += (to[2] - now.k) * .16;
     const X = w / 2, Y = h - 10; x.fillStyle = 'rgba(28,30,70,.28)'; x.beginPath(); x.ellipse(X + 4, Y, 58, 11, 0, 0, 7); x.fill();
     drawDoll(x, d, X, Y, 262, { t, act: now.a < .02 ? 0 : now.a, head: now.h, nod: now.n, tilt: now.k, talk: talk.current ? Math.abs(Math.sin(t * 13)) * (.5 + .5 * Math.sin(t * 3.1) ** 2) : 0, wag: p < 1.4 ? 1.9 : 1, hop: p < .5 ? Math.sin(p / .5 * Math.PI) * .28 : 0, blink: t % 3.7 < .13 ? 1 : 0 });
-    if (!ready()) { x.fillStyle = '#FFFFFF'; x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'center'; x.fillText('這台裝置畫不出立體的狗，問問題不受影響', X, 60); }
+    if (!ready()) { x.fillStyle = '#FFFFFF'; x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'center'; x.fillText('這台裝置畫不出立體的角色，問問題不受影響', X, 60); }
   }} /></button>`;
 }
 export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop }) {

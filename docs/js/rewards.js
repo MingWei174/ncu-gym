@@ -6,6 +6,7 @@ import { DOGS } from './cast.js';
 import { GOODS } from './goods.js';
 import { garden, squad } from './life.js';
 import { drawn, EVENTS, mine, spent } from './prize.js';
+import { litOf, SIGNS } from './signs.js';
 import { TITLES } from './titles.js';
 import { breed, ITEMS, outfit } from './wear.js';
 
@@ -163,6 +164,7 @@ const RULES = [
   ['world', '一起打贏', '跟大家打贏世界魔王', '階段', [1, 6, 20], [4, 10, 20], f => f.world],
   ['closet', '衣櫃滿滿', '擁有幾件服裝、姿勢和毛色', '件', [5, 20, 50], [2, 5, 10], f => f.closet],
   ['mayor', '鎮長的品味', '買過或抽到的裝飾和大型建築', '座', [1, 5, 12], [3, 6, 12], f => f.goods],
+  ['zodiac', '黃道巡禮', '集滿幾個星座的神祕賞', '個', [1, 3, 6, 12], [10, 25, 60, 200], f => f.signs],
   ['plank', '地板很安靜', '棒式一口氣撐 120 秒', '秒', [120], [4], f => f.hold, '兩分鐘，一動也不動'],
   ['xmas', '聖誕老人也練腿', '12 月 24 日或 25 日練一次', '次', [1], [4], f => f.xmas, '那天路上有很多人戴紅帽子'],
   ['nye', '今年最後一組', '12 月 31 日練一次', '次', [1], [4], f => f.nye, '倒數之前'],
@@ -175,17 +177,20 @@ const RULES = [
   ['sis', '天黑也不怕重', '晚上七點以後，一次搬滿 5,000 公斤', '次', [1], [3], f => f.heavy, '天黑以後，有一圈光在等力氣大的人'],
   ['egg', '慢慢吃', '蛋白質連續 7 天都吃夠', '天', [7], [3], f => f.fed, '慢慢吃，每天都要吃夠'],
   ['wood', '兩手空空', '一次訓練只做徒手動作，至少 6 組', '次', [1], [3], f => f.bare, '不用任何器材也練得起來'],
+  ['capy', '泡到皮皮', '沒有練的日子也寫日記，累積 7 天', '天', [7], [3], f => f.lazy, '不練的那天，也記得寫一句話'],
+  ['wolf', '夜裡的長嚎', '晚上九點以後練，累積 5 天', '天', [5], [3], f => f.late, '很晚了還有人在練，遠遠傳來一聲長嚎'],
+  ['clou', '腳步很輕', '一週裡有 4 天蛋白質吃夠，又走滿 6,000 步', '週', [1], [3], f => f.airy, '走得多、又吃得剛剛好的那一週，牠會飄過來'],
   ['fivehundred', '剛好五百', '一組的重量乘次數，剛好等於 500', '組', [1], [3], f => f.exact, '50 乘 10 是多少'],
 ];
 
 // 把整份紀錄數一遍
 export function tally(st, now = Date.now()) {
   const list = [...st.sessions, st.active].filter(s => s?.sets.length).sort((a, b) => a.start - b.start), goal = proteinGoal(st), sets = {}, part = {}, best = {}, weeks = [];
-  let volume = 0, cardio = 0, pr = 0, streak = 0, run = 0, leave = 0, quest = 0, full = 0, won = 0, exam = 0, minutes = 0, noon = 0, newyear = 0, back = 0, friday = 0, exact = 0, heavy = 0, bare = 0, fed = 0, row = 0, hold = 0, xmas = 0, nye = 0; const season = [0, 0, 0, 0], equip = new Set(), foes = new Set(), kinds = new Set(), early = new Set(), night = new Set();
+  let volume = 0, cardio = 0, pr = 0, streak = 0, run = 0, leave = 0, quest = 0, full = 0, won = 0, exam = 0, minutes = 0, noon = 0, newyear = 0, back = 0, friday = 0, exact = 0, heavy = 0, bare = 0, fed = 0, row = 0, hold = 0, xmas = 0, nye = 0; const season = [0, 0, 0, 0], equip = new Set(), foes = new Set(), kinds = new Set(), early = new Set(), night = new Set(), late = new Set();
   for (const s of list) {
     const top = {}, wk = monday(s.start), bw = weightAt(st, s.start), kg = moved(st, s); volume += kg; if (s.sets.length > 5 && s.sets.every(x => !x.kg && ['bw', 'sec'].includes(EX[x.ex]?.load))) bare++; sets[ymd(s.start)] = (sets[ymd(s.start)] || 0) + s.sets.length; if (weeks.at(-1) !== wk) weeks.push(wk);
     // 幾點練的只看當場記的；事後補記的沒有時間
-    const d = new Date(s.start), h = d.getHours(), day = ymd(s.start), old = list[list.indexOf(s) - 1]; if (s.end) minutes += Math.min(240, (s.end - s.start) / 6e4); if (s.end || s === st.active) { if (h >= 5 && h < 10) early.add(day); if (h >= 19) { night.add(day); if (kg >= 5e3) heavy++; if (d.getDay() === 5) friday++; } if (h === 12) noon++; } if (!d.getMonth() && d.getDate() < 8) newyear++; season[Math.floor((d.getMonth() + 1) % 12 / 3)]++; if (d.getMonth() === 11) { if ([24, 25].includes(d.getDate())) xmas++; if (d.getDate() === 31) nye++; } if (old && s.start - old.start > 21 * 864e5) back++;
+    const d = new Date(s.start), h = d.getHours(), day = ymd(s.start), old = list[list.indexOf(s) - 1]; if (s.end) minutes += Math.min(240, (s.end - s.start) / 6e4); if (s.end || s === st.active) { if (h >= 5 && h < 10) early.add(day); if (h >= 21) late.add(day); if (h >= 19) { night.add(day); if (kg >= 5e3) heavy++; if (d.getDay() === 5) friday++; } if (h === 12) noon++; } if (!d.getMonth() && d.getDate() < 8) newyear++; season[Math.floor((d.getMonth() + 1) % 12 / 3)]++; if (d.getMonth() === 11) { if ([24, 25].includes(d.getDate())) xmas++; if (d.getDate() === 31) nye++; } if (old && s.start - old.start > 21 * 864e5) back++;
     for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; kinds.add(x.ex); equip.add(e.equip); if (e.load === 'sec') hold = Math.max(hold, x.reps); if (x.kg && x.kg * x.reps === 500) exact++; part[e.main] = (part[e.main] || 0) + 1; if (e.load === 'min') cardio += x.reps; top[x.ex] = Math.max(top[x.ex] || 0, strength(x, bw)); }
     for (const id in top) { if (best[id] && top[id] > best[id] * 1.001) pr++; best[id] = Math.max(best[id] || 0, top[id]); }   // 第一次做的不算，一次訓練每個動作最多算一次
   }
@@ -198,8 +203,9 @@ export function tally(st, now = Date.now()) {
   const ate = homes.filter(b => b.part === 'tree').flatMap(b => b.from.map(x => +new Date(x[0] + 'T12:00'))).sort((a, b) => a - b); ate.forEach((d, i) => { row = i && Math.round((d - ate[i - 1]) / 864e5) === 1 ? row + 1 : 1; fed = Math.max(fed, row); });   // 連續幾天蛋白質吃夠
   const bones = Object.values(st.food).flatMap(f => f.items).filter(i => /排骨|雞腿|棒腿|雞翅|小排|肋排|豬腳|帶骨/.test(i.name) && !/去骨|無骨/.test(i.name)).length;
   const coin = WAGE.start + Object.keys(st.visits).length * WAGE.visit + Object.keys(st.paired).length * WAGE.pair + Object.values(sets).reduce((n, k) => n + WAGE.day + Math.min(WAGE.cap, k) * WAGE.set, 0) + trees * WAGE.protein + quest * WAGE.quest + chain + team * WAGE.team + Object.values(st.steps).reduce((n, k) => n + Math.min(10, Math.floor(k / 1e3)) * WAGE.steps, 0) + Object.keys(st.diary).length * WAGE.diary;
-  const walk = Object.values(st.steps), own = [...mine(st)], moods = new Set(Object.values(st.diary).map(x => x.mood)), menu = new Set(Object.values(st.food).flatMap(x => x.items.map(i => i.name))).size;
-  return { dates: Object.keys(sets), visits: Object.keys(st.visits).length, season, equip, foes, hold, xmas, nye, hex, moods, menu, steps: garden(st).steps, flowers: garden(st).n, far: Math.max(0, ...walk), tenk: walk.filter(n => n >= 1e4).length, diary: Object.keys(st.diary).length, crew: Object.keys(st.met).length, closet: own.filter(id => ITEMS[id] && !['bg', 'stick'].includes(ITEMS[id].slot)).length, opened: Object.keys(st.chest).length, skies: own.filter(id => ITEMS[id]?.slot === 'bg').length, secrets: Object.values(EVENTS).filter(e => own.includes(e.rows.at(-1)[2][0])).length, goods: own.filter(id => GOODS[id] && GOODS[id].slot !== 'theme').length, days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, heavy, bare, fed, bones, full, boss: won, exam, trees, team, world: Object.values(st.world).reduce((a, n) => a + n, 0), coin, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...homes.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
+  const both = {}; for (const b of homes) if (b.part === 'tree') for (const [d] of b.from) if (st.steps[d] >= 6e3) { const w = monday(+new Date(d + 'T12:00')); both[w] = (both[w] || 0) + 1; }   // 吃夠又走滿的日子，一週有幾天
+  const walk = Object.values(st.steps), had = mine(st), own = [...had], lit = Object.fromEntries(Object.keys(SIGNS).map(id => [id, litOf(id, had).length])), moods = new Set(Object.values(st.diary).map(x => x.mood)), menu = new Set(Object.values(st.food).flatMap(x => x.items.map(i => i.name))).size;
+  return { late: late.size, lazy: Object.keys(st.diary).filter(d => !sets[d]).length, airy: Object.values(both).filter(n => n > 3).length, dates: Object.keys(sets), visits: Object.keys(st.visits).length, season, equip, foes, hold, xmas, nye, hex, moods, menu, steps: garden(st).steps, flowers: garden(st).n, far: Math.max(0, ...walk), tenk: walk.filter(n => n >= 1e4).length, diary: Object.keys(st.diary).length, crew: Object.keys(st.met).length, closet: own.filter(id => ITEMS[id] && !['bg', 'stick'].includes(ITEMS[id].slot)).length, opened: Object.keys(st.chest).length, skies: own.filter(id => ITEMS[id]?.slot === 'bg').length, secrets: Object.values(EVENTS).filter(e => !e.star && own.includes(e.rows.at(-1)[2][0])).length, lit, signs: Object.values(lit).filter(n => n > 7).length, goods: own.filter(id => GOODS[id] && GOODS[id].slot !== 'theme').length, days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, heavy, bare, fed, bones, full, boss: won, exam, trees, team, world: Object.values(st.world).reduce((a, n) => a + n, 0), coin, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...homes.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
 }
 
 // 店裡的東西：衣服、姿勢、毛色、狗，加上松鼠鎮的裝飾和大型建築

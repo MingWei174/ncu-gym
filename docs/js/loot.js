@@ -13,7 +13,7 @@ const CASH = { c: [[40, 60, 80], [80, 100, 150], [150, 200, 300], [200, 300, 500
 const SHOP = Object.values({ ...ITEMS, ...GOODS });
 export const WORLDLY = SHOP.filter(i => i.limit === 'world').map(i => i.id);
 // 大獎：已經辦過或正在辦的活動的 A、B、C 賞，加上商店裡最貴的那些
-export const isBig = (i, now = Date.now()) => !!i && !i.feat && (i.limit ? EVENTS[i.limit]?.runs[0][0] <= ymd(now) && EVENTS[i.limit].rows.slice(0, 3).some(r => r[2].includes(i.id)) : i.coin >= 6000 || i.gem >= 55);
+export const isBig = (i, now = Date.now()) => !!i && !i.feat && (i.limit === 'chest' || (i.limit ? EVENTS[i.limit]?.runs[0][0] <= ymd(now) && EVENTS[i.limit].rows.slice(0, 3).some(r => r[2].includes(i.id)) : i.coin >= 6000 || i.gem >= 55));
 const pools = { i: (t, now) => SHOP.filter(i => !i.limit && !i.feat && !i.free && i.slot !== 'dog' && !isBig(i, now) && (i.gem ? i.gem <= CAP[t][1] : i.coin <= CAP[t][0])), w: () => SHOP.filter(i => i.limit === 'world'), j: (t, now) => SHOP.filter(i => isBig(i, now)) };
 const tag = wk => ymd(wk).slice(2).replaceAll('-', '');
 
@@ -24,6 +24,7 @@ export function chests(st, now = Date.now()) {
     const k = tag(w), b = boss(st, w), d = ymd(w); for (let i = 0; i < b.won; i++) put(`b${k}${i + 1}`, [1, 1, 2, 2, 3][i], b.list[i].name, b.list[i].id);
     if (st.wins[d]) put(`t${k}`, 3, '隊伍魔王', GIANTS[0].id); for (let i = 1; i <= (st.world[d] || 0); i++) put(`w${k}${i}`, 4, `世界第 ${i} 階段`, 'mam');
   }
+  for (const [k, v] of Object.entries(st.draw)) for (const [no, id] of Object.entries(v)) if (id === 'x4') put(`x${k}n${no}`, 4, '星座神祕賞', 'sign');
   return out.reverse();
 }
 // 還差幾箱一定有大獎

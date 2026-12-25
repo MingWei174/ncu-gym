@@ -1,5 +1,6 @@
 // 姿勢：每個都是「現在轉到第幾成（0 到 1，2.4 秒一圈）」→ 手腳、頭、表情。角度的意思看 cast.js 的 reach
 import { ANTICS } from './antics.js';
+import { WAYS } from './ways.js';
 import { G, hill, hue, wave } from './cast.js';
 import { at, chain, egg, limb, mix, pic, ring, spot } from './figure.js';
 
@@ -97,12 +98,12 @@ const ROWS = [
   ['roll', '滾雪球', 'puff', 0, p => { const s = wave(p, 2); return { lean: 20, z: -.5, R: [-6 + 10 * s, 14, 6, 0], L: [-6 - 10 * s, 14, 6, 0], al: 1.25, nod: 8, eye: 'joy', mouth: 'tongue', wag: 2.4, add: f => { const m = at(0, .92, 1.35, p * 360); return [egg(m, [.95, .93, .93], '#FDFEFF'), ...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4, y = 1 - i / 4.5, r = Math.sqrt(Math.max(0, 1 - y * y)); return egg(G(m, Math.sin(a) * r * .86, y * .84, Math.cos(a) * r * .86), [.2, .2, .2], i % 3 ? '#EAF4FC' : '#FFFFFF'); })]; } }; }, 'snow'],
   ['lion', '舞獅跳', 'cake', 0, p => ({ y: lift(p, 4) * .55, whole: 1, roll: 9 * wave(p, 2), R: [40, 80, 60, 70], L: [40, 80, 60, 70], al: 1.2, tilt: -12 * wave(p, 2), eye: 'star', mouth: 'grin', wag: 3, RF: [.04, 0, 0, 16], LF: [-.04, 0, 0, 16], add: f => [0, 1].map(i => { const a = p * 6.2832 * 2 + i * 3.14; return chain(I, Array.from({ length: 5 }, (_, k) => [Math.sin(a - k * .34) * 1.75, 1.4 + i * .9 + .14 * k, Math.cos(a - k * .34) * 1.1, .07 - k * .012]), i ? '#F7C23C' : '#D93A2F', { glow: .3 }, 3); }).flat() }), 'lion'],
   ['bloom', '花瓣雨', 'mochi', 0, p => ({ R: [30, 70, 66, 50], L: [30, 70, 66, 50], al: 1.15, tilt: 8 * wave(p), nod: 14, eye: 'joy', mouth: 'grin', wag: 2, y: .04 * wave(p, 2), add: f => Array.from({ length: 13 }, (_, i) => { const q = (p + i / 13) % 1, a = i * 2.4 + q; return petal(at(Math.sin(a) * 1.8, 4.7 - q * 4.5, Math.cos(a) * 1.1, i * 40 + q * 500, 0, i * 50), .16, i % 3 ? '#F79BB4' : '#FFFFFF'); }) }), 'bloom'],
-  ...ANTICS,
+  ...ANTICS, ...WAYS,
 ];
 export function add3(a, b) { return a.map((v, i) => v + b[i]); }
 export const POSES = Object.fromEntries(ROWS.map(([id, name, who, price, f, limit]) => [id, { id, name, who, price, f, limit }]));
 // 沒選姿勢的時候：松鼠秀肌肉，狗做牠自己的習慣動作
-const OWN = { iron: 'idle', bone: 'sniff', sis: 'pump', egg: 'slow', wood: 'posy', puff: 'hi', cake: 'beg', mochi: 'adore', mango: 'yay', yutu: 'beg', boo: 'hi', ginge: 'adore' };
+const OWN = { iron: 'idle', bone: 'sniff', sis: 'pump', egg: 'slow', wood: 'posy', puff: 'hi', cake: 'beg', mochi: 'adore', mango: 'yay', yutu: 'beg', boo: 'hi', ginge: 'adore', tora: 'hug', clou: 'hi', lopi: 'adore', peng: 'yay', wolf: 'howl', corg: 'yay', pood: 'hi', zgoat: 'hi', zaqua: 'yay', zfish: 'adore', zram: 'beg', ztwin: 'hi', zcrab: 'yay', zlion: 'guard', zvirg: 'hi', zscor: 'guard', zsagi: 'yay' };
 export const fits = (id, kind) => !!POSES[id] && (POSES[id].who === kind || (kind !== 'me' && POSES[id].who === 'pet'));   // kind：me 或狗的代號
 export const poseId = (id, kind) => (fits(id, kind) ? id : kind === 'me' ? 'flex' : OWN[kind] || 'idle');
 // 縮圖用：同一頁每張都不一樣。part 是在展示哪個部位，擋住的姿勢就不用

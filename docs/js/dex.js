@@ -17,7 +17,7 @@ import { face, facing, inRegion, MARKS, owns, REGIONS } from './rewards.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
 import { Art, Limit, Sheet } from './ui.js';
-import { ITEMS, kindOf, outfit } from './wear.js';
+import { cry, ITEMS, kindOf, outfit } from './wear.js';
 
 // [代號, 名字, 介紹, 牠會說的話, 還沒來的提示]。提示故意不說清楚
 export const WHO = [
@@ -34,6 +34,30 @@ export const WHO = [
   ['yutu', '小月', '月光色的小狗，耳朵長得像兔子。月亮越圓，牠越有精神。', '搗麻糬是全身運動，不信你試。', '抬頭看，最圓最亮的那幾天'],
   ['boo', '南瓜', '半夜才出來散步的黑狗，腳邊跟著三團鬼火。其實很怕鬼。', '我沒有發抖，是在暖身。', '家家戶戶門口都放著南瓜的時候'],
   ['ginge', '薑餅', '剛出爐的小狗，身上的糖霜每天要重新擠一次。', '不要聞我。聞可以，不要咬。', '年底，烤箱飄出香味的時候'],
+  // ---- 狗以外的夥伴 ----
+  ['tora', '橘子', '圓滾滾的橘貓。十隻橘貓九隻胖，牠說自己是第十隻。', '這不是肉，是增肌期。增了四年。', '商店有賣，用金幣就請得來'],
+  ['tuxe', '西裝', '黑白賓士貓，出門從來不用換衣服。每一組做完都會先整理領結。', '力氣要大，姿勢要帥。順序不能反。', '商店有賣，用金幣就請得來'],
+  ['clou', '雲朵', '長毛的布偶貓，藍眼睛，走路沒有聲音。心情好的時候，旁邊會多一朵雲。', '慢慢來。我從來沒有趕過，也沒有遲到過。', '走得多、又吃得剛剛好的那一週，牠會飄過來'],
+  ['lopi', '草莓', '垂耳兔，耳朵太重所以站不起來。每天只挑一顆最紅的草莓。', '我不吃紅蘿蔔。大家都誤會了。', '商店有賣'],
+  ['peng', '冰塊', '走路左右搖的企鵝，耳罩是在冰上撿到的。怕熱，所以都站在冷氣正下方。', '這台冷氣前面，是我的位子。', '魔王的寶箱裡，好像有東西在發抖'],
+  ['capy', '泡湯', '什麼事都不急的水豚。毛巾和橘子永遠放在頭上，從來沒有掉過。', '痠就泡一下。不痠也泡一下。', '不練的那天，也記得寫一句話'],
+  ['wolf', '阿嗚', '看起來很兇的灰狼。練腿日的晚上一定會嚎一聲，聽起來像在求救。', '我沒有哭。是汗，從眼睛出來。', '很晚了還有人在練，遠遠傳來一聲長嚎'],
+  ['corg', '吐司', '腿很短的柯基，屁股是全鎮公認最像吐司的。深蹲蹲得比誰都低。', '我本來就在最低點了。', '商店有賣'],
+  ['pood', '捲捲', '貴賓狗，毛是自己燙的。流汗以後會再捲一圈，所以越練越蓬。', '頭髮不能壓到。所以不做臥推，先做引體向上。', '商店有賣'],
+  ['pand', '黑輪', '熊貓。黑眼圈不是熬夜，是天生的。至少牠是這麼說的。', '我沒有晚睡。我只是很早就醒著。', '魔王的寶箱裡，有一根咬過的竹子'],
+  // ---- 十二星座 ----
+  ['zgoat', '海鹽', '摩羯座的海山羊。上半身是羊、下半身是魚，所以爬山和游泳都算主場。', '目標寫下來，貼在海底。每天游過去看一次。', '冬天最冷的那個月，從海裡爬上來'],
+  ['zaqua', '汽水', '水瓶座的水獺。隨身帶一條會自己流動的水，誰渴了就借誰喝一口。', '我想到一個沒有人試過的練法。有人試過了嗎？那我再想。', '一月底到二月，跟著一條發光的河過來'],
+  ['zfish', '泡泡', '雙魚座的海豹。兩條小魚一直繞著牠游，一條說去練，一條說明天。', '我夢到自己做了十下引體向上。醒來手臂真的痠。', '二月底到三月，浮在泡泡裡'],
+  ['zram', '棉花', '牡羊座的綿羊。看起來軟綿綿，衝第一的永遠是牠，忘記暖身的也是牠。', '衝啊！等一下，今天練哪裡？', '春天剛開始的那個月，最早到的那一隻'],
+  ['zbull', '鮮奶', '金牛座的小牛。吃飯很慢，加重量也很慢，但是從來沒有停過。', '不急。這個重量我再待兩個禮拜。', '四月底到五月，在草地上慢慢走'],
+  ['ztwin', '雙拼', '雙子座的雙色貓。左邊想練腿，右邊想回家，常常站在門口十分鐘。', '練啦。不要啦。好啦練啦。', '五月底到六月，太陽和月亮一起出現的時候'],
+  ['zcrab', '阿鉗', '巨蟹座的小螃蟹。握力全鎮第一，但是抓不起雞蛋。', '來握個手。啊，對不起。真的很對不起。', '夏天剛開始，沙灘上會留下一排腳印'],
+  ['zlion', '獅子頭', '獅子座的小獅子。鬃毛每天早上要吹四十分鐘，練完再吹四十分鐘。', '你有在看嗎？剛剛那下。沒有？好，我再做一次。', '最熱的那個月，大家都在看牠'],
+  ['zvirg', '小麥', '處女座的小鹿。課表用三種顏色的筆寫，槓片一定照大小放回去。', '你的槓片，字沒有朝外。沒關係。我來。', '夏天快結束，麥子黃了的時候'],
+  ['zlibr', '砝碼', '天秤座的貓頭鷹。左右各練一樣多才睡得著，所以常常失眠。', '左邊十下，右邊十下。你剛剛右邊十一下。我有在數。', '白天和晚上一樣長的那一天之後'],
+  ['zscor', '麻辣', '天蠍座的狐狸，尾巴會發光。話很少，但是每次破紀錄都會假裝不小心讓你看到。', '沒什麼。隨便拉的。九十公斤。', '秋天深了，暗處有東西在發光'],
+  ['zsagi', '流星', '射手座的小馬，永遠在跑，跑去哪不知道。有氧課唯一的滿分。', '那裡看起來很好玩！哪裡？不知道！', '年底前，一顆一直不肯落地的流星'],
 ];
 export const Doll = ({ d, size = 100, dim, turn = -12, t }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${108} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => T.put(x, still(d, { h: 130, turn, t }), w / 2 - (d.who === 'me' ? 5 : 0), h - 6)} /></span>`;
 export const Crew = ({ id, size = 90, dim, act = 'wave', gold }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${100} every=${1e9} deps=${[id, gold]} label=${dim ? '' : CREW[id].name} draw=${(x, w, h) => T.put(x, crewStill(id, { h: 98, t: .7, act, gold }), w / 2 - 4, h - 4)} /></span>`;
@@ -74,11 +98,11 @@ export function Dex({ st, up, say, rw, g, go, onVisit, setFit, aim, film, cast }
   const tabs = [['who', '角色', here.length, WHO.length], ['crew', '小隊', rw.crew.crew.length, rw.crew.all.length], ['foe', '魔王', foes.filter(down).length, foes.length], ['mark', '地標', got, ids.length], ['good', '建設', Object.keys(GOODS).filter(id => goods.has(id)).length, Object.keys(GOODS).length], ['house', '房子'], ['art', '插圖', arts.length, ARTS.length], ['show', '動畫']];
   const cell = (key, art, name, small, onClick, on) => html`<button key=${key} class=${on ? '' : 'off'} onClick=${onClick}>${art}<b>${on ? name : '？'}</b><small>${small}</small></button>`;
   const body = {
-    who: () => html`<p class="soft">點一個看牠的介紹和所有姿勢。每個角色都有自己才會的姿勢。</p><div class="sights big">${WHO.map(([id, name, , , hint]) => { const on = id === 'me' || owns(st, id), limit = ITEMS[id]?.limit; return cell(id, html`<${Doll} d=${id === 'me' ? { who: 'me', g, wear: { coat: st.wear.me.coat }, pose: 'wave' } : { who: 'pet', wear: { dog: `${id}.0` } }} size=${112} dim=${!on} t=${.9} />`, name, on ? '點開看介紹' : html`${limit && html`<${Limit} id=${limit} /> `}${hint}`, () => (on ? setOpen({ who: id }) : say(`提示：${hint}`)), on); })}</div>`,
+    who: () => html`<p class="soft">點一個看牠的介紹和所有姿勢。每個角色都有自己才會的姿勢。商店、寶箱、松果賞、星座賞、隱藏成就都有不同的夥伴。</p><div class="sights big">${WHO.map(([id, name, , , hint]) => { const on = id === 'me' || owns(st, id), limit = ITEMS[id]?.limit; return cell(id, html`<${Doll} d=${id === 'me' ? { who: 'me', g, wear: { coat: st.wear.me.coat }, pose: 'wave' } : { who: 'pet', wear: { dog: `${id}.0` } }} size=${112} dim=${!on} t=${.9} />`, name, on ? '點開看介紹' : html`${limit && html`<${Limit} id=${limit} /> `}${hint}`, () => { if (!on) return say(`提示：${hint}`); setOpen({ who: id }); sfx(id === 'me' ? 'squeak' : cry({ dog: id })); }, on); })}</div>`,
     crew: () => html`<p class="soft">點一隻看牠的介紹。吃過什麼、練過什麼、走了多遠，決定種子會開出誰。到<button class="link" onClick=${() => go('walk')}>散步頁</button>種下去，走路讓牠長大。</p><div class="sights">${rw.crew.all.map(c => cell(c.id, html`<${Crew} id=${c.id} size=${92} dim=${!c.met} gold=${c.hearts > 3} />`, c.name, c.met ? html`<i class="hearts" aria-label=${`友情 ${c.hearts} 顆心`}>${'♥'.repeat(c.hearts)}<s>${'♥'.repeat(4 - c.hearts)}</s></i><span class="bio">${c.bio}</span>` : c.can ? '現在種得出來' : c.hint, () => (c.met ? setOpen({ crew: c.id }) : c.can ? go('walk') : say(`提示：${c.hint}`)), c.met))}</div>`,
     foe: () => html`<p class="soft">一個人打的 ${FOES.length} 隻，隊伍打的 ${GIANTS.length} 隻，大家一起打的世界魔王 ${WORLDS.length} 隻。打贏一次就會記在這裡。</p><div class="sights big">${foes.map(f => cell(f.id, html`<${Foe} id=${f.id} size=${116} dim=${!down(f)} />`, f.name, down(f) ? f.loot : f.weak ? `弱點好像是${MUSCLES[f.weak]}` : GIANTS.includes(f) ? '要跟隊友一起' : '大家一起打的世界魔王', () => (down(f) ? setOpen({ foe: f.id }) : go('boss')), down(f)))}</div>`,
     mark: () => Object.keys(REGIONS).map(r => [r, inRegion(r)]).map(([t, group]) => html`<div key=${t}><h3>${t} <small class="num">${group.filter(id => feats[id].lv).length}/${group.length}</small></h3><div class="sights">${group.map(id => { const f = feats[id]; return cell(id, html`<${Sight} id=${id} size=${104} dim=${!f.lv} />`, MARKS[id][0], f.lv ? MARKS[id][1] : f.hint || f.how, () => (f.lv ? onVisit(id) : say(f.hint ? `提示：${f.hint}` : `${f.how}就會蓋`)), f.lv); })}</div></div>`).concat(html`<p class="soft">地標都是簡化過的樣子，跟本尊不會一模一樣。</p>`),
-    good: () => [['一般', i => !i.limit], ['限定', i => i.limit]].map(([t, f]) => html`<h3>${t}</h3><div class="sights big">${Object.values(GOODS).filter(f).map(i => cell(i.id, html`<${Good} id=${i.id} size=${isLand(i.id) ? 126 : 100} dim=${!goods.has(i.id)} />`, i.name, goods.has(i.id) ? '去看看' : i.limit ? html`<${Limit} id=${i.limit} />` : '商店有賣', () => (goods.has(i.id) && i.slot !== 'theme' ? onVisit(i.id) : i.limit && !goods.has(i.id) ? say(i.limit === 'world' ? '世界魔王的寶箱才有' : `${EVENTS[i.limit]?.name || '之後的活動'}才有`) : (setFit({ who: 'town', slot: i.slot, on: i.id }), go('shop'))), goods.has(i.id)))}</div>`),
+    good: () => [['一般', i => !i.limit], ['限定', i => i.limit]].map(([t, f]) => html`<h3>${t}</h3><div class="sights big">${Object.values(GOODS).filter(f).map(i => cell(i.id, html`<${Good} id=${i.id} size=${isLand(i.id) ? 126 : 100} dim=${!goods.has(i.id)} />`, i.name, goods.has(i.id) ? '去看看' : i.limit ? html`<${Limit} id=${i.limit} />` : '商店有賣', () => (goods.has(i.id) && i.slot !== 'theme' ? onVisit(i.id) : i.limit && !goods.has(i.id) ? say(i.limit === 'world' ? '世界魔王的寶箱才有' : `${EVENTS[i.limit]?.name || '之後的活動'}抽得到`) : (setFit({ who: 'town', slot: i.slot, on: i.id }), go('shop'))), goods.has(i.id)))}</div>`),
     house: () => { const pairs = C.mergeAll(structuredClone(st)); return html`<p>一天練一個部位蓋一棟，那天做 4 組直接 Lv.2，8 組直接 Lv.3。兩棟一樣的可以合成高一級，Lv.6 會發光。</p>
       ${pairs > 0 && html`<button class="btn big" onClick=${() => { up(s => { C.mergeAll(s); }); say(`合成了 ${pairs} 次`); }}>全部合成（${pairs} 次）</button>`}
       ${Object.entries(HALL).map(([p, [name]]) => { const mine = list.filter(b => b.part === p), top = Math.max(0, ...mine.map(b => b.lv)); return html`<div class="dex" key=${p}><p><b>${name}</b><small>${p === 'tree' ? '蛋白質吃夠的日子' : `練${MUSCLES[p]}`}</small></p>${[1, 2, 3, 4, 5, 6].map(lv => { const n = mine.filter(b => b.lv === lv).length; return html`<span><${House} part=${p} lv=${lv} size=${50} dim=${lv > top} /><small class="num">${n ? `Lv.${lv}×${n}` : `Lv.${lv}`}</small></span>`; })}</div>`; })}`; },

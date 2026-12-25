@@ -1,6 +1,7 @@
 // 松果賞：像一番賞那樣自己挑一張籤撕開。每張都有獎，整箱幾張、剩什麼都看得到；只能用練習換來的籤和金幣，沒有真錢
 // 存檔只記「哪一箱的第幾張抽到什麼」：st.draw = { snow2612: { 7: 'g5' } }
-import { intake, ymd } from './core.js';
+import { SIGNS } from './signs.js';
+import { intake, monday, quests, weekly, ymd } from './core.js';
 
 export const GIFT = 3, STAMPS = [[10, 'g5'], [20, 's1'], [30, 'g15'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
 const many = (id, n) => Array(n).fill(id);
@@ -24,6 +25,11 @@ export const EVENTS = {
   sport: { name: '運動會松果賞', say: '聖火點起來了', runs: [['2027-11-12', '2027-11-28']], rows: box('sporl', 'sporw', ['psprn', 'pmedl'], ['sporh', 'sporv', 'sporu'], ['spord', 'stspor'], 'bspor'), last: 'tspor', ink: '#B8321F', bg: ['#FFF3E4', '#FFB98A', '#D8553A'] },
   xmas: { name: '聖誕松果賞', say: '薑餅剛出爐，還是熱的', runs: [['2027-12-10', '2027-12-27']], rows: box('ginge', 'xmasl', ['psack', 'pbell', 'picin'], ['xmash', 'xmast', 'xmasu'], ['xmasd'], 'bxmas'), last: 'txmas', ink: '#1F5A44', bg: ['#F2FBF4', '#8FCBA6', '#C4392F'] },
 };
+// ---------- 星座神祕賞：一個星座一箱、三十顆星，裡面八件限定。集滿八件，解開那個星座的隱藏稱號。x4 是星光寶箱，到魔王頁打開 ----------
+const starry = g => [['A', 80, [g[0]]], ['B', 50, [g[1]]], ['C', 40, [g[2]]], ['D', 25, [g[3], g[4]]], ['E', 20, g.slice(5)], ['F', 0, ['x4', 'x4']], ['G', 0, many('s1', 3)], ['H', 0, ['g10', 'g10', ...many('g5', 3)]], ['I', 0, [...many('c300', 4), ...many('c150', 8)]]];
+// shortcut: 每個星座排到 2031 年，到時候把 YEARS 加長
+const YEARS = [2026, 2027, 2028, 2029, 2030], START = '2026-12-25', cross = s => s.from > s.to;
+for (const s of Object.values(SIGNS)) EVENTS[s.id] = { star: 1, price: 150, name: `${s.name}神祕賞`, say: s.say, ink: s.ink, bg: s.bg, last: 'g30', rows: starry(s.gifts), runs: YEARS.map(y => [`${y}-${s.from}`, `${y + cross(s)}-${s.to}`]).filter(r => r[1] > START).map(([a, b]) => [a < START ? START : a, b]) };
 // 已經開始的這一次，張數和價錢照開始那天的，撕到一半不能換規則
 const FIRST = { snow2612: { price: 150, rows: [...EVENTS.snow.rows.slice(0, 5), ['F', 0, many('g5', 6)], ['G', 0, many('g2', 14)], ['H', 0, many('c200', 20)], ['I', 0, many('c100', 28)], EVENTS.snow.rows[9]] } };
 // 沒有活動的時候也抽得到：每個月換一箱，大獎輪流
@@ -35,7 +41,8 @@ export const pine = (now = Date.now()) => {
   return { ...PINE, from, to, key: 'pine' + from.slice(2, 4) + from.slice(5, 7), ...(old ? { price: 150, last: 'g10', rows: [['A', 0, ['g30']], ['B', 0, ['g10', 'g10']], ['C', 0, many('g5', 3)], ['D', 0, many('c500', 4)], ['E', 0, many('c200', 8)], ['F', 0, many('c50', 22)]] }
     : { price: 200, last: 'g15', rows: [['A', 40, [GRAND[m]]], ['B', 0, ['g20', 's1']], ['C', 0, many('g5', 3)], ['D', 0, many('c500', 4)], ['E', 0, many('c200', 8)], ['F', 0, many('c80', 21)], ['S', 60, [SKIES[m % 6]]]] }) };
 };
-export const RUNS = Object.keys(EVENTS).flatMap(id => EVENTS[id].runs.map((_, i) => run(id, i))).sort((a, b) => a.from.localeCompare(b.from));
+const runsOf = star => Object.keys(EVENTS).filter(id => !!EVENTS[id].star === star).flatMap(id => EVENTS[id].runs.map((_, i) => run(id, i))).sort((a, b) => a.from.localeCompare(b.from));
+export const RUNS = runsOf(false), STARS = runsOf(true), starNow = (now = Date.now()) => STARS.find(e => e.from <= ymd(now) && ymd(now) < e.to) || null;
 export const onNow = (now = Date.now()) => RUNS.find(e => e.from <= ymd(now) && ymd(now) < e.to) || null;   // 現在的活動
 export const coming = (now = Date.now()) => RUNS.filter(e => e.from > ymd(now));
 export const size = ev => ev.rows.reduce((n, r) => n + r[2].length, 0);
@@ -43,13 +50,17 @@ export const gradeOf = (ev, id) => ev.rows.find(r => r[2].includes(id))?.[0] || 
 // 每一箱都講清楚是哪一年的：同一個節日，明年的獎不一定一樣
 export const titled = ev => `${ev.from.slice(0, 4)} ${ev.name}`;
 export const gradeName = gr => ({ S: '隱藏賞', last: '最後賞' }[gr] || (gr ? `${gr} 賞` : ''));
-const boxOf = key => (key.startsWith('pine') ? pine(+new Date(`20${key.slice(4, 6)}-${key.slice(6)}-15T12:00`)) : RUNS.find(e => e.key === key));
+const boxOf = key => (key.startsWith('pine') ? pine(+new Date(`20${key.slice(4, 6)}-${key.slice(6)}-15T12:00`)) : RUNS.find(e => e.key === key) || STARS.find(e => e.key === key));
 
 // 免費籤從紀錄算：活動期間練一天 1 張；蛋白質吃夠又走滿 6,000 步的那天多 1 張。用完才花金幣；之後又練出新的免費籤，金幣會自己退回來
 export function tickets(st, ev) {
   const on = d => d >= ev.from && d < ev.to, used = Object.keys(st.draw[ev.key] || {}).length, walk = Object.keys(st.steps).filter(d => on(d) && st.steps[d] >= 6e3);
   const days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal), both = fed.filter(d => walk.includes(d)).length;
   const crate = Object.values(st.chest).filter(v => /^t\d/.test(v) && v.slice(2) === ev.key).reduce((n, v) => n + +v[1], 0);   // 魔王寶箱開到的籤
+  if (ev.star) {   // 星座賞的籤跟松果賞分開算：練兩天一張、三個週任務都完成的那週兩張
+    const get = weekly(st); let full = 0; for (let w = monday(+new Date(ev.from + 'T12:00')); ymd(w) < ev.to; w = monday(w + 7.5 * 864e5)) if (ymd(w) >= ev.from && w <= Date.now() && quests(st, w, get).every(q => q.done)) full++;
+    const from = [['一開始送', 3], [`練 2 天 1 張（${days} 天）`, Math.floor(days / 2)], [`三個週任務都完成，那週 2 張（${full} 週）`, full * 2]], free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
+  }
   const from = [...(ev.id === 'pine' ? [['每個月送', 1]] : [['活動一開始送', GIFT], ...(ev.from < '2027' ? [[`練一天 2 張（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 張（${fed.length} 天）`, fed.length], [`走滿 6,000 步一天 1 張（${walk.length} 天）`, walk.length]] : [[`練一天 1 張（${days} 天）`, days], [`蛋白質吃夠，而且走滿 6,000 步，一天 1 張（${both} 天）`, both]])]), ['魔王的寶箱開到', crate]];
   const free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
 }
@@ -63,11 +74,11 @@ export function tear(st, ev, no, rnd = () => crypto.getRandomValues(new Uint32Ar
 // 抽到的東西加起來：東西、金幣、鑽石、彩虹種子。又抽到同一件，就照賞別換成鑽石
 export function drawn(st) {
   const got = new Set(); let coin = 0, gem = 0, seed = 0;
-  const add = (id, dup = 0) => { const [, k, n] = id.match(/^([gcs])(\d+)$/) || []; k === 'g' ? gem += +n : k === 'c' ? coin += +n : k ? seed += +n : got.has(id) ? gem += dup : got.add(id); };
+  const add = (id, dup = 0) => { const [, k, n] = id.match(/^([gcsx])(\d+)$/) || []; k === 'x' ? 0 : k === 'g' ? gem += +n : k === 'c' ? coin += +n : k ? seed += +n : got.has(id) ? gem += dup : got.add(id); };
   for (const key of Object.keys(st.draw).sort((a, b) => a.slice(-4).localeCompare(b.slice(-4)))) {
     const ev = boxOf(key); if (!ev) continue; const ids = Object.values(st.draw[key]);
     for (const id of ids) add(id, ev.rows.find(r => r[2].includes(id))?.[1]); if (ids.length >= size(ev)) add(ev.last, 60);
-    if (ev.id !== 'pine') for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
+    if (ev.id !== 'pine' && !ev.star) for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
   }
   for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
   return { got, coin, gem, seed };
