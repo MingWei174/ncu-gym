@@ -37,6 +37,11 @@ export function Scan({ file, st, up, soc, say, go, onClose, onSave }) {
       <button class="btn alt" onClick=${here}>不上傳，在這台裝置裡讀</button><p class="soft">只認得 InBody 機器印出來的報告。第一次會下載約 7 MB 的辨識程式。</p>`}<//>`;
 }
 
+// 健康 App 的步數截圖：讀到的先給你看過再存
+export function StepShot(props) {
+  const { up, say, onClose } = props;
+  return html`<${Snap} ...${props} title="讀健康 App 截圖" hint="選步數那一頁的截圖。只留步數那一塊，不要截到名字、心率這些。" none="這張看不到步數，換一張再試" job=${S.steps}>${(rows, again) => html`<form onSubmit=${e => { e.preventDefault(); const f = new FormData(e.target); up(s => { rows.forEach((r, i) => { const n = +f.get(`n${i}`); if (n > 0) s.steps[r.d] = Math.min(2e5, Math.round(n)); }); }); say(`${rows.length} 天的步數記好了`); onClose(); }}>${rows.map((r, i) => html`<label class="f" key=${r.d}>${r.d.replaceAll('-', '/')}<input class="num" type="number" name=${`n${i}`} min="0" max="200000" inputmode="numeric" defaultValue=${r.n} /></label>`)}<button class="btn big">存起來</button><button type="button" class="btn alt" onClick=${again}>換一張</button></form>`}<//>`;
+}
 // 拍器材：認出是哪台、練哪裡，點動作看示範。open(動作)：打開示範
 export function Machine(props) {
   const { st, up, say, open } = props, gym = st.gyms[st.gym];

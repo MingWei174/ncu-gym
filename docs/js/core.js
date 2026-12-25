@@ -1,6 +1,7 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
 import { GOODS } from './goods.js';
-import { FOES, GIANTS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
+import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
+import { FOE, FOES, GIANTS, ROTA, WORLDS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
@@ -18,6 +19,7 @@ export const fresh = () => ({
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
   town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
+  chest: {}, world: {}, pots: {},   // 開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
   read: {}, meets: {}, paired: {}, visits: {},   // 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
@@ -115,15 +117,43 @@ export function weekly(st) {
   const zero = none(); return wk => by[wk] || zero;
 }
 const before = (wk, n) => Array.from({ length: n }, (_, i) => monday(wk - (i + .5) * 7 * DAY));
-// 每週一隻魔王輪著來。打弱點多五成；蛋白質吃夠、走路、松鼠小隊也會幫忙打
-// 新制的血量多一點；以前的週照舊的血量算，贏過的不會變成沒贏
-const NEW = +new Date(2026, 11, 28);
+// 魔王。打弱點多五成；蛋白質吃夠、走路、松鼠小隊也會幫忙打
+// 從這一週開始改成連打：打贏一隻馬上換下一隻，一週最多五隻。以前的週照舊一週一隻，贏過的不會變成沒贏
+export const CHAIN = +new Date(2026, 11, 21), LINK = [.26, .33, .41, .52, .65];   // 每隻的血是「平常一週再多一點」的幾成，前三隻加起來剛好一整份
+export const lineup = wk => { const n = 5 * Math.round((wk - CHAIN) / (7 * DAY)) + ROTA.indexOf(FOES[Math.floor(CHAIN / (7 * DAY)) % 12].id); return LINK.map((_, i) => FOE[ROTA[(n + i) % ROTA.length]]); };   // 第一週的第一隻，就是原本那週的那隻
+// 這週每一下照時間排好。弱點照「當時在打的那隻」算，所以要一下一下打
+function blows(st, wk, full) {
+  const end = monday(wk + 7.5 * DAY), out = [], at = d => { const t = +new Date(d + 'T23:00'); return t >= wk && t < end ? t : 0; }, ss = all(st).filter(s => s.start >= wk && s.start < end).sort((a, b) => a.start - b.start);
+  if (ss.some(s => s.sets.length)) out.push({ t: ss[0].start, k: 'crew', n: full * .003 * Math.min(30, Object.keys(st.met).length) });   // 小隊只在你有來的那週才出手
+  for (const s of ss) { const bw = weightAt(st, s.start); s.sets.forEach((x, i) => EX[x.ex] && out.push({ t: s.start + i, k: 'lift', n: damage(x, bw), part: EX[x.ex].main })); }
+  for (const [d, f] of Object.entries(st.food)) if (at(d) && f.goal && sum(f.items.map(i => i.p)) >= f.goal) out.push({ t: at(d), k: 'food', n: full * .03 });
+  let n = 0; const fives = () => Math.min(10, Math.floor(n / 5e3)); for (const [d, k] of Object.entries(st.steps).sort()) if (at(d)) { const was = fives(); n += k; if (fives() > was) out.push({ t: at(d) + 1, k: 'walk', n: full * .01 * (fives() - was) }); }
+  return out.sort((a, b) => a.t - b.t);
+}
+const staged = (hit, hp, left) => (left ? Math.min(2, Math.floor(hit / hp * 3)) : 3);   // 血量分三段，每打掉一段掉一次金幣
+// 回傳現在要打的那隻。list 是這週的每一隻，won 是打贏幾隻，no 是第幾隻
 export function boss(st, wk, get = w => week(st, w)) {
   const past = before(wk, 8).map(w => get(w).volume).filter(v => v > 0).slice(0, 4);   // 最近 4 個有練的週，停練不會被懲罰
-  const full = past.length ? Math.max(1500, round(sum(past) / past.length * (wk < NEW ? 1.05 : 1.15), 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, w = get(wk), foe = FOES[Math.floor(wk / (7 * DAY)) % FOES.length];
-  const by = { lift: w.volume, weak: w.kg[foe.weak] / 2, food: hp * .03 * w.protein, walk: hp * .01 * Math.min(10, Math.floor(w.steps / 5e3)), crew: w.volume ? hp * .003 * Math.min(30, Object.keys(st.met).length) : 0 };   // 小隊只在你有來的那週才出手
+  const full = past.length ? Math.max(1500, round(sum(past) / past.length * (wk < CHAIN ? 1.05 : 1.15), 100)) : 3000, hp = st.easy[wk] ? full / 2 : full;
+  if (wk >= CHAIN) {
+    const list = lineup(wk).map((f, i) => ({ ...f, hp: round(hp * LINK[i], 10), hit: 0, by: { lift: 0, weak: 0, food: 0, walk: 0, crew: 0 } })); let i = 0;
+    for (const b of blows(st, wk, hp)) for (let n = b.n; n > 0 && list[i];) { const f = list[i], x = b.k === 'lift' && b.part === f.weak ? 1.5 : 1, use = Math.min(n, (f.hp - f.hit) / x); f.by[b.k] += use; if (x > 1) f.by.weak += use / 2; f.hit += use * x; n -= use; if (f.hp - f.hit < .5) { f.hit = f.hp; i++; } }
+    for (const f of list) { for (const k in f.by) f.by[k] = Math.round(f.by[k]); f.hit = Math.round(f.hit); f.left = f.hp - f.hit; f.stage = staged(f.hit, f.hp, f.left); }
+    const no = Math.min(i, list.length - 1); return { ...list[no], list, won: i, no: no + 1, first: !past.length };
+  }
+  const w = get(wk), foe = FOES[Math.floor(wk / (7 * DAY)) % 12];
+  const by = { lift: w.volume, weak: w.kg[foe.weak] / 2, food: hp * .03 * w.protein, walk: hp * .01 * Math.min(10, Math.floor(w.steps / 5e3)), crew: w.volume ? hp * .003 * Math.min(30, Object.keys(st.met).length) : 0 };
   for (const k in by) by[k] = Math.round(by[k]); const hit = sum(Object.values(by)), left = Math.max(0, Math.round(hp - hit));
-  return { ...foe, hp, left, hit, by, first: !past.length, stage: left ? Math.min(2, Math.floor(hit / hp * 3)) : 3 };   // stage：血量分三段，每打掉一段掉一次金幣
+  const b = { ...foe, hp, left, hit, by, stage: staged(hit, hp, left) }; return { ...b, list: [b], won: left ? 0 : 1, no: 1, first: !past.length };
+}
+// 世界魔王：所有登入的人一起打，每週一隻，打滿三階段。比有沒有來、有沒有吃好和走路，不比重量，一個人一週最多 100 下
+export const SWING = { day: 12, food: 4, walk: 2 };
+export const swing = (st, wk, w = week(st, wk)) => Math.min(100, Math.min(5, w.visits) * SWING.day + w.protein * SWING.food + Math.min(6, Math.floor(w.steps / 7e3)) * SWING.walk);
+export const LEAST = 10;   // 至少打 10 下才分得到寶箱
+// now、was 是資料庫裡這週和上週的 {n 總共幾下, who 幾個人}。血量照上週的人數算，人多人少都打得完
+export function worldBoss(wk, now, was) {
+  const hp = 30 * Math.max(1, was?.who || 0), n = now?.n || 0, lv = Math.min(3, Math.floor(n / hp)), hit = lv > 2 ? hp : n - lv * hp;
+  return { ...WORLDS[((Math.round((+new Date(wk + 'T00:00') - CHAIN) / (7 * DAY)) - 1) % WORLDS.length + WORLDS.length) % WORLDS.length], hp, hit, left: hp - hit, n, lv, who: now?.who || 0, stage: staged(hit, hp, hp - hit) };
 }
 export function quests(st, wk, get = x => week(st, x)) {
   const w = get(wk), past = before(wk, 4).map(get), parts = ['legs', 'back', 'chest', 'shoulder', 'core', 'arms'];
@@ -299,8 +329,6 @@ function deeds(st) {
   for (const [d, f] of Object.entries(st.food)) { const k = `${d}|tree`; if ((goal && intake(f.items).p >= goal) || (f.items.length && (k in at || k in into))) by[k] = 1; }
   return by;
 }
-// 買的加抽到的，全部東西的代號。松鼠鎮的裝飾（deco）跟房子一樣佔一塊地，地號也記在 town.at，前面加 deco|
-export const mine = st => new Set([...Object.keys(st.own), ...Object.values(st.draw).flatMap(b => Object.values(b))]);
 export const decos = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'deco').map(id => ({ k: `deco|${id}`, deco: id, at: st.town.at[`deco|${id}`] }));
 export const lands = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'land');
 export function town(st) {
@@ -649,6 +677,13 @@ export function readProduct(d) {
   const p = d?.product, u = p?.nutriments, per = u && [amount(u['energy-kcal_100g'], 950), amount(u.proteins_100g, 100), amount(u.fat_100g, 100) ?? 0, amount(u.carbohydrates_100g, 100) ?? 0];
   return per && per[0] != null && per[1] != null ? { name: String(p.product_name_zh || p.product_name || '這個商品').slice(0, 16), per } : null;
 }
+// 剪貼簿、捷徑傳來的文字裡找步數：1,234、1234 步、8.4 之類的小數不算
+export const readSteps = text => { const n = String(text).replace(/(\d),(?=\d{3})/g, '$1').match(/(?<![\d.])\d{2,6}(?![\d.])/g)?.map(Number).filter(x => x >= 10 && x <= 2e5); return n?.length ? Math.max(...n) : 0; };
+// 健康 App 截圖的每日步數：只收最近 60 天、合理的數字，同一天只留一筆，新的排前面
+export function readDays(text, now = Date.now()) {
+  const lo = ymd(now - 60 * DAY), hi = ymd(now), by = {}; for (const r of JSON.parse(text)) { const n = Math.round(+r?.n); if (/^\d{4}-\d\d-\d\d$/.test(r?.date) && r.date >= lo && r.date <= hi && n >= 1 && n <= 2e5) by[r.date] = n; }
+  return Object.entries(by).sort().reverse().slice(0, 14).map(([d, n]) => ({ d, n }));
+}
 export function readMeal(text) {
   return JSON.parse(text).slice(0, 12).map(x => ({ name: String(x.name || '').slice(0, 16), g: amount(x.grams, 3000), k: amount(x.kcal, 5000), p: amount(x.protein, 300), f: amount(x.fat, 500) ?? 0, c: amount(x.carbs, 1000) ?? 0 })).filter(x => x.name && x.k != null && x.p != null);
 }
@@ -802,7 +837,10 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
-  for (const who of ['me', 'pet']) st.wear[who] = { ...readWear(packWear(Object(d.wear?.[who]))), ...Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => v === '' && /^[a-z]{2,8}$/.test(k))) };
+  for (const who of ['me', 'pet']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v))));
+  for (const [k, v] of Object.entries(d.chest || {})) if (/^[btw]\d{6}\d?$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
+  for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
+  for (const [k, v] of Object.entries(d.world || {})) if (DAYS_.test(k) && n(v, 0, 3) != null) st.world[k] = Math.round(v);
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
   st.inbody = (d.inbody || []).map(i => ({ date: s(i.date, 10), ...Object.fromEntries(Object.entries(BODY).map(([k, [, , lo, hi]]) => [k, n(i[k], lo, hi)])) })).filter(i => /^\d{4}-\d\d-\d\d$/.test(i.date) && i.kg).sort((a, b) => a.date.localeCompare(b.date));

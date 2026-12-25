@@ -3,7 +3,8 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { Face } from './doll.js';
 import { dayText } from './log.js';
-import { mine as owned } from './core.js';
+import { mine as owned } from './prize.js';
+import { how } from './shop.js';
 import { S as SIZE, SETS, STICKERS, sticker } from './stickers.js';
 import * as S from './social.js';
 import * as T from './town.js';
@@ -12,8 +13,8 @@ import { Art, Icon, Sheet, vibrate } from './ui.js';
 export const Sticker = ({ id, d, size = 120 }) => html`<span class="stk" style=${`width:${size}px`}><${Art} w=${SIZE} h=${SIZE} every=${1e9} deps=${[id, JSON.stringify([d.who, d.wear, d.g])]} label=${`貼圖：${STICKERS[id].say}`} draw=${x => T.put(x, sticker(id, d, 2), 0, 0)} /></span>`;
 // 貼圖盤：上面一排是哪一套，沒有的那套點了會說怎麼拿
 export function Tray({ st, d, say, onPick }) {
-  const [set, setSet] = useState('base'), own = owned(st), has = k => k === 'base' || own.has(k), hint = { stwin: '冬夜松果賞抽得到', stluck: '新春松果賞抽得到', stboss: '一起打贏世界魔王會掉' };
-  return html`<div class="tray"><div class="chips one">${Object.entries(SETS).map(([k, [name]]) => html`<button type="button" class="chip" aria-pressed=${set === k} onClick=${() => (has(k) ? setSet(k) : say(`「${name}」還沒有：${hint[k] || '商店的「貼圖」買得到'}`))}>${name}${has(k) ? '' : html` <small>未擁有</small>`}</button>`)}</div>
+  const [set, setSet] = useState('base'), own = owned(st), has = k => k === 'base' || own.has(k);
+  return html`<div class="tray"><div class="chips one">${Object.entries(SETS).map(([k, [name]]) => html`<button type="button" class="chip" aria-pressed=${set === k} onClick=${() => (has(k) ? setSet(k) : say(`「${name}」還沒有：${SETS[k][2] ? how({ id: k, limit: SETS[k][2] }) : '商店的「貼圖」買得到。'}`))}>${name}${has(k) ? '' : html` <small>未擁有</small>`}</button>`)}</div>
     <div class="stks">${Object.values(STICKERS).filter(s => s.set === set).map(s => html`<button type="button" key=${s.id} aria-label=${s.say} onClick=${() => onPick(s.id)}><${Sticker} id=${s.id} d=${d} size=${84} /></button>`)}</div></div>`;
 }
 const when = m => { const [d, t] = m.at.split('T'); return `${dayText(d)} ${t}`; };

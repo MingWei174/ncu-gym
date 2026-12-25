@@ -2,32 +2,54 @@
 // 存檔只記「哪一箱的第幾張抽到什麼」：st.draw = { snow2612: { 7: 'g5' } }
 import { intake, ymd } from './core.js';
 
-export const PRICE = 150, GIFT = 3;   // 一張籤幾枚金幣、每次活動一進來先送幾張
-const box = (a, b, c, d, e) => [['A', 40, [a]], ['B', 30, [b]], ['C', 20, c], ['D', 15, d], ['E', 10, [e]], ['F', 0, Array(6).fill('g5')], ['G', 0, Array(14).fill('g2')], ['H', 0, Array(20).fill('c200')], ['I', 0, Array(30).fill('c100')]];
-// runs：每次活動的 [第一天, 最後一天的隔天]。第二次以後就是復刻
-// rows：[賞, 已經有的話換成幾顆鑽石, 獎品清單]。g5 是 5 顆鑽石，c200 是 200 金幣，其他是東西的代號。最後一張撕開的人多拿 last
+export const GIFT = 3, STAMPS = [[10, 'g5'], [20, 's1'], [30, 'g15'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
+const many = (id, n) => Array(n).fill(id);
+// 一箱的內容 [賞, 已經有的話換成幾顆鑽石, 獎品清單]。g5 是 5 顆鑽石，c200 是 200 金幣，s1 是彩虹種子，其他是東西的代號
+// S 是隱藏賞，整箱只有一張。東西有 12 件以上開 60 張，不然 50 張，剩下的格子用金幣補滿
+const box = (a, b, c, d, e, s) => { const n = 3 + c.length + d.length + e.length; return [['A', 40, [a]], ['B', 30, [b]], ['C', 20, c], ['D', 15, d], ['E', 10, e], ['F', 0, ['s1', 's1', ...many('g5', 4)]], ['G', 0, many('g2', 8)], ['H', 0, many('c200', 12)], ['I', 0, many('c100', (n > 11 ? 60 : 50) - n - 26)], ['S', 60, [s]]]; };
+// runs：每次活動的 [第一天, 最後一天的隔天]。第二次以後就是復刻。last：撕走最後一張的人多拿的最後賞
 export const EVENTS = {
-  snow: { name: '冬夜松果賞', say: '雪球帶著一整箱冬天來了', runs: [['2026-12-25', '2027-01-11']], rows: box('puff', 'snowl', ['psnowm', 'pski', 'proll'], ['snowh', 'reind', 'globe', 'frost'], 'snowd'), last: 'g30', ink: '#1F4E86', bg: ['#E4F4FF', '#A9D6F5', '#5E9FD8'], tag: '冬' },
-  lion: { name: '新春松果賞', say: '年糕戴著獅頭來拜年', runs: [['2027-01-29', '2027-02-22']], rows: box('cake', 'lionl', ['pdrum', 'pluck', 'plion'], ['lionh', 'tang', 'crack', 'ruby'], 'liond'), last: 'g30', ink: '#8E1F1A', bg: ['#FFE9C2', '#F7B24A', '#D8402F'], tag: '春' },
-  bloom: { name: '花見松果賞', say: '麻糬在樹下幫你佔好位子', runs: [['2027-03-12', '2027-04-06']], rows: box('mochi', 'bloml', ['ptoss', 'pdango', 'pbloom'], ['sakur', 'yuka', 'fanu', 'sakc'], 'blomd'), last: 'g30', ink: '#8C2F52', bg: ['#FFF0F4', '#FBC6D6', '#EE8CAE'], tag: '花' },
+  snow: { name: '冬夜松果賞', say: '雪球帶著一整箱冬天來了', runs: [['2026-12-25', '2027-01-11'], ['2027-12-28', '2028-01-17']], rows: box('puff', 'snowl', ['psnowm', 'pski', 'proll'], ['snowh', 'reind', 'globe', 'frost'], ['snowd', 'stwin'], 'bcabi'), last: 'tsnow', ink: '#1F4E86', bg: ['#E4F4FF', '#A9D6F5', '#5E9FD8'] },
+  lion: { name: '新春松果賞', say: '年糕戴著獅頭來拜年', runs: [['2027-01-29', '2027-02-22']], rows: box('cake', 'lionl', ['pdrum', 'pluck', 'plion'], ['lionh', 'tang', 'crack', 'ruby'], ['liond', 'stluck'], 'bspar'), last: 'tlion', ink: '#8E1F1A', bg: ['#FFE9C2', '#F7B24A', '#D8402F'] },
+  bloom: { name: '花見松果賞', say: '麻糬在樹下幫你佔好位子', runs: [['2027-03-12', '2027-04-06']], rows: box('mochi', 'bloml', ['ptoss', 'pdango', 'pbloom'], ['sakur', 'yuka', 'fanu', 'sakc'], ['blomd'], 'bthou'), last: 'tdusk', ink: '#8C2F52', bg: ['#FFF0F4', '#FBC6D6', '#EE8CAE'] },
+  tung: { name: '桐花松果賞', say: '整座山都下起白色的雪', runs: [['2027-04-16', '2027-05-09']], rows: box('tungl', 'tungw', ['ptung', 'ptuns'], ['tungh', 'tungt', 'tungu'], ['tungd'], 'btung'), last: 'ttung', ink: '#2F6B3E', bg: ['#F6FBEF', '#CBE5B8', '#7DB56C'] },
+  grad: { name: '畢業松果賞', say: '帽子往上丟，籤往右撕', runs: [['2027-05-14', '2027-06-03']], rows: box('gradl', 'gradw', ['pgrad', 'pgrdd'], ['gradn', 'gradt', 'gradu'], ['gradd', 'stgrad'], 'bgrad'), last: 'tgrad', ink: '#24508E', bg: ['#EAF3FF', '#A9CBF4', '#4C7FC8'] },
+  boat: { name: '端午松果賞', say: '划完這一趟，粽子管飽', runs: [['2027-06-04', '2027-06-20']], rows: box('boatl', 'boatk', ['prow', 'pzong'], ['boath', 'boatt', 'boatu'], ['boatd'], 'bboat'), last: 'tboat', ink: '#14605A', bg: ['#E9F8EE', '#9AD9C2', '#2F9A8E'] },
+  summ: { name: '盛夏松果賞', say: '芒果戴著墨鏡在池邊等你', runs: [['2027-07-02', '2027-07-25']], rows: box('mango', 'summl', ['psurf', 'pmeln', 'pcoco'], ['summh', 'summt', 'summu'], ['summd', 'stsumm'], 'bsumm'), last: 'tsumm', ink: '#0F6E94', bg: ['#FFF6D0', '#8FE0EE', '#2FA9D0'] },
+  qixi: { name: '七夕松果賞', say: '約好一起練，就是我們的鵲橋', runs: [['2027-07-30', '2027-08-15']], rows: box('qixil', 'qixiw', ['pwish', 'prose'], ['qixih', 'qixit', 'qixiu'], ['qixid'], 'bqixi'), last: 'tqixi', ink: '#5A2F9A', bg: ['#F6E9FF', '#C9A9F4', '#6A4FC0'] },
+  term: { name: '開學松果賞', say: '新學期第一堂課：深蹲', runs: [['2027-08-27', '2027-09-10']], rows: box('terml', 'termw', ['pread', 'pclas'], ['termh', 'termt', 'termu'], ['termd'], 'bterm'), last: 'tterm', ink: '#1F4A3A', bg: ['#F4F1E2', '#9CC7AE', '#3E7867'] },
+  moon: { name: '中秋松果賞', say: '小月在月亮上搗麻糬', runs: [['2027-09-11', '2027-09-27']], rows: box('yutu', 'moonl', ['pmoon', 'pbbq', 'pmoch'], ['moonh', 'moont', 'moonu'], ['moond', 'stmoon'], 'bmoon'), last: 'tmoon', ink: '#7A4A12', bg: ['#FFF6DA', '#F6CC7A', '#5E5AA8'] },
+  mapl: { name: '楓紅松果賞', say: '踩著落葉去泡溫泉', runs: [['2027-10-01', '2027-10-17']], rows: box('mapll', 'maplw', ['pleaf', 'ponsn'], ['maplh', 'maplt', 'maplu'], ['mapld'], 'bmapl'), last: 'tging', ink: '#8A3B1E', bg: ['#FFF1D6', '#F6B866', '#D2602F'] },
+  spook: { name: '搗蛋松果賞', say: '南瓜戴著女巫帽來敲門', runs: [['2027-10-22', '2027-11-05']], rows: box('boo', 'spokl', ['pbroo', 'pghos', 'pspel'], ['spokh', 'spokt', 'spoku'], ['spokd', 'stspok'], 'bspok'), last: 'tspok', ink: '#4A2170', bg: ['#F4E6FF', '#B98BE0', '#5A3A92'] },
+  sport: { name: '運動會松果賞', say: '聖火點起來了', runs: [['2027-11-12', '2027-11-28']], rows: box('sporl', 'sporw', ['psprn', 'pmedl'], ['sporh', 'sporv', 'sporu'], ['spord', 'stspor'], 'bspor'), last: 'tspor', ink: '#B8321F', bg: ['#FFF3E4', '#FFB98A', '#D8553A'] },
+  xmas: { name: '聖誕松果賞', say: '薑餅剛出爐，還是熱的', runs: [['2027-12-10', '2027-12-27']], rows: box('ginge', 'xmasl', ['psack', 'pbell', 'picin'], ['xmash', 'xmast', 'xmasu'], ['xmasd'], 'bxmas'), last: 'txmas', ink: '#1F5A44', bg: ['#F2FBF4', '#8FCBA6', '#C4392F'] },
 };
-// 沒有活動的時候也抽得到：每個月換一箱新的
-const PINE = { id: 'pine', name: '每月松果箱', say: '每個月一號換一箱新的', rows: [['A', 0, ['g30']], ['B', 0, ['g10', 'g10']], ['C', 0, ['g5', 'g5', 'g5']], ['D', 0, Array(4).fill('c500')], ['E', 0, Array(8).fill('c200')], ['F', 0, Array(22).fill('c50')]], last: 'g10', ink: '#5B3A1E', bg: ['#FFF3DC', '#F0C98B', '#C98B4A'], tag: '' };
-const run = (id, i) => { const [from, to] = EVENTS[id].runs[i]; return { id, ...EVENTS[id], from, to, again: i > 0, key: id + from.slice(2, 4) + from.slice(5, 7) }; };
-export const pine = (now = Date.now()) => { const d = new Date(now), from = ymd(new Date(d.getFullYear(), d.getMonth(), 1)), to = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 1)); return { ...PINE, from, to, key: 'pine' + from.slice(2, 4) + from.slice(5, 7) }; };
-const RUNS = Object.keys(EVENTS).flatMap(id => EVENTS[id].runs.map((_, i) => run(id, i))).sort((a, b) => a.from.localeCompare(b.from));
+// 已經開始的這一次，張數和價錢照開始那天的，撕到一半不能換規則
+const FIRST = { snow2612: { price: 150, rows: [...EVENTS.snow.rows.slice(0, 5), ['F', 0, many('g5', 6)], ['G', 0, many('g2', 14)], ['H', 0, many('c200', 20)], ['I', 0, many('c100', 28)], EVENTS.snow.rows[9]] } };
+// 沒有活動的時候也抽得到：每個月換一箱，大獎輪流
+const GRAND = ['pirsh', 'dinop', 'arcad', 'clock', 'aquar', 'cryst', 'isle', 'gymtw', 'onsen', 'whale', 'launch', 'wheel'], SKIES = ['bauro', 'bflam', 'bbloo', 'bstor', 'bwarp', 'bsynt'];
+const PINE = { id: 'pine', name: '每月松果箱', say: '每個月一號換一箱新的，大獎也跟著換', ink: '#5B3A1E', bg: ['#FFF3DC', '#F0C98B', '#C98B4A'] };
+const run = (id, i) => { const [from, to] = EVENTS[id].runs[i], key = id + from.slice(2, 4) + from.slice(5, 7); return { id, price: 350, ...EVENTS[id], ...FIRST[key], from, to, again: i > 0, key }; };
+export const pine = (now = Date.now()) => {
+  const d = new Date(now), m = d.getMonth(), from = ymd(new Date(d.getFullYear(), m, 1)), to = ymd(new Date(d.getFullYear(), m + 1, 1)), old = from < '2027';
+  return { ...PINE, from, to, key: 'pine' + from.slice(2, 4) + from.slice(5, 7), ...(old ? { price: 150, last: 'g10', rows: [['A', 0, ['g30']], ['B', 0, ['g10', 'g10']], ['C', 0, many('g5', 3)], ['D', 0, many('c500', 4)], ['E', 0, many('c200', 8)], ['F', 0, many('c50', 22)]] }
+    : { price: 200, last: 'g15', rows: [['A', 40, [GRAND[m]]], ['B', 0, ['g20', 's1']], ['C', 0, many('g5', 3)], ['D', 0, many('c500', 4)], ['E', 0, many('c200', 8)], ['F', 0, many('c80', 21)], ['S', 60, [SKIES[m % 6]]]] }) };
+};
+export const RUNS = Object.keys(EVENTS).flatMap(id => EVENTS[id].runs.map((_, i) => run(id, i))).sort((a, b) => a.from.localeCompare(b.from));
 export const onNow = (now = Date.now()) => RUNS.find(e => e.from <= ymd(now) && ymd(now) < e.to) || null;   // 現在的活動
-export const comingUp = (now = Date.now()) => RUNS.find(e => e.from > ymd(now)) || null;
+export const coming = (now = Date.now()) => RUNS.filter(e => e.from > ymd(now));
 export const size = ev => ev.rows.reduce((n, r) => n + r[2].length, 0);
 export const gradeOf = (ev, id) => ev.rows.find(r => r[2].includes(id))?.[0] || '';
-const boxOf = key => (key.startsWith('pine') ? PINE : EVENTS[key.slice(0, -4)]);
+export const gradeName = gr => ({ S: '隱藏賞', last: '最後賞' }[gr] || (gr ? `${gr} 賞` : ''));
+const boxOf = key => (key.startsWith('pine') ? pine(+new Date(`20${key.slice(4, 6)}-${key.slice(6)}-15T12:00`)) : RUNS.find(e => e.key === key));
 
-// 免費籤從紀錄算：活動期間練一天 2 張、蛋白質吃夠或走滿 6,000 步各 1 張。用完才花金幣；之後又練出新的免費籤，金幣會自己退回來
+// 免費籤從紀錄算：活動期間練一天 1 張；蛋白質吃夠又走滿 6,000 步的那天多 1 張。用完才花金幣；之後又練出新的免費籤，金幣會自己退回來
 export function tickets(st, ev) {
-  const on = d => d >= ev.from && d < ev.to, used = Object.keys(st.draw[ev.key] || {}).length;
-  const days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.entries(st.food).filter(([d, f]) => on(d) && f.goal && intake(f.items).p >= f.goal).length, walked = Object.entries(st.steps).filter(([d, n]) => on(d) && n >= 6e3).length;
-  const free = ev.id === 'pine' ? 1 : GIFT + days * 2 + fed + walked;
-  return { days, fed, walked, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
+  const on = d => d >= ev.from && d < ev.to, used = Object.keys(st.draw[ev.key] || {}).length, walk = Object.keys(st.steps).filter(d => on(d) && st.steps[d] >= 6e3);
+  const days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal), both = fed.filter(d => walk.includes(d)).length;
+  const crate = Object.values(st.chest).filter(v => /^t\d/.test(v) && v.slice(2) === ev.key).reduce((n, v) => n + +v[1], 0);   // 魔王寶箱開到的籤
+  const from = [...(ev.id === 'pine' ? [['每個月送', 1]] : [['活動一開始送', GIFT], ...(ev.from < '2027' ? [[`練一天 2 張（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 張（${fed.length} 天）`, fed.length], [`走滿 6,000 步一天 1 張（${walk.length} 天）`, walk.length]] : [[`練一天 1 張（${days} 天）`, days], [`蛋白質吃夠，而且走滿 6,000 步，一天 1 張（${both} 天）`, both]])]), ['魔王的寶箱開到', crate]];
+  const free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
 }
 // 還在箱子裡的獎
 export function pool(st, ev) { const out = Object.values(st.draw[ev.key] || {}); return ev.rows.map(([g, , ids]) => { const left = ids.filter(id => { const i = out.indexOf(id); if (i < 0) return true; out.splice(i, 1); return false; }); return { g, ids, left }; }); }
@@ -36,17 +58,19 @@ export function tear(st, ev, no, rnd = () => crypto.getRandomValues(new Uint32Ar
   const mine = st.draw[ev.key] ||= {}, left = pool(st, ev).flatMap(r => r.left); if (mine[no] || !left.length || !(no >= 1 && no <= size(ev))) return null;
   return mine[no] = left[Math.floor(rnd() * left.length)];
 }
-// 抽到的東西加起來：東西、金幣、鑽石。復刻又抽到同一件，就照賞別換成鑽石
+// 抽到的東西加起來：東西、金幣、鑽石、彩虹種子。又抽到同一件，就照賞別換成鑽石
 export function drawn(st) {
-  const got = new Set(); let coin = 0, gem = 0;
+  const got = new Set(); let coin = 0, gem = 0, seed = 0;
+  const add = (id, dup = 0) => { const [, k, n] = id.match(/^([gcs])(\d+)$/) || []; k === 'g' ? gem += +n : k === 'c' ? coin += +n : k ? seed += +n : got.has(id) ? gem += dup : got.add(id); };
   for (const key of Object.keys(st.draw).sort((a, b) => a.slice(-4).localeCompare(b.slice(-4)))) {
     const ev = boxOf(key); if (!ev) continue; const ids = Object.values(st.draw[key]);
-    for (const id of [...ids, ...(ids.length >= size(ev) ? [ev.last] : [])]) { const [, k, n] = id.match(/^([gc])(\d+)$/) || []; if (k === 'g') gem += +n; else if (k) coin += +n; else if (got.has(id)) gem += ev.rows.find(r => r[2].includes(id))?.[1] || 0; else got.add(id); }
+    for (const id of ids) add(id, ev.rows.find(r => r[2].includes(id))?.[1]); if (ids.length >= size(ev)) add(ev.last, 60);
+    if (ev.id !== 'pine') for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
   }
-  return { got, coin, gem };
+  for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
+  return { got, coin, gem, seed };
 }
+// 有的東西：買的、抽到的、寶箱開到的
+export const mine = st => new Set([...Object.keys(st.own), ...drawn(st).got]);
 // 花在抽獎的金幣。過期的活動也要算，所以從存檔的箱子反推是哪一次
-export function spent(st) {
-  let n = 0; for (const key of Object.keys(st.draw)) { const from = `20${key.slice(-4, -2)}-${key.slice(-2)}`, ev = key.startsWith('pine') ? pine(+new Date(`${from}-15T12:00`)) : RUNS.find(e => e.key === key); if (ev) n += tickets(st, ev).paid * PRICE; }
-  return n;
-}
+export const spent = st => Object.keys(st.draw).map(boxOf).filter(Boolean).reduce((n, ev) => n + tickets(st, ev).paid * ev.price, 0);

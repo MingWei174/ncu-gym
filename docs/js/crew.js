@@ -2,6 +2,7 @@
 import { G, hill, LOOP, squirrel, wave } from './cast.js';
 import { chain, egg, limb, ready, render, ring } from './figure.js';
 import { CREW } from './life.js';
+import { PROPS, SHELLS } from './props.js';
 import { heart, star5 } from './poses.js';
 import * as T from './town.js';
 
@@ -50,6 +51,7 @@ const PROP = {
   book: m => { const q = G(m, 0, .3, .1, -30); return [...[-1, 1].flatMap(k => [egg(G(q, k * .29, .02, 0, 0, k * -14), [.31, .4, .05], '#7A3B9A', B), egg(G(q, k * .28, .02, .05, 0, k * -14), [.27, .36, .05], '#FFFDF6', B), ...[.18, 0, -.18].map(y => limb(G(q, k * .28, y, .11, 0, k * -14), [-.16, 0, 0], .018, [.16, 0, 0], .018, '#C9C1D6'))])]; },
   knight: (m, p) => [egg(G(m, 0, -.24, 0), [1.06, .8, 1.02], '#A9B2C6', { clip: [0, -1, 0, -.16], gloss: 1.2 }), ring(G(m, 0, -.04, 0), [1.02, .08, .98], GOLD, { gloss: 1 }), ...chain(m, [[0, .5, .1, .1], [0, .86, -.1, .16], [0, .9, -.5, .14], [0, .6, -.8 + .06 * wave(p, 2), .06]], RED, {}, 3)],
   heart: (m, p) => [...heart(G(m, -.24, .4 + .05 * wave(p, 2), 0, 0, 0, 14), .42, '#F2566C'), ...heart(G(m, .32, .52 - .05 * wave(p, 2), -.1, 0, 0, -14), .34, '#FF9AB8')],
+  ...PROPS,
 };
 const ids = Object.keys(CREW), SLIM = { chest: 0, back: 0, legs: .1, shoulder: 0, arms: 0, core: 0 };
 // step：走路；hit：往前撲（打魔王）；不給就站著揮手
@@ -60,11 +62,13 @@ const MOVE = {
 };
 // 頭上的東西放大一點，縮到很小也認得出來：以頭頂為中心，位置和大小一起乘
 const grow = (parts, hat, k) => parts.map(q => { const m = [...q.m]; for (const i of [12, 13, 14]) m[i] = hat[i] + (m[i] - hat[i]) * k; const by = v => v?.map(n => n * k); return { ...q, m, ...(q.k === 2 ? { P: by(q.P), Q: by(q.Q) } : { S: by(q.S) }), ...(q.clip && { clip: [...q.clip.slice(0, 3), q.clip[3] * k] }) }; });
-const HAT = new Set(['wintr', 'knight', 'run']);   // 戴在頭上的，本來就是整顆頭那麼大
-export function drawCrew(ctx, id, x, y, h, { t = 0, act = 'wave', turn = -14, soft = 1, toon } = {}) {
+const HAT = new Set(['wintr', 'knight', 'run', ...SHELLS]);   // 戴在頭上的，本來就是整顆頭那麼大
+export function drawCrew(ctx, id, x, y, h, { t = 0, act = 'wave', turn = -14, soft = 1, toon, gold } = {}) {
   if (!ready()) { ctx.fillStyle = '#C67C3E'; ctx.beginPath(); ctx.arc(x, y - h * .3, h * .24, 0, 7); ctx.fill(); return; }
   const p = ((t % LOOP) + LOOP) % LOOP / LOOP, n = ids.indexOf(id), f = squirrel({ t, g: SLIM, coat: COATS[n % COATS.length], pose: MOVE[act](p) }), hat = G(f.A.head, 0, f.A.hs[1] * .86, 0), T0 = ctx.getTransform(), k = Math.hypot(T0.a, T0.b) * soft, w = h * 1.1, W0 = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
-  ctx.drawImage(render([...f.parts, ...(HAT.has(id) ? PROP[id](hat, p) : grow(PROP[id](hat, p), hat, 1.6))], W0, H, { orb: f.orb, turn, tip: 6, toon, look: 2.95, size: 6.4 }), 0, 0, W0, H, x - w / 2, y - h * (.5 + 2.95 / 6.4), w, h);
+  ctx.drawImage(render([...f.parts, ...(gold ? scarf(f.A, p) : []), ...(HAT.has(id) ? PROP[id](hat, p) : grow(PROP[id](hat, p), hat, 1.6))], W0, H, { orb: f.orb, turn, tip: 6, toon, look: 2.95, size: 6.4 }), 0, 0, W0, H, x - w / 2, y - h * (.5 + 2.95 / 6.4), w, h);
 }
+// 友情滿了：一條會飄的金圍巾
+const scarf = (A, p) => { const m = G(A.head, 0, -A.hs[1] * .92, 0); return [ring(m, [.74, .2, .7], GOLD, { gloss: .9 }), ...chain(m, [[.3, 0, -.6, .16], [.7, -.06 + .1 * wave(p, 2), -1.0, .17], [1.2, -.1 + .2 * wave(p + .2, 2), -1.2, .12]], GOLD, { gloss: .9 }, 3)]; };
 const N = 12;   // 地圖上很小隻，一圈 12 格就夠
-export const crewStill = (id, { h = 40, res = 2, t = 0, act = 'wave', turn = -14 } = {}) => { const n = Math.floor(((t % LOOP) + LOOP) % LOOP / LOOP * N), w = h * 1.1; return T.sprite(`crew-${ready() ? '' : 'flat-'}${id}-${act}-${h}-${n}-${turn}`, w, h, w / 2, h * (.5 + 2.95 / 6.4), res, 'day', () => drawCrew(T.kit.pen(), id, 0, 0, h, { t: n / N * LOOP, act, turn })); };
+export const crewStill = (id, { h = 40, res = 2, t = 0, act = 'wave', turn = -14, gold } = {}) => { const n = Math.floor(((t % LOOP) + LOOP) % LOOP / LOOP * N), w = h * 1.1; return T.sprite(`crew-${ready() ? '' : 'flat-'}${id}${gold ? '-g' : ''}-${act}-${h}-${n}-${turn}`, w, h, w / 2, h * (.5 + 2.95 / 6.4), res, 'day', () => drawCrew(T.kit.pen(), id, 0, 0, h, { t: n / N * LOOP, act, turn, gold })); };

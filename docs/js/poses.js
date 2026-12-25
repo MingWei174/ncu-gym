@@ -1,29 +1,30 @@
 // 姿勢：每個都是「現在轉到第幾成（0 到 1，2.4 秒一圈）」→ 手腳、頭、表情。角度的意思看 cast.js 的 reach
+import { ANTICS } from './antics.js';
 import { G, hill, hue, wave } from './cast.js';
 import { at, chain, egg, limb, mix, pic, ring, spot } from './figure.js';
 
-const I = at(), GOLD = '#FFC94A', PINK = '#F2607D';
+const I = at(), PINK = '#F2607D'; export const GOLD = '#FFC94A';
 // ---------- 旁邊的小東西 ----------
 export const heart = (m, s, c = PINK, o) => [-1, 1].map(k => limb(m, [0, -s * .72, 0], s * .1, [k * s * .42, s * .24, 0], s * .48, c, { S: [1, 1, .62], glow: .3, gloss: .7, ...o }));
 export const star5 = (m, s, c = GOLD, o) => [0, 1, 2, 3, 4].map(i => limb(m, [0, 0, 0], s * .36, [Math.sin(i * 1.2566) * s, Math.cos(i * 1.2566) * s, 0], s * .1, c, { S: [1, 1, .5], glow: .5, ...o }));
 export const spark = (m, s, c = '#FFE7A0') => [0, 90].map(a => egg(G(m, 0, 0, 0, 0, 0, a), [s, s * .2, s * .16], c, { glow: .9 }));
-const note = (m, s, c) => [egg(G(m, 0, 0, 0, 0, 0, 24), [s * .34, s * .25, s * .2], c, { glow: .3 }), limb(m, [s * .3, s * .05, 0], s * .06, [s * .3, s * 1.1, 0], s * .06, c, { glow: .3 }), limb(m, [s * .3, s * 1.1, 0], s * .1, [s * .72, s * .78, 0], s * .06, c, { glow: .3 })];
-const zed = (m, s, c = '#8FB4E8') => [[[-1, 1], [1, 1]], [[1, 1], [-1, -1]], [[-1, -1], [1, -1]]].map(([a, b]) => limb(m, [a[0] * s * .5, a[1] * s * .5, 0], s * .14, [b[0] * s * .5, b[1] * s * .5, 0], s * .14, c, { glow: .5 }));
-const drop = (m, s, c = '#7CC4F0') => [limb(m, [0, -s * .3, 0], s * .34, [0, s * .7, 0], s * .04, c, { gloss: .9, glow: .25 })];
+export const note = (m, s, c) => [egg(G(m, 0, 0, 0, 0, 0, 24), [s * .34, s * .25, s * .2], c, { glow: .3 }), limb(m, [s * .3, s * .05, 0], s * .06, [s * .3, s * 1.1, 0], s * .06, c, { glow: .3 }), limb(m, [s * .3, s * 1.1, 0], s * .1, [s * .72, s * .78, 0], s * .06, c, { glow: .3 })];
+export const zed = (m, s, c = '#8FB4E8') => [[[-1, 1], [1, 1]], [[1, 1], [-1, -1]], [[-1, -1], [1, -1]]].map(([a, b]) => limb(m, [a[0] * s * .5, a[1] * s * .5, 0], s * .14, [b[0] * s * .5, b[1] * s * .5, 0], s * .14, c, { glow: .5 }));
+export const drop = (m, s, c = '#7CC4F0') => [limb(m, [0, -s * .3, 0], s * .34, [0, s * .7, 0], s * .04, c, { gloss: .9, glow: .25 })];
 const acorn = (m, s = 1) => [egg(G(m, 0, -.08 * s, 0), [.24 * s, .32 * s, .24 * s], '#D98B3A', { gloss: .5 }), limb(m, [0, -.32 * s, 0], .08 * s, [0, -.46 * s, 0], .02 * s, '#D98B3A'), egg(G(m, 0, .12 * s, 0), [.28 * s, .16 * s, .28 * s], '#7A4A28'), limb(m, [0, .22 * s, 0], .045 * s, [.05 * s, .38 * s, 0], .04 * s, '#7A4A28')];
 const bone = (m, s = 1, c = '#FBF3E2') => [limb(m, [-.36 * s, 0, 0], .1 * s, [.36 * s, 0, 0], .1 * s, c), ...[-1, 1].flatMap(x => [-1, 1].map(y => egg(G(m, x * .42 * s, y * .12 * s, 0), [.15 * s, .15 * s, .13 * s], c)))];
-const petal = (m, s, c = '#F8B4C8') => egg(m, [s, s * .55, s * .16], c, { glow: .25 });
-const flower = (m, s, c = '#FFFFFF', d = '#F2B632') => [...[0, 1, 2, 3, 4].map(i => egg(G(m, Math.sin(i * 1.2566) * s * .5, Math.cos(i * 1.2566) * s * .5, 0, 0, 0, -i * 72), [s * .3, s * .42, s * .12], c)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d)];
+export const petal = (m, s, c = '#F8B4C8') => egg(m, [s, s * .55, s * .16], c, { glow: .25 });
+export const flower = (m, s, c = '#FFFFFF', d = '#F2B632') => [...[0, 1, 2, 3, 4].map(i => egg(G(m, Math.sin(i * 1.2566) * s * .5, Math.cos(i * 1.2566) * s * .5, 0, 0, 0, -i * 72), [s * .3, s * .42, s * .12], c)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d)];
 export const branch = (m, o = {}) => { const c = '#8A5B34'; return [...chain(m, [[0, -1.0, 0, .07], [.05, -.35, 0, .085], [-.03, .35, 0, .08], [.06, 1.0, 0, .06]], c, {}, 3), limb(m, [0, .4, 0], .05, [.3, .72, .06], .035, c), limb(m, [0, -.1, 0], .045, [-.26, .2, .05], .03, c), ...(o.bloom ? [[.34, .8, .08], [.08, 1.06, .05], [-.3, .28, .08], [.14, .6, .1]].flatMap(([x, y, z], i) => flower(at(...spot(m, [x, y, z])), .2, i % 2 ? '#FFFFFF' : '#F8B4C8')) : [egg(G(m, .36, .8, .08, 0, 0, -40), [.15, .07, .04], '#5FA85A')]), egg(G(m, .06, 1.02, 0), [.055, .02, .055], '#E0BE8C')]; };
 const bowl = m => { const y = '#F3E7A6'; return [egg(m, [.62, .26, .5], y, { e: [.45, .55], clip: [0, 1, 0, .1], gloss: .4 }), ring(G(m, 0, .1, 0), [.55, .06, .43], y, { gloss: .4 }), egg(G(m, 0, .06, 0), [.54, .05, .42], '#8A5B34', { e: [.6, .7] }), ...[[-.26, .12], [.02, -.14], [.26, .1]].map(([a, b], i) => limb(m, [a - .08, .13, b], .06, [a + .1, .13, b + (i - 1) * .1], .06, y, { gloss: .4 })), ...Array.from({ length: 14 }, (_, i) => egg(G(m, Math.sin(i * 2.4) * .44, .1, Math.cos(i * 1.7) * .32), [.045, .035, .045], i % 2 ? '#7A4A28' : '#A06A3C'))]; };
 const phone = m => [egg(m, [.2, .36, .05], '#2E2947', { e: [.25, .25], gloss: .6 }), egg(G(m, 0, 0, -.04), [.16, .3, .03], '#8FD3EE', { e: [.2, .2], glow: .7 })];
 const disk = (m, c) => [egg(m, [.52, .07, .52], c, { gloss: .5 }), ring(m, [.5, .055, .5], mix(c, '#FFFFFF', .3), { gloss: .6 })];
-const above = (f, x, y, z = .3) => { const [a, b, c] = spot(f.A.head, [0, 0, 0]); return at(a + x, b + y, c + z); };   // 頭旁邊，不跟著歪頭
-const rise = (p, n, k) => { const q = (p + k / n) % 1; return [q, hill(q)]; };   // 一個一個往上飄：[飄到幾成, 多明顯]
-const lift = (p, n = 1) => Math.abs(wave(p, n / 2));
+export const above = (f, x, y, z = .3) => { const [a, b, c] = spot(f.A.head, [0, 0, 0]); return at(a + x, b + y, c + z); };   // 頭旁邊，不跟著歪頭
+export const rise = (p, n, k) => { const q = (p + k / n) % 1; return [q, hill(q)]; };   // 一個一個往上飄：[飄到幾成, 多明顯]
+export const lift = (p, n = 1) => Math.abs(wave(p, n / 2));
 
 // ---------- 手腳常用的擺法 ----------
-const HANG = [-66, 40, -56, 26], HIP = [-38, 104, -34, -64], STAND = [-78, 86, -78, 86], PAWS = [-66, 56, -66, 56];
+export const HIP = [-38, 104, -34, -64]; const HANG = [-66, 40, -56, 26], STAND = [-78, 86, -78, 86], PAWS = [-66, 56, -66, 56];
 // [代號, 名稱, 誰的, 價錢（負數是鑽石，0 免費）, 做法]。誰的：me 松鼠、pet 每隻狗、狗的代號就是那隻專屬
 const ROWS = [
   // ---- 松鼠 ----
@@ -96,17 +97,18 @@ const ROWS = [
   ['roll', '滾雪球', 'puff', 0, p => { const s = wave(p, 2); return { lean: 20, z: -.5, R: [-6 + 10 * s, 14, 6, 0], L: [-6 - 10 * s, 14, 6, 0], al: 1.25, nod: 8, eye: 'joy', mouth: 'tongue', wag: 2.4, add: f => { const m = at(0, .92, 1.35, p * 360); return [egg(m, [.95, .93, .93], '#FDFEFF'), ...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4, y = 1 - i / 4.5, r = Math.sqrt(Math.max(0, 1 - y * y)); return egg(G(m, Math.sin(a) * r * .86, y * .84, Math.cos(a) * r * .86), [.2, .2, .2], i % 3 ? '#EAF4FC' : '#FFFFFF'); })]; } }; }, 'snow'],
   ['lion', '舞獅跳', 'cake', 0, p => ({ y: lift(p, 4) * .55, whole: 1, roll: 9 * wave(p, 2), R: [40, 80, 60, 70], L: [40, 80, 60, 70], al: 1.2, tilt: -12 * wave(p, 2), eye: 'star', mouth: 'grin', wag: 3, RF: [.04, 0, 0, 16], LF: [-.04, 0, 0, 16], add: f => [0, 1].map(i => { const a = p * 6.2832 * 2 + i * 3.14; return chain(I, Array.from({ length: 5 }, (_, k) => [Math.sin(a - k * .34) * 1.75, 1.4 + i * .9 + .14 * k, Math.cos(a - k * .34) * 1.1, .07 - k * .012]), i ? '#F7C23C' : '#D93A2F', { glow: .3 }, 3); }).flat() }), 'lion'],
   ['bloom', '花瓣雨', 'mochi', 0, p => ({ R: [30, 70, 66, 50], L: [30, 70, 66, 50], al: 1.15, tilt: 8 * wave(p), nod: 14, eye: 'joy', mouth: 'grin', wag: 2, y: .04 * wave(p, 2), add: f => Array.from({ length: 13 }, (_, i) => { const q = (p + i / 13) % 1, a = i * 2.4 + q; return petal(at(Math.sin(a) * 1.8, 4.7 - q * 4.5, Math.cos(a) * 1.1, i * 40 + q * 500, 0, i * 50), .16, i % 3 ? '#F79BB4' : '#FFFFFF'); }) }), 'bloom'],
+  ...ANTICS,
 ];
-function add3(a, b) { return a.map((v, i) => v + b[i]); }
+export function add3(a, b) { return a.map((v, i) => v + b[i]); }
 export const POSES = Object.fromEntries(ROWS.map(([id, name, who, price, f, limit]) => [id, { id, name, who, price, f, limit }]));
 // 沒選姿勢的時候：松鼠秀肌肉，狗做牠自己的習慣動作
-const OWN = { iron: 'idle', bone: 'sniff', sis: 'pump', egg: 'slow', wood: 'posy', puff: 'hi', cake: 'beg', mochi: 'adore' };
+const OWN = { iron: 'idle', bone: 'sniff', sis: 'pump', egg: 'slow', wood: 'posy', puff: 'hi', cake: 'beg', mochi: 'adore', mango: 'yay', yutu: 'beg', boo: 'hi', ginge: 'adore' };
 export const fits = (id, kind) => !!POSES[id] && (POSES[id].who === kind || (kind !== 'me' && POSES[id].who === 'pet'));   // kind：me 或狗的代號
 export const poseId = (id, kind) => (fits(id, kind) ? id : kind === 'me' ? 'flex' : OWN[kind] || 'idle');
 // 縮圖用：同一頁每張都不一樣。part 是在展示哪個部位，擋住的姿勢就不用
-const HIDE = { top: 'munch shy think chest fly hero stand squat bow beg slow posy down full board dig play coach', neck: 'munch shy think fly hero stand bow beg slow posy down full board dig play howl', back: 'fly stand zen munch', waist: 'munch shy sit tired nap zen fly stand hero slow posy down full', bottom: 'sit tired nap zen fly stand hero', feet: 'hero stand fly down full', wrist: 'fly stand chest shy down full', hat: 'stand fly love', face: 'stand fly' };
+const HIDE = { top: 'munch shy think chest fly hero stand squat bow beg slow posy down full board dig play coach pushup barrel cartw', neck: 'munch shy think fly hero stand bow beg slow posy down full board dig play howl pushup barrel cartw', back: 'fly stand zen munch pushup barrel cartw mwalk', waist: 'munch shy sit tired nap zen fly stand hero slow posy down full pushup barrel deadl', bottom: 'sit tired nap zen fly stand hero pushup barrel', feet: 'hero stand fly down full pushup barrel cartw', wrist: 'fly stand chest shy down full', hat: 'stand fly love cartw barrel', face: 'stand fly cartw barrel' };
 export function pickPose(kind, part, i) {
-  if (part === 'hand') return kind === 'me' ? ['hips', 'peace', 'sit', 'tree', 'jump', 'side', 'kick', 'run', 'hero', 'zen', 'squat', 'cheer', 'tired', 'salute'][i % 14] : ['idle', 'hi', 'yay', 'dash', 'play', 'howl', 'hug', 'guard', 'adore', 'five', 'wet', 'beg', 'doze', 'catch'][i % 14];   // 右手要拿東西，看左手和腳
+  if (part === 'hand') return kind === 'me' ? ['hips', 'peace', 'sit', 'tree', 'jump', 'side', 'kick', 'run', 'hero', 'zen', 'squat', 'cheer', 'tired', 'salute', 'mwalk'][i % 15] : ['idle', 'hi', 'yay', 'dash', 'play', 'howl', 'hug', 'guard', 'adore', 'five', 'wet', 'beg', 'doze', 'catch', 'skate'][i % 15];   // 右手要拿東西，看左手和腳
   const no = `spin ${HIDE[part] || ''}`.split(' '), all = ROWS.filter(([id, , , , , limit]) => fits(id, kind) && !limit && !no.includes(id)).map(r => r[0]);   // 限定的不先給看
   const n = all.length, step = n % 7 ? 7 : n % 5 ? 5 : 11; return all[(i * step + (part?.length || 0)) % n];   // 跳著拿，步伐不能整除總數，不然只會在幾個姿勢裡繞
 }

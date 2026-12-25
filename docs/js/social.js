@@ -2,7 +2,7 @@
 // 朋友看得到的只有 core.js 的 card() 和 live()；整份紀錄登入後才會上傳，而且只有自己讀得到。
 import { FIREBASE, RECAPTCHA } from './config.js';
 import { SYSTEM } from './coach.js';
-import { card, live, readBody, readCard, readChat, readLabel, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish } from './core.js';
+import { card, live, readBody, readCard, readChat, readDays, readLabel, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish, ymd } from './core.js';
 import { EQUIP, LIST, MIX, MUSCLES } from './data.js';
 
 // 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
@@ -82,6 +82,13 @@ export const hear = async id => readChat((await read('friends', id))?.log);
 export const inbox = () => find('friends', 'uids', 'array-contains', me());
 export const putTown = z => F.setDoc(ref('towns', me()), { z, at: F.serverTimestamp() });
 export const seeTown = async uid => (await read('towns', uid))?.z || '';
+// 世界魔王：每週一份總和，底下是每個人自己打了幾下。wks 是這週、上週、上上週，pts 是我這週和上週該有幾下。
+// 比資料庫裡記的多，就把多的補上去（自己的和總和一起寫，才不會對不起來）。上上週已經結束，開著的時候只讀一次
+const over = {};
+export async function world([now, last, old], pts) {
+  const hit = (wk, n) => F.runTransaction(F.db, async t => { const all = ref('world', wk), own = ref('world', wk, 'hits', me()), d = (await t.get(all)).data() || { n: 0, who: 0 }, was = (await t.get(own)).data()?.n || 0; if (n <= was) return d; const sum = { n: d.n + n - was, who: d.who + (was ? 0 : 1) }; t.set(all, sum); t.set(own, { n }); return sum; }), get = (wk, n) => (n > 0 ? hit(wk, n) : read('world', wk));
+  return { [now]: await get(now, pts[0]), [last]: await get(last, pts[1]), [old]: old in over ? over[old] : (over[old] = await read('world', old)) };
+}
 export const clap = uid => change(ref('users', uid), d => ({ cheers: d.cheers.includes(me()) ? d.cheers.filter(u => u !== me()) : [...d.cheers, me()] }), '找不到這位好友');
 
 export const newTeam = (st, name) => withCode(code => F.setDoc(ref('teams', code), { uids: [me()], who: { [me()]: cell(st, name) } }));
@@ -93,12 +100,13 @@ export const reports = async () => (await find('reports', 'at', '>', F.Timestamp
 export const report = (equip, busy) => F.setDoc(ref('reports', `${equip}_${me()}`), { equip, uid: me(), busy, at: F.serverTimestamp() }).catch(e => { throw e.code === 'permission-denied' ? stop('同一種器材一分鐘只能回報一次') : e; });
 
 // 刪除帳號：雲端上跟自己有關的都刪掉，手機裡的訓練紀錄不動
-export async function erase() {
+export async function erase(weeks) {
   const user = F.auth.currentUser, uid = user.uid;
   await F.reauthenticateWithPopup(user, new F.GoogleAuthProvider());   // 刪帳號前 Google 會要求重新登入一次
   const [mine, pairs, teams, mineReports] = await Promise.all([read('users', uid), find('friends', 'uids', 'array-contains', uid), find('teams', 'uids', 'array-contains', uid), find('reports', 'uid', '==', uid)]);
   for (const t of teams) await leaveTeam(t.id);
   await Promise.all(['live', 'saves', 'towns'].map(k => F.deleteDoc(ref(k, uid)).catch(() => {})));   // 規則還沒更新時沒有這兩份，刪不到就算了
+  await Promise.all(weeks.map(wk => F.deleteDoc(ref('world', wk, 'hits', uid)).catch(() => {})));
   const b = F.writeBatch(F.db);
   for (const p of pairs) if (p.state !== 'no' || p.by === uid) b.delete(ref('friends', p.id));
   for (const r of mineReports) b.delete(ref('reports', r.id));
@@ -135,6 +143,7 @@ const see = async (file, px, prompt, shape, read, top = 0) => {
 const names = o => Object.entries(o).map(([k, v]) => `${k}=${v.name || v}`).join('、'), MOVES = () => LIST.filter(e => e.pat || e.equip).map(e => `${e.id}=${e.name}`).join('、');
 export const photo = file => see(file, 1024, MEAL, ({ t, n, rows }) => rows({ name: t, grams: n, kcal: n, protein: n, fat: n, carbs: n }), readMeal);
 export const label = file => see(file, 1600, '這是食品包裝上的營養標示。照標示上的字讀，不要估。size 是「每一份量」幾公克或毫升，count 是「本包裝含」幾份。kcal 熱量（大卡，只寫千焦就除以 4.184）、protein 蛋白質、fat 總脂肪、carbs 總碳水化合物（公克），都讀「每份」那一欄；標示只有「每 100 公克（毫升）」時就讀那一欄，size 填 100、count 填 1。name 是包裝上看得到的品名，看不到就留空。不是營養標示就全部填 0。', ({ t, n, row }) => row({ name: t, size: n, count: n, kcal: n, protein: n, fat: n, carbs: n }), readLabel);
+export const steps = file => see(file, 1280, `這是手機健康 App 的步數截圖。今天是 ${ymd()}。每一天一列：date 是 YYYY-MM-DD，只看得到星期幾或「昨天」就自己換算；n 是那天的步數。只有一個數字、沒有日期，就當成今天。平均值、目標、距離、卡路里都不是步數，不要列。看不到步數就回傳空陣列。`, ({ t, n, rows }) => rows({ date: t, n }), readDays);
 export const machine = file => see(file, 1024, `這是健身房裡的一台器材或訓練用品。equip 從器材清單選最像的一台填代號，都不像就填空字串。moves 從動作清單挑這台能做的，填代號，最多 6 個。part 填主要練的部位代號。name 用台灣健身房常講的中文名稱。照片裡沒有器材就全部留空。\n器材：${names(EQUIP)}\n動作：${MOVES()}\n部位：${names(MUSCLES)}`, ({ t, row, list }) => row({ name: t, equip: t, moves: list, part: t }), readMachine);
 export const menu = file => see(file, 1600, '這是餐廳或攤販的菜單。列出看得到、可以當一餐主食或主菜的品項，最多 30 個，飲料和甜點不用。name 照菜單上的字，price 是價錢（看不到就填 0），再用台灣一般份量估計一份的熱量（大卡）和蛋白質（公克）。不是菜單就回傳空陣列。', ({ t, n, rows }) => rows({ name: t, price: n, kcal: n, protein: n }), readMenu);
 export const body = (file, top) => see(file, 1600, '這是身體數值的紀錄，可能是 InBody 報告，也可能是手寫的表格。一次測量一列；同一張有前測和後測，就分成兩列，最多 4 列。看不清楚或沒寫的填 0，不要猜，也不要用別的數字推算。date 是測量日期，寫「月-日」，紙上有年份才寫「年-月-日」；weight 體重（公斤）；fat 體脂肪率（%）；bmr 基礎代謝率（大卡）；muscle 骨骼肌重（公斤）；rate 骨骼肌率（紙上寫 % 的填這裡，muscle 就填 0）；waist 腰圍、hip 臀圍（公分）；armL、armR 左手和右手彎曲時的手臂圍，沒分彎曲就填寫的那個；thighL、thighR 左腿和右腿的大腿圍。姓名、系級、學號、性別、年齡都不要回。不是身體數值的紀錄就回傳空陣列。', ({ t, n, rows }) => rows({ date: t, weight: n, fat: n, bmr: n, muscle: n, rate: n, waist: n, hip: n, armL: n, armR: n, thighL: n, thighR: n }), readBody, top);

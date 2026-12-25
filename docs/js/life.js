@@ -1,6 +1,7 @@
 // 貼近生活的部分：走路種花、松鼠小隊、日記、松鼠鎮日報。都從紀錄算，存檔只多記步數、日記、哪幾隻已經拔起來
 import { cameIn, DAY, intake, macros, proteinGoal, setText, ymd } from './core.js';
 import { EX } from './data.js';
+import { drawn } from './prize.js';
 
 // ---------- 走路種花：每 1,000 步一朵，一天最多算 30 朵；每 100 朵開出一朵巨大花 ----------
 export const FLOWER = 1000, HUGE = 100;
@@ -18,7 +19,10 @@ export function stepper() {
   return (a, t) => { avg += (a - avg) * .04; const d = a - avg; if (!up && d > 1.1 && t - last > 280) { up = true; last = t; n++; } if (d < .2) up = false; return n; };
 }
 
-// ---------- 松鼠小隊：生活裡做了什麼，就長出那一種 ----------
+// ---------- 松鼠小隊：生活裡做了什麼，就可能開出那一種 ----------
+// 過節限定的日子：[第一天, 最後一天]，農曆的每年要補。那幾天有練才算
+const FEST = { cny: [['2027-02-05', '2027-02-20'], ['2028-01-25', '2028-02-09']], boat: [['2027-06-05', '2027-06-13'], ['2028-05-24', '2028-06-01']], moon: [['2027-09-11', '2027-09-19'], ['2028-09-29', '2028-10-07']] };
+const on = k => ({ f }) => f.dates.some(d => FEST[k].some(([a, b]) => d >= a && d <= b)), each = re => ({ f }) => f.dates.some(d => re.test(d.slice(5)));
 // [代號, 名字, 還沒遇到時的提示, 怎麼遇到的, 條件]。條件拿到 {food: 吃過的名字, f: 整份紀錄的統計}
 const ate = re => ({ food }) => food.some(n => re.test(n));
 const ROWS = [
@@ -63,12 +67,87 @@ const ROWS = [
   ['book', '日記本', '每天睡前寫一點', '寫滿 7 天日記', ({ f }) => f.diary >= 7],
   ['knight', '勇者', '第一次把魔王打倒', '打贏過魔王', ({ f }) => f.boss],
   ['heart', '隊友', '兩個人以上才做得到', '跟隊友一起打贏魔王', ({ f }) => f.team],
+  // 吃的，第二批
+  ['lurou', '滷肉飯', '小碗就有大滿足', '記過滷肉飯或焢肉', ate(/滷肉|魯肉|焢肉|控肉/)],
+  ['oyst', '蚵仔煎', '夜市一定排隊的那攤', '記過蚵仔', ate(/蚵仔/)],
+  ['karaa', '鹹酥雞', '紙袋打開就聞得到九層塔', '記過鹹酥雞或雞排', ate(/鹹酥雞|鹽酥雞|炸雞|雞排|雞塊/)],
+  ['stink', '臭豆腐', '還沒看到就先聞到', '記過臭豆腐', ate(/臭豆腐/)],
+  ['ice', '芒果冰', '夏天的山', '記過冰', ate(/剉冰|刨冰|雪花冰|冰棒|冰淇淋|霜淇淋|芒果冰/)],
+  ['pinec', '鳳梨酥', '出國都會帶一盒', '記過鳳梨酥', ate(/鳳梨酥/)],
+  ['moonc', '月餅', '圓圓的，一年吃一次', '記過月餅或蛋黃酥', ate(/月餅|蛋黃酥|綠豆椪/)],
+  ['zong', '粽子', '綁得很緊，要有耐心', '記過粽子', ate(/粽/)],
+  ['tang', '湯圓', '咬下去會流出來', '記過湯圓或芋圓', ate(/湯圓|元宵|芋圓/)],
+  ['tako', '章魚燒', '柴魚片一直在跳舞', '記過章魚燒', ate(/章魚/)],
+  ['curry', '咖哩', '隔夜更好吃', '記過咖哩', ate(/咖哩/)],
+  ['corn', '玉米', '一排一排啃', '記過玉米', ate(/玉米/)],
+  ['tomat', '番茄', '是水果還是蔬菜', '記過番茄', ate(/番茄|蕃茄/)],
+  ['avoca', '酪梨', '裡面有一顆大籽', '記過酪梨', ate(/酪梨/)],
+  ['nut', '堅果', '松鼠的老本行', '記過堅果或花生', ate(/堅果|花生|杏仁|核桃|腰果|開心果/)],
+  ['choco', '巧克力', '可以掰成很多塊', '記過巧克力', ate(/巧克力|可可/)],
+  ['cake', '蛋糕', '有人生日', '記過蛋糕或布丁', ate(/蛋糕|甜甜圈|泡芙|布丁/)],
+  ['cooki', '餅乾', '屑屑會掉在鍵盤裡', '記過餅乾', ate(/餅乾|曲奇/)],
+  ['oat', '燕麥', '早上泡一碗，中午還不餓', '記過燕麥', ate(/燕麥/)],
+  ['whey', '乳清', '搖一搖就有 20 公克', '記過乳清蛋白', ate(/乳清|高蛋白/)],
+  ['steak', '牛排', '鐵板還在滋滋叫', '記過牛排或牛肉', ate(/牛排|牛肉/)],
+  ['shrim', '蝦子', '燙一下就變紅', '記過蝦子', ate(/蝦/)],
+  ['tea', '熱茶', '無糖的最好', '記過無糖的茶', ate(/綠茶|紅茶|烏龍|青茶|麥茶|抹茶/)],
+  ['danbi', '蛋餅', '要酥皮還是粉漿的', '記過蛋餅', ate(/蛋餅/)],
+  ['wheel', '車輪餅', '紅豆還是奶油', '記過車輪餅或雞蛋糕', ate(/車輪餅|紅豆餅|雞蛋糕|鯛魚燒/)],
+  // 練的，第二批
+  ['armor', '鎧甲', '穿在胸前的', '胸練滿 60 組', ({ f }) => f.part.chest >= 60],
+  ['cape', '披風', '掛在背後的', '背練滿 60 組', ({ f }) => f.part.back >= 60],
+  ['sprin', '彈簧', '踩下去會彈起來', '腿練滿 60 組', ({ f }) => f.part.legs >= 60],
+  ['rock', '石頭', '扛在肩膀上的', '肩練滿 60 組', ({ f }) => f.part.shoulder >= 60],
+  ['mitt', '拳套', '一左一右', '手臂練滿 60 組', ({ f }) => f.part.arms >= 60],
+  ['shell', '龜殼', '縮起來就很硬', '核心練滿 60 組', ({ f }) => f.part.core >= 60],
+  ['timer', '碼表', '滴答滴答，撐住', '棒式撐過 60 秒', ({ f }) => f.hold >= 60],
+  ['medal', '金牌', '比上次的自己更強', '刷新 10 次紀錄', ({ f }) => f.pr >= 10],
+  ['anchr', '船錨', '一百公噸重的東西', '總共舉過 100 公噸', ({ f }) => f.volume >= 1e5],
+  // 走的、玩的，第二批
+  ['boots', '登山鞋', '走到腳底會記得的那一天', '一天走滿 15,000 步', ({ f }) => f.far >= 15e3],
+  ['compa', '指南針', '走遠了也找得到路回來', '累積走 300,000 步', ({ f }) => f.steps >= 3e5],
+  ['tent', '帳篷', '走到要在外面過夜了', '累積走 600,000 步', ({ f }) => f.steps >= 6e5],
+  ['hamme', '鐵鎚', '鎮上在蓋東西', '蓋了 3 座裝飾或大型建築', ({ f }) => f.goods >= 3],
+  ['mailb', '信差', '從別的鎮飛過來的', '去朋友的小鎮玩過', ({ f }) => f.visits],
+  // 過節，那幾天有練才開得出來
+  ['gift', '禮物', '十二月底，樹下多了一個盒子', '聖誕節有練', ({ f }) => f.xmas],
+  ['fwork', '煙火', '倒數結束的那一秒', '跨年那兩天有練', each(/^(12-31|01-01)$/)],
+  ['lionh', '舞獅', '咚咚鏘', '過年有練', on('cny')],
+  ['drago', '龍舟', '大家划同一個節拍', '端午節前後有練', on('boat')],
+  ['rabbt', '玉兔', '在很亮很亮的地方搗東西', '中秋節前後有練', on('moon')],
+  ['pumpk', '南瓜燈', '晚上會笑的那種', '萬聖節前後有練', each(/^10-(2[5-9]|3[01])$/)],
+  ['grad', '畢業生', '六月，帽子飛得很高', '六月有練', each(/^06-/)],
+  // 彩虹種子才開得出來
+  ...[['king', '國王'], ['astro', '太空人'], ['ninja', '忍者'], ['wizar', '魔法師'], ['unico', '獨角獸'], ['robot', '機器人'], ['dino', '恐龍'], ['mushr', '香菇'], ['pirat', '海盜'], ['angel', '天使'], ['ufo', '幽浮']].map(([id, name]) => [id, name, '彩虹種子才開得出來', '種了彩虹種子', () => false, 1]),
 ];
-export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test]) => [id, { id, name, hint, how, test }]));
-// 條件到了會先冒出一株芽，自己點一下拔起來才算入隊（st.met 記哪天拔的）
+export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test, rare]) => [id, { id, name, hint, how, test, rare }]));
+// ---------- 花盆：種子種下去，走路和訓練讓它長大，熟了才拔得起來 ----------
+// 種子從每天的生活來：走滿 walk 步一顆、有練一顆，一開始送 first 顆；彩虹種子從魔王的寶箱來
+// 長大要 grow 步。沒走路也會長：練一天抵 train 步，蛋白質吃夠一天抵 food 步
+export const SEED = { walk: 5000, first: 3, grow: 6000, train: 3000, food: 1000, room: [0, 20, 45], heart: 4e4 };
+const SOWN = '2026-12-25';   // 花盆從這一天開始算；之前拔起來的照舊留著
+const trained = st => new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)));
+const fedDays = st => Object.values(st.food).filter(f => f.goal && intake(f.items).p >= f.goal).length;
+export const power = st => Object.values(st.steps).reduce((a, n) => a + n, 0) + trained(st).size * SEED.train + fedDays(st) * SEED.food;
+export function pots(st) {
+  const all = Object.entries(st.pots), days = [...trained(st)].filter(d => d >= SOWN).length, walks = Object.entries(st.steps).filter(([d, n]) => d >= SOWN && n >= SEED.walk).length, p = power(st), rare = all.filter(([, x]) => x.r).length;
+  const list = all.filter(([, x]) => !x.out).map(([no, x]) => { const part = Math.min(1, Math.max(0, (p - x.base) / SEED.grow)); return { no, ...x, part, left: Math.max(0, Math.ceil(SEED.grow - (p - x.base))), ripe: part >= 1 }; }).sort((a, b) => a.no - b.no);
+  return { list, room: SEED.room.filter(n => Object.keys(st.met).length >= n).length + 2, seeds: Math.max(0, SEED.first + days + walks - (all.length - rare)), rainbow: Math.max(0, drawn(st).seed - rare), days, walks };
+}
+// 種下去就決定裡面是誰，拔的時候才看得到。沒見過的比較容易出現；彩虹種子一定是沒見過的，優先開只有它開得出來的
+export function plant(st, crew, r, rnd = Math.random) {
+  const now = pots(st), busy = new Set(now.list.map(x => x.id)); if (now.list.length >= now.room || (r ? now.rainbow : now.seeds) < 1) return '';
+  const free = crew.all.filter(c => !busy.has(c.id)), rare = free.filter(c => c.rare && !c.met), news = free.filter(c => !c.met && !c.rare), can = free.filter(c => c.can || c.met);
+  const from = r ? (rare.length ? rare : news.length ? news : free) : can.flatMap(c => (c.met ? [c] : [c, c, c, c, c])), id = (from.length ? from : news.slice(0, 5))[Math.floor(rnd() * (from.length || 5))].id;
+  st.pots[Math.max(0, ...Object.keys(st.pots)) + 1] = { id, base: power(st), at: ymd(), ...(r && { r: 1 }) }; return id;
+}
+// 拔起來。第二次遇到同一種，友情多一顆心
+export function pull(st, no, day = ymd()) { const x = st.pots[no]; if (!x || x.out) return null; const again = !!st.met[x.id]; st.pots[no] = { id: x.id, out: day, ...(x.r && { r: 1 }) }; st.met[x.id] ||= day; return { id: x.id, again }; }
+// can：條件到了，種子可能開出牠。hearts：認識之後一起走的路，每 40,000 步一顆，又遇到一次也多一顆，最多四顆
 export function squad(st, f) {
-  const food = [...new Set(Object.values(st.food).flatMap(x => x.items.map(i => i.name)))], all = Object.values(CREW).map(c => ({ ...c, met: st.met[c.id], ripe: !st.met[c.id] && !!c.test({ food, f }) }));
-  return { all, crew: all.filter(c => c.met).sort((a, b) => a.met.localeCompare(b.met)), ripe: all.filter(c => c.ripe) };
+  const food = [...new Set(Object.values(st.food).flatMap(x => x.items.map(i => i.name)))], more = {}; for (const x of Object.values(st.pots)) if (x.out) more[x.id] = (more[x.id] || 0) + 1;
+  const walk = Object.entries(st.steps), all = Object.values(CREW).map(c => { const met = st.met[c.id]; return { ...c, met, can: !met && !!c.test({ food, f }), hearts: met ? Math.min(4, Math.max(0, (more[c.id] || 1) - 1) + Math.floor(walk.reduce((a, [d, n]) => a + (d >= met ? n : 0), 0) / SEED.heart)) : 0 }; }), p = pots(st);
+  return { all, crew: all.filter(c => c.met).sort((a, b) => a.met.localeCompare(b.met)), pots: p, ripe: p.list.filter(x => x.ripe), gold: new Set(all.filter(c => c.hearts > 3).map(c => c.id)) };
 }
 
 // ---------- 日記 ----------
@@ -109,8 +188,8 @@ export function paper(st, r, { boss, name = '果果', now = Date.now() } = {}) {
   // 鎮上：快解鎖的地標、魔王、小隊、連續幾週
   const near = r.feats.filter(x => !x.done && !x.hint && x.n / x.goal > .5).sort((a, b) => b.n / b.goal - a.n / a.goal)[0], city = [];
   if (near) city.push([`「${near.name}」快完成了`, `${near.how}，現在 ${near.n.toLocaleString()}／${near.goal.toLocaleString()}。`, 'feat']);
-  if (boss) city.push(boss.left ? [`${boss.name}還在廣場`, `牠說：「${boss.say}」剩 ${Math.ceil(boss.left / boss.hp * 100)}% 的血。`, 'boss'] : [`${boss.name}已經倒了`, '廣場可以散步了，下週一會有新的來。', 'boss']);
-  if (r.crew.ripe.length) city.push([`路邊冒出 ${r.crew.ripe.length} 株芽`, '好像有松鼠在底下。到散步頁把牠拔起來。', 'crew']);
+  if (boss) city.push(boss.left ? [`${boss.name}還在廣場`, `牠說：「${boss.say}」剩 ${Math.ceil(boss.left / boss.hp * 100)}% 的血。`, 'boss'] : [`${boss.name}已經倒了`, '這週的都打完了，下週一會有新的來。', 'boss']);
+  if (r.crew.ripe.length) city.push([`花盆裡有 ${r.crew.ripe.length} 株長好了`, '葉子一直在抖，好像有人在底下。到散步頁把牠拔起來。', 'crew']);
   if (r.run > 1) city.push([`連續第 ${r.run} 週有練`, r.leave ? `手上還有 ${r.leave} 張請假卡，可以安心休息。` : '再穩穩走下去就好。', 'feat']);
   const [t3, x3, a3] = pick(city.length ? city : [['今天沒有大事', '沒有大事就是好事。', 'feat']], day, 3); out.push({ tag: '鎮上', title: t3, text: x3, art: a3 });
   return out;

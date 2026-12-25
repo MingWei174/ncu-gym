@@ -2,7 +2,8 @@
 import { html } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
-import { FOE, FOES, GIANTS, HALL, MUSCLES } from './data.js';
+import { Chest, Chests } from './chest.js';
+import { FOE, FOES, GIANTS, HALL, MUSCLES, WORLDS } from './data.js';
 import { still } from './doll.js';
 import { drawFoe, foeStill } from './foes.js';
 import { glow, rays, rnd, starry } from './fx.js';
@@ -12,6 +13,7 @@ import * as T from './town.js';
 import { Art, Coin, Gem, Icon } from './ui.js';
 
 export const won = st => new Set(Object.keys(st.wins).map(w => C.teamBoss({}, w).id));   // 跟隊友打贏過的大魔王
+export const worldly = st => new Set(Object.entries(st.world).filter(([, lv]) => lv).map(([w]) => C.worldBoss(w).id));   // 跟大家打贏過的世界魔王
 const hop = x => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI));
 // 一回合 3 秒：小隊和果果輪流出手，東西飛過去打中，魔王再撲過來一次
 export function drawBattle(x, w, h, t, { b, me, pet, crew = [], big }) {
@@ -37,16 +39,35 @@ export function Fight({ b, hit, note, unit = '', go }) {
   return go ? html`<button class="fight" key=${b.id} onClick=${go}>${body}</button>` : html`<div class=${`fight ${hit ? 'hit' : ''}`} key=${hit?.t}>${body}</div>`;
 }
 export const BossCap = ({ st, look, rw }) => { const b = C.boss(st, C.monday(Date.now())); return html`<${Art} w=${460} h=${250} live every=${40} deps=${[b.id, b.left, JSON.stringify(st.wear), rw.crew.crew.length]} label=${`${look.me.name}和小隊在打${b.name}`} draw=${(x, w, h, t) => drawBattle(x, w, h, t, { b, ...look, crew: rw.crew.crew.map(c => c.id).slice(-6) })} />`; };
-const SRC = { lift: ['train', '舉起來的重量', '重量 × 次數'], weak: ['boss', '打中弱點', '弱點部位的傷害多五成'], food: ['food', '蛋白質吃夠', '每天加 3% 血量的傷害'], walk: ['walk', '走路', '每 5,000 步加 1%'], crew: ['friends', '松鼠小隊', '每隻加 0.3%，你有來才會出手'] };
-export function Arena({ st, rw, look, go, soc }) {
-  const wk = C.monday(Date.now()), b = C.boss(st, wk), all = rw.f.foes, days = Math.ceil((C.monday(wk + 7.5 * C.DAY) - Date.now()) / C.DAY), key = C.ymd(wk), team = soc.team, big = team?.uids.length > 1 && C.teamBoss(team.who, key), next = FOES[(FOES.findIndex(f => f.id === b.id) + 1) % FOES.length], beat = won(st);
-  return html`<section><div class="row between"><h2>${b.name}</h2><span class="tag" style=${`--c:${HALL[b.weak][1]}`}>弱點：${MUSCLES[b.weak]}</span></div><p>${b.note}</p><blockquote class="quote foe"><b>${b.name}</b>${b.left ? b.say : '……下週換別人來。'}</blockquote>
-      <${Hp} b=${b} /><p class="num">${b.left ? html`打了 <b>${num(b.hit)}</b>，還剩 <b>${num(b.left)}</b>。還有 ${days} 天。` : html`一共打了 <b>${num(b.hit)}</b>，打贏了。拿到${b.loot}。`}</p>
-      <div class="drops">${[1, 2, 3].map(k => html`<span class=${b.stage >= k ? 'got' : ''}><small>${k < 3 ? `第 ${k} 段` : '打倒'}</small><b><${Coin} size=${17} />${k < 3 ? WAGE.phase : WAGE.boss}${k === 3 ? html`<${Gem} size=${17} />${BONUS.boss}` : ''}</b></span>`)}</div>
-      <button class="btn big" onClick=${() => go('train')}>去練，練${MUSCLES[b.weak]}更痛</button></section>
-    <section><h2>這週的傷害</h2>${Object.entries(SRC).map(([k, [icon, name, how]]) => html`<div class="src" key=${k}><${Icon} n=${icon} size=${22} /><p><b>${name}</b><small>${how}</small></p><b class="num">${num(b.by[k])}</b></div>`)}<p class="soft">${b.first ? '第一週的血量固定 3,000。之後會照你最近四週的平均算。' : `血量是你最近幾週平均訓練量的 ${wk < +new Date(2026, 11, 28) ? '1.05' : '1.15'} 倍${st.easy[wk] ? '，考試週減半' : ''}。`}不用一次打完，練到平常的量，加上吃和走路就會贏。</p></section>
-    <section><h2>隊伍魔王</h2>${big ? html`<${Fight} b=${big} unit=" 擊" note=${`「${big.say}」一人來一天打一下，每人每週最多三下${big.all ? '；全員到齊，多打一下' : '，全員都來過再多一下'}。`} />` : html`<div class="row"><${Foe} id=${C.teamBoss({}, key).id} size=${92} /><p>兩個人以上組隊，才打得到${C.teamBoss({}, key).name}。比有沒有來，不比舉多重。</p></div>`}<button class="btn alt" onClick=${() => go('friends')}>${team ? '看隊伍' : '去組隊'}</button></section>
-    <section><h2>戰利品 <small class="num">${all.size + beat.size}/${FOES.length + GIANTS.length}</small></h2><div class="sights">${[...FOES, ...GIANTS].map(f => { const got = all.has(f.id) || beat.has(f.id); return html`<button key=${f.id} onClick=${() => go('dex', 'foe')}><${Foe} id=${f.id} size=${92} dim=${!got} /><b>${got ? f.name : '？'}</b><small>${got ? f.loot : f.weak ? '還沒打贏' : '隊伍魔王'}</small></button>`; })}</div><p class="soft">每週一換一隻，下週是${next.name}。</p></section>`;
+const SRC = { lift: ['train', '舉起來的重量', '重量 × 次數'], weak: ['boss', '打中弱點', '弱點部位的傷害多五成'], food: ['food', '蛋白質吃夠', '每天多打 3%'], walk: ['walk', '走路', '每 5,000 步多打 1%'], crew: ['friends', '松鼠小隊', '每隻多打 0.3%，你有來才會出手'] };
+const left = wk => { const n = Math.ceil((C.monday(wk + 7.5 * C.DAY) - Date.now()) / C.DAY); return n > 1 ? `還有 ${n} 天` : '今天最後一天'; };
+// 這週的五隻：打倒的、正在打的、還沒輪到的
+const Chain = ({ b }) => html`<ol class="chain">${b.list.map((f, i) => html`<li key=${f.id} class=${!f.left ? 'down' : i + 1 === b.no ? 'on' : ''}><${Foe} id=${f.id} size=${58} dim=${f.left > 0 && i + 1 > b.no} /><small>${!f.left ? '打倒了' : i + 1 === b.no ? `${Math.ceil(f.left / f.hp * 100)}%` : `第 ${i + 1} 隻`}</small></li>`)}</ol>`;
+// 世界魔王：大家的總和、我打了幾下、三個階段
+function World({ st, globe, wks, soc, go }) {
+  const wk = wks[0], b = C.worldBoss(wk, globe?.[wk], globe?.[wks[1]]), mine = C.swing(st, +new Date(wk + 'T00:00')), on = globe && !globe.bad, w = C.week(st, +new Date(wk + 'T00:00'));
+  return html`<section class="world"><${Art} w=${460} h=${250} live every=${40} deps=${[b.id, b.lv]} label=${b.name} draw=${(x, w, h, t) => {
+      const q = x.createLinearGradient(0, 0, 0, h), dark = ['moon', 'grav'].includes(b.id); q.addColorStop(0, b.bg[0]); q.addColorStop(1, b.bg[1]); x.fillStyle = q; x.fillRect(0, 0, w, h); rays(x, w * .5, h * .5, w * .8, 20, t * .05, '#FFFFFF', dark ? .1 : .26);
+      for (let i = 0; i < 26; i++) { const k = (t * (.03 + rnd(i) * .04) + rnd(i + 5)) % 1; starry(x, rnd(i + 9) * w, h * (1 - k), 1.6 + rnd(i) * 3, '#FFFFFF', .6 * hop(k)); }
+      x.fillStyle = 'rgba(20,12,50,.26)'; x.beginPath(); x.ellipse(w / 2, h - 20, 118, 20, 0, 0, 7); x.fill(); drawFoe(x, b.id, w / 2, h - 18, h * 1.1, { t, dead: b.lv > 2, turn: Math.sin(t * .5) * 10, hit: (t / 4 % 1 - .8) / .2 });
+      const n = Math.min(16, 4 + b.who); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * .1, X = w / 2 + Math.cos(a) * 196, Y = h - 22 + Math.sin(a) * 18; if (Math.sin(a) < 0) continue; T.put(x, crewStill(['knight', 'barb', 'mitt', 'armor', 'king', 'ninja'][i % 6], { h: 46, res: 2, t: t + i * .3, act: 'hit', turn: Math.cos(a) > 0 ? -40 : 40 }), X, Y); }
+    }} />
+    <div class="row between wrap"><h2>${b.name}</h2><span class="tag" style="--c:#7A2FC0">世界魔王</span></div><p>${b.note}</p>
+    ${on ? html`<div class="stages">${[1, 2, 3].map(k => html`<span key=${k} class=${b.lv >= k ? 'got' : b.lv === k - 1 ? 'on' : ''}><${Chest} tier=${4} size=${50} dim=${b.lv < k} /><small>第 ${k} 階段</small></span>`)}</div><${Hp} b=${b} unit=" 下" /><p class="num">${b.lv > 2 ? html`三個階段都打完了，一共 <b>${num(b.n)}</b> 下。` : html`第 ${b.lv + 1} 階段還剩 <b>${num(b.left)}</b> 下。`}這週 <b>${b.who}</b> 個人出手，${left(+new Date(wk + 'T00:00'))}。</p>`
+      : soc.mine ? html`<p>${globe?.bad ? '連不上世界魔王。資料庫的安全規則可能還沒更新，或現在沒有網路。' : '正在看大家打到哪裡…'}</p>` : html`<p>所有用健好就瘦的人一起打同一隻。要登入，才知道大家打到哪裡。</p><button class="btn" onClick=${() => go('friends')}>去登入</button>`}
+    <h3>你這週打了 <b class="num">${mine}</b> 下</h3><p class="soft">練一天 ${C.SWING.day} 下（最多 5 天，現在 ${w.visits} 天）、蛋白質吃夠一天 ${C.SWING.food} 下（${w.protein} 天）、每走 7,000 步 ${C.SWING.walk} 下（最多 12 下）。不比重量，一週最多 100 下。${mine < C.LEAST ? `打滿 ${C.LEAST} 下就分得到寶箱。` : '每打完一個階段，你就多一個星光箱。'}</p></section>`;
+}
+export function Arena({ st, up, say, g, rw, look, go, soc, globe, wks }) {
+  const wk = C.monday(Date.now()), b = C.boss(st, wk), all = rw.f.foes, key = C.ymd(wk), team = soc.team, big = team?.uids.length > 1 && C.teamBoss(team.who, key), beat = won(st), every = [...FOES, ...GIANTS, ...WORLDS], got = f => all.has(f.id) || beat.has(f.id) || worldly(st).has(f.id);
+  return html`<section><div class="row between"><h2>${b.name}</h2><span class="tag" style=${`--c:${HALL[b.weak][1]}`}>弱點：${MUSCLES[b.weak]}</span></div><p>${b.note}</p><blockquote class="quote foe"><b>${b.name}</b>${b.left ? b.say : '……你們贏了。下週再來。'}</blockquote>
+      <${Hp} b=${b} /><p class="num">${b.left ? html`打了 <b>${num(b.hit)}</b>，還剩 <b>${num(b.left)}</b>。${left(wk)}。` : '這週的五隻都打倒了。'}</p>
+      ${b.list.length > 1 && html`<${Chain} b=${b} />`}<p class="soft">打倒一隻，下一隻馬上出來，一週最多五隻。每隻掉一個寶箱、${WAGE.link + WAGE.step * 2} 金幣和 ${BONUS.boss} 顆鑽石。</p>
+      <button class="btn big" onClick=${() => go('train')}>${b.left ? `去練，練${MUSCLES[b.weak]}更痛` : '去練'}</button></section>
+    <${Chests} st=${st} up=${up} say=${say} g=${g} />
+    <${World} st=${st} globe=${globe} wks=${wks} soc=${soc} go=${go} />
+    <section><h2>隊伍魔王</h2>${big ? html`<${Fight} b=${big} unit=" 擊" note=${`「${big.say}」一人來一天打一下，每人每週最多三下${big.all ? '；全員到齊，多打一下' : '，全員都來過再多一下'}。`} />` : html`<div class="row"><${Foe} id=${C.teamBoss({}, key).id} size=${92} /><p>兩個人以上組隊，才打得到${C.teamBoss({}, key).name}。比有沒有來，不比舉多重。打贏掉一個金箱。</p></div>`}<button class="btn alt" onClick=${() => go('friends')}>${team ? '看隊伍' : '去組隊'}</button></section>
+    <section><h2>這週的傷害</h2>${Object.entries(SRC).map(([k, [icon, name, how]]) => html`<div class="src" key=${k}><${Icon} n=${icon} size=${22} /><p><b>${name}</b><small>${how}</small></p><b class="num">${num(b.list.reduce((n, f) => n + f.by[k], 0))}</b></div>`)}<p class="soft">${b.first ? '第一週的血量是固定的，之後會照你最近四週的平均算。' : `前三隻的血量加起來，是你最近幾週平均訓練量的 1.15 倍${st.easy[wk] ? '，考試週減半' : ''}。`}照平常的量練，一週大約打倒三隻；多練的那幾天就去打第四、第五隻。</p></section>
+    <section><h2>戰利品 <small class="num">${every.filter(got).length}/${every.length}</small></h2><div class="sights">${every.map(f => html`<button key=${f.id} onClick=${() => go('dex', 'foe')}><${Foe} id=${f.id} size=${92} dim=${!got(f)} /><b>${got(f) ? f.name : '？'}</b><small>${got(f) ? f.loot : f.weak ? '還沒打贏' : GIANTS.includes(f) ? '隊伍魔王' : '世界魔王'}</small></button>`)}</div></section>`;
 }
 // 單獨一隻，圖鑑用
 export const Foe = ({ id, size = 100, dim, live }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${116} h=${112} live=${live} every=${live ? 40 : 1e9} deps=${[id]} label=${dim ? '' : FOE[id].name} draw=${(x, w, h, t) => (live ? drawFoe(x, id, w / 2, h - 8, 112, { t, turn: -14 }) : T.put(x, foeStill(id, { h: 112, turn: -14 }), w / 2, h - 8))} /></span>`;

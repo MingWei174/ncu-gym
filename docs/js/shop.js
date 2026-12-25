@@ -4,14 +4,12 @@ import { backdrop } from './backs.js';
 import { isLand } from './decor.js';
 import { Stage, still } from './doll.js';
 import { GOODS } from './goods.js';
-import { sky } from './grounds.js';
 import { num } from './log.js';
-import { Good, Quote } from './map.js';
+import { Good, Quote, Mini } from './map.js';
 import { fits, pickPose } from './poses.js';
-import { EVENTS, onNow } from './prize.js';
+import { coming, gradeName, gradeOf, onNow } from './prize.js';
 import { buy, goodsOf, owns, WAGE, wear } from './rewards.js';
 import { inSet, S as STK, sticker } from './stickers.js';
-import { THEMES } from './themes.js';
 import * as T from './town.js';
 import { Art, Coin, Gem, Icon, Limit, vibrate } from './ui.js';
 import { breed, dogName, ITEMS, kindOf, outfit, SLOTS } from './wear.js';
@@ -27,15 +25,6 @@ function lockers(x, w, h) {
   x.fillStyle = '#5A2875'; x.beginPath(); x.ellipse(w / 2, h - 17, w * .27, 19, 0, 0, 7); x.fill(); x.fillStyle = '#F6A034'; x.beginPath(); x.ellipse(w / 2, h - 21, w * .27, 19, 0, 0, 7); x.fill(); x.fillStyle = '#FFE9C7'; x.beginPath(); x.ellipse(w / 2, h - 22, w * .245, 16.5, 0, 0, 7); x.fill();
 }
 const TOWN = { deco: '裝飾', land: '大型建築', theme: '主題' };
-// 主題的小樣：三塊地、路、幾棵樹，加上那個主題的天氣
-const TREES = [[.4, .5, 0], [1.5, .4, 2], [3.2, .6, 3], [4.1, 1.2, 1], [.5, 1.6, 5], [1.4, 3.1, 0], [.5, 4, 2], [1.7, 4.2, 4], [-.9, 1.2, 3], [4.9, -.5, 0]];
-function Mini({ id, size, live }) {
-  return html`<${Art} w=${240} h=${168} live=${live} every=${live ? 40 : 120} deps=${[id]} draw=${(x, w, h, t) => T.dressed(id, () => {
-    const tn = THEMES[id].night ? 'night' : 'day', z = .72, at = (a, b) => [w / 2 + (a - b) * T.A * z, 18 + (a + b) * T.A / 2 * z], put = (k, a, b, ox, oy, f, p) => T.put(x, T.sprite(k, a, b, ox, oy, 2, tn, f), ...p, z), blocks = [[-1, 0], [0, -1], [0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => at(i * T.PITCH, j * T.PITCH));
-    x.fillStyle = T.meadow(tn); x.fillRect(0, 0, w, h); for (const q of ['kerb', 'track', 'dash']) for (const p of blocks) put(q, 340, 172, 170, 34, T.road[q], p); for (const [i, p] of blocks.entries()) put(`lawn-lots-${i % 3}`, 206, 108, 103, 5, () => T.lawn('lots', i % 3), p);
-    for (const [a, b, v] of [...TREES].sort((p, q) => p[0] + p[1] - q[0] - q[1])) put(`tree-${v}`, 74, 88, 30, 76, () => T.tree(v), at(a, b)); sky(x, w, h, t, 0, 0, THEMES[id]);
-  })} />`;
-}
 const first = who => (who === 'town' ? 'land' : 'hat');
 // fit：{ who: 誰, slot: 哪個部位, on: 正在試穿哪一件 }，上面的台子和下面的清單一起用
 export function ShopCap({ st, g, rw, fit, setFit }) {
@@ -51,7 +40,7 @@ function Thumb({ who, g, base, slot, v, i }) {
   if (slot === 'stick') return html`<${Art} w=${STK} h=${STK} every=${1e9} deps=${[v, who]} draw=${x => T.put(x, sticker(inSet(v.split('.')[0])[0].id, { who, g, wear: base }, 2), 0, 0)} />`;
   return html`<${Art} w=${100} h=${face ? 100 : 104} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => (face ? T.put(x, still(d, { h: 104, face: tall, turn: -14 }), w / 2, h / 2) : T.put(x, still(d, { h: 124, turn: slot === 'back' ? (who === 'me' ? 40 : -40) : -12, t: slot === 'pose' ? 1.1 : null }), w / 2 - (who === 'me' ? 4 : 0), h - 5))} />`;
 }
-const how = i => { if (i.limit === 'world') return '世界魔王的寶箱會掉。大家一起打贏，有出手的人都有一個。'; const e = EVENTS[i.limit]; if (!e) return '之後的活動抽得到。'; const now = onNow()?.id === i.limit; return `${e.name}的限定獎。${now ? '現在就抽得到。' : '現在沒有活動，之後可能復刻，也可能不會。'}`; };
+export const how = i => { if (i.limit === 'world') return '世界魔王的寶箱會掉。大家一起打贏，有出手的人都有一個。'; const on = onNow()?.id === i.limit, e = on ? onNow() : coming().find(x => x.id === i.limit), what = e?.last === i.id ? '最後賞' : e && gradeName(gradeOf(e, i.id)); return !e ? '這個活動辦過了，之後可能復刻，也可能不會。' : `${on ? '現在的' : `${+e.from.slice(5, 7)} 月 ${+e.from.slice(8)} 日開始的`}${e.name}抽得到，是${what}。`; };
 export function Shop({ st, up, say, g, rw, fit, setFit, go }) {
   const { who, slot, on } = fit, town = who === 'town', kind = !town && kindOf(who, st.wear[who]), list = Object.values(town ? GOODS : ITEMS).filter(i => i.slot === slot && (slot !== 'pose' || fits(i.id.slice(1), kind))), worn = town ? '' : outfit(who, st.wear[who])[slot] || '', now = on || worn, [id, tone = '0'] = now.split('.'), i = goodsOf(id), mine = i && owns(st, id);
   const dog = slot === 'dog', theme = slot === 'theme', stick = slot === 'stick', keep = ['dog', 'pose', 'coat', 'stick'].includes(slot), feat = i?.feat && rw.feats.find(f => f.id === i.feat[0]), set = v => { up(s => { s.theme = v; }); vibrate(15); say(v ? '回到地圖看看' : '換回原本的樣子了'); }, secret = dog && i && !mine && rw.feats.find(f => f.id === id);

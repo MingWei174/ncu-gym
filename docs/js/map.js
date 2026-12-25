@@ -16,6 +16,7 @@ import { dayText, Moves } from './log.js';
 import { DRAW } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
 import { titleOf } from './titles.js';
+import { THEMES } from './themes.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
@@ -359,7 +360,17 @@ function Place({ st, id, look, say, onMove, onClose }) {
 // 果果說的話
 export const Quote = ({ who = '果果', children }) => html`<blockquote class="quote"><b>${who}</b>${children}</blockquote>`;
 // 單獨畫一座裝飾或大型建築。live：會動
+// 主題的小樣：三塊地、路、幾棵樹，加上那個主題的天氣
+const TREES = [[.4, .5, 0], [1.5, .4, 2], [3.2, .6, 3], [4.1, 1.2, 1], [.5, 1.6, 5], [1.4, 3.1, 0], [.5, 4, 2], [1.7, 4.2, 4], [-.9, 1.2, 3], [4.9, -.5, 0]];
+export function Mini({ id, live }) {
+  return html`<${Art} w=${240} h=${168} live=${live} every=${live ? 40 : 120} deps=${[id]} draw=${(x, w, h, t) => T.dressed(id, () => {
+    const tn = THEMES[id].night ? 'night' : 'day', z = .72, at = (a, b) => [w / 2 + (a - b) * T.A * z, 18 + (a + b) * T.A / 2 * z], put = (k, a, b, ox, oy, f, p) => T.put(x, T.sprite(k, a, b, ox, oy, 2, tn, f), ...p, z), blocks = [[-1, 0], [0, -1], [0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => at(i * T.PITCH, j * T.PITCH));
+    x.fillStyle = T.meadow(tn); x.fillRect(0, 0, w, h); for (const q of ['kerb', 'track', 'dash']) for (const p of blocks) put(q, 340, 172, 170, 34, T.road[q], p); for (const [i, p] of blocks.entries()) put(`lawn-lots-${i % 3}`, 206, 108, 103, 5, () => T.lawn('lots', i % 3), p);
+    for (const [a, b, v] of [...TREES].sort((p, q) => p[0] + p[1] - q[0] - q[1])) put(`tree-${v}`, 74, 88, 30, 76, () => T.tree(v), at(a, b)); Ground.sky(x, w, h, t, 0, 0, THEMES[id]);
+  })} />`;
+}
 export function Good({ id, size = 120, live, dim }) {
+  if (GOODS[id].slot === 'theme') return html`<span class=${`good mini ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Mini} id=${id} live=${live} /></span>`;
   const big = isLand(id), w = big ? 250 : 150, h = big ? 310 : 200, ox = w / 2, oy = big ? 196 : 148;
   return html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${w} h=${h} live=${live} every=${live ? 40 : 1e9} deps=${[id]} label=${dim ? '' : GOODS[id].name} draw=${(x, a, b, t) => drawGood(x, id, ox, oy, 1, live ? t : 9.2, 'day', 2)} /></span>`;
 }
