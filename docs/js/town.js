@@ -1,6 +1,7 @@
 // 松鼠鎮的畫：地圖、建築、樹、路上的松鼠。全部用程式畫，沒有圖檔。
 // 等角視角：x 往右下、y 往左下、z 往上（像素）。一塊地是 1 × 1，四塊地一個街廓，街廓之間是跑道。
 
+import { glow, starry } from './fx.js';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const A = 48, ROAD = .62, PITCH = 2 + ROAD;
@@ -66,6 +67,7 @@ const oak = (x, y, s = 1, nuts = 0) => {
 // ---------- 建築：每個部位一種，n 是等級 1 到 5 ----------
 // 地基：越高級越講究，5 級鑲金邊
 const base = n => {
+  if (n > 5) box(.01, .01, .98, .98, -2, 3, '#7A3B9A', '#C9A6E4');   // 第 6 級再墊一層紫色
   if (n > 2) box(.05, .05, .9, .9, 0, 3, n > 4 ? '#F2B632' : '#D8D2E4', n > 4 ? '#FFE39A' : '#ECE8F4');
   if (n > 4) flat(.1, .1, .8, .8, 3.4, '#F4F0FA');
   if (n === 2 || n === 4) for (const [x, y] of [[.1, .92], [.92, .1], [.92, .92]]) bush(x, y, 4.6);
@@ -94,6 +96,7 @@ export const BUILD = {
 export const top = (ctx, part, n, x, y, s, t, tn) => {
   g = ctx; setTone(tn);
   if (part === 'cardio') { g.save(); g.translate(x, y - (34 + n * 6 - 4) * s); g.scale(s, s); g.rotate(t * .9); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); line([[0, 0], [0, -27]], '#C9A27A', 1.7); g.fillStyle = col('#FFFFFF'); g.beginPath(); g.roundRect(1, -28, 8, 20, 2); g.fill(); } oval(0, 0, 3.4, 3.4, '#7A3B9A'); g.restore(); }
+  if (n > 5) { const Y = y - 40 * s; glow(ctx, x, Y, (tn === 'day' ? 46 : 70) * s, '#FFD36B', tn === 'day' ? .32 : .5); for (let i = 0; i < 6; i++) { const k = Math.sin((t * .5 + i / 6) % 1 * Math.PI), a = i * 2.4 + t * .5; starry(ctx, x + Math.cos(a) * 34 * s, Y - 8 * s + Math.sin(a * 1.3) * 34 * s, 5.4 * s * k, '#FFF6D0', k); } }
   if (part === 'arms') { const [a, b] = P(.685, .285, 40 + n * 8); for (let i = 0; i < 3; i++) { const k = (t * .35 + i / 3) % 1; g.fillStyle = `rgba(255,255,255,${.5 * (1 - k)})`; g.beginPath(); g.arc(x + (a + Math.sin(k * 5 + i) * 4) * s, y + (b - A / 2 - k * 30) * s, (3 + k * 6) * s, 0, 7); g.fill(); } }
 };
 
@@ -136,8 +139,11 @@ export function lawn(kind, seed) {
 export const nextLot = () => { flat(.1, .1, .8, .8, 0, '#C9EDB8', 2); g.setLineDash([5, 5]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.4; g.beginPath(); [P(.14, .14), P(.86, .14), P(.86, .86), P(.14, .86)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); };
 export const meadow = tn => { setTone(tn); return col('#84C57C'); };   // 鎮外的草地
 export const lamp = () => { const [a, b] = P(0, 0); oval(a + 3, b, 5, 2.4, SHADE, 2); line([[a, b], [a, b - 30]], '#5A2875', 2.6); oval(a, b - 33, 4.6, 4.6, tone === 'day' ? '#FFF6DC' : '#FFE08A', tone !== 'day'); line([[a - 4, b - 37], [a + 4, b - 37]], '#5A2875', 2.4); };
+// 走路種的花：c 花瓣顏色，v 大小有三種。巨大花是每 100 朵開一朵
+export const bloom = (c, v) => { const h = 6 + v * 1.6, r = 2.1 + v * .35; line([[0, 0], [0, -h]], '#4FA05A', 1.3); oval(-2, -2.4, 2.2, 1.1, '#6CBF6A'); for (let i = 0; i < 5; i++) { const q = i * 1.2566 - 1.57; oval(Math.cos(q) * r, -h + Math.sin(q) * r * .86, r * .74, r * .7, c); } oval(0, -h, r * .56, r * .54, '#FFC93C'); };
+export const giant = c => { oval(4, 1, 17, 6, SHADE, 2); line([[0, 0], [-2, -20], [0, -46]], '#3F9A56', 5); for (const s of [-1, 1]) poly([[0, -12], [s * 17, -24], [s * 22, -17], [s * 9, -9]], s < 0 ? '#5FB169' : '#4FA05A', 2); for (let i = 0; i < 8; i++) { const q = i * .785; oval(Math.cos(q) * 13, -50 + Math.sin(q) * 11.4, 9.4, 8.4, i % 2 ? c : lite(c, .22)); } oval(0, -50, 9, 8, '#FFC93C'); oval(-2.4, -52.4, 3.4, 2.6, '#FFE9A0'); for (const x of [-3, 3.4]) oval(x, -50, 1.1, 1.5, '#7A4A28'); };
 // 招牌：直接用 Logo 的檔案
-export const sign = img => { const w = 118, h = 40, [a, b] = P(0, 0); oval(a + 8, b + 1, w * .5, 7, SHADE, 2); for (const s of [-1, 1]) line([[a + s * w * .34, b], [a + s * w * .34, b - 20]], '#8A5A3A', 5); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - w / 2 - 3, b - 20 - h - 3, w + 6, h + 6, 11); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - w / 2, b - 20 - h, w, h, 8); g.fill(); if (img) { g.globalAlpha = tone === 'night' ? .82 : 1; const H = (w - 14) * 1594 / 5431; g.drawImage(img, a - w / 2 + 7, b - 20 - (h + H) / 2, w - 14, H); g.globalAlpha = 1; } };
+export const sign = img => { const w = 118, h = 40, [a, b] = P(0, 0); oval(a + 8, b + 1, w * .5, 7, SHADE, 2); for (const s of [-1, 1]) line([[a + s * w * .34, b], [a + s * w * .34, b - 20]], '#8A5A3A', 5); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - w / 2 - 3, b - 20 - h - 3, w + 6, h + 6, 11); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - w / 2, b - 20 - h, w, h, 8); g.fill(); if (img) { g.globalAlpha = tone === 'night' ? .82 : 1; const H = (w - 14) * 1498 / 5353; g.drawImage(img, a - w / 2 + 7, b - 20 - (h + H) / 2, w - 14, H); g.globalAlpha = 1; } };
 // 地標預定地的牌子：還沒解鎖的時候先放一塊問號
 export const board = () => { const [a, b] = P(0, 0); oval(a + 6, b + 1, 20, 6, SHADE, 2); for (const s of [-1, 1]) line([[a + s * 13, b], [a + s * 13, b - 16]], '#8A5A3A', 4); g.fillStyle = col('#9A5B2C'); g.beginPath(); g.roundRect(a - 24, b - 48, 48, 36, 7); g.fill(); g.fillStyle = col('#FFF8EA'); g.beginPath(); g.roundRect(a - 20.5, b - 44.5, 41, 29, 5); g.fill(); g.fillStyle = col('#7A3B9A'); g.font = '700 23px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', a, b - 29); };
 // 樹的樣子：高矮、深淺各有幾種

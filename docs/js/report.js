@@ -2,7 +2,7 @@
 import { html, useMemo, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
-import { picture as town } from './map.js';
+import { picture as town, townOf } from './map.js';
 import { MARKS, rewards } from './rewards.js';
 import { DRAW } from './marks.js';
 import { still } from './doll.js';
@@ -14,7 +14,7 @@ const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 async function picture(st, r, title, look, best) {
   const cv = canvas(1080, 1350), x = cv.getContext('2d'), px = canvas(1080, 590), y = px.getContext('2d'), logo = new Image();
-  y.scale(2, 2); town(y, 'share', 540, 295, 2, { list: C.town(st), marks: rewards(st).marks, soon: [], n: 0, word: '健好就瘦', ...look }); x.drawImage(px, 0, 0);
+  y.scale(2, 2); town(y, 'share', 540, 295, 2, { ...townOf(st, rewards(st)), soon: [], n: 0, word: '健好就瘦', ...look }); x.drawImage(px, 0, 0);
   x.fillStyle = '#FFF0D6'; x.fillRect(0, 590, 1080, 760);
   const text = (t, X, Y, size, color = '#2A2140', align = 'left') => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, 1080 - 144); };
   await document.fonts.load('700 60px GoRound', title).catch(() => {});
@@ -29,7 +29,7 @@ async function picture(st, r, title, look, best) {
 }
 
 // 把圖交給使用者：能分享就分享，不行就存檔
-async function give(blob, name, say) {
+export async function give(blob, name, say) {
   const file = new File([blob], name, { type: 'image/png' }), save = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); say('圖片存好了'); };
   navigator.canShare?.({ files: [file] }) ? await navigator.share({ files: [file] }).catch(e => e.name === 'AbortError' || save()) : save();   // 分享被系統擋掉就改成下載
 }

@@ -20,6 +20,12 @@ export function Extra({ st, up, e, kg, add, onAdd, t }) {
 }
 
 // init：{ at: [哪一次, 第幾組] } 改那一組；{ day, ex, start } 記到那一天、那個動作、那一次訓練
+// 每個動作（每台機器）的備註：座椅第幾格、握哪裡。跟著帳號走，換手機也在
+export function Memo({ st, up, id }) {
+  const [edit, setEdit] = useState(false), text = st.notes[id] || '', save = q => { q.preventDefault(); const v = new FormData(q.target).get('t').trim(); up(s => { v ? s.notes[id] = v : delete s.notes[id]; }); setEdit(false); };
+  return edit ? html`<form class="row memo" onSubmit=${save}><input class="in grow" name="t" maxlength="60" defaultValue=${text} aria-label=${`${EX[id].name}的備註`} placeholder="例如：座椅第 4 格、握寬的" autocomplete="off" ref=${el => el?.focus()} /><button class="btn">存</button></form>`
+    : html`<button class=${`memo ${text ? 'on' : ''}`} onClick=${() => setEdit(true)}><${Icon} n="info" size=${17} />${text || '寫備註，例如座椅調第 4 格'}</button>`;
+}
 export function Pad({ st, up, say, crowd, init = {}, onMeal, onTell, onMore, onClose }) {
   const today = C.ymd(), used = useMemo(() => { const n = {}; for (const s of st.sessions) for (const x of s.sets) n[x.ex] = (n[x.ex] || 0) + 1; return n; }, [st.sessions]);
   // 常做的排前面，再來是這間健身房有器材的
@@ -55,7 +61,7 @@ export function Pad({ st, up, say, crowd, init = {}, onMeal, onTell, onMore, onC
     <div class="chips one">${[...new Set([ex, ...pool(part)])].slice(0, 6).map(id => html`<button class="chip" key=${id} aria-pressed=${id === ex} onClick=${() => setEx(id)}>${EX[id].name}</button>`)}<button class="chip" onClick=${() => onMore(setEx)}>其他動作</button></div>
     <div class="screen"><div class="grow1" key=${pop}><${House} part=${part} lv=${here?.lv || 1} size=${74} dim=${!here} /></div>
       <div><div class="nums">${!time && html`${box('kg', e.load === 'bw' ? '加重 kg' : e.load === 'as' ? '輔助 kg' : e.load === 'db' ? '單支 kg' : 'kg')}<i>×</i>`}${box('reps', { sec: '秒', min: '分鐘' }[e.load] || '下')}</div>
-        <${Extra} st=${st} up=${up} e=${e} kg=${+v.kg || 0} add=${v.add} onAdd=${add => put({ add })} t=${+new Date(day + 'T12:00')} />
+        <${Extra} st=${st} up=${up} e=${e} kg=${+v.kg || 0} add=${v.add} onAdd=${add => put({ add })} t=${+new Date(day + 'T12:00')} /><${Memo} key=${ex} st=${st} up=${up} id=${ex} />
         ${mine.length ? html`<div class="mine2" role="group" aria-label=${`${when}做的，點了可以改`}><span>${when}</span>${mine.map(x => html`<button class="set num" key=${x.at.join()} aria-pressed=${at?.join() === x.at.join()} onClick=${() => (at?.join() === x.at.join() ? leave() : edit(x))}>${C.setText(st, x)}</button>`)}</div>` : html`<p class="soft">${hint.last.length ? `上次 ${hint.last.slice(0, 3).map(x => C.setText(st, x)).join('、')}` : `記下去，鎮上就多一棟${nameOf(part)}`}</p>`}
         ${n > 0 && !at && part !== 'cardio' && html`<p class="soft">${when}${MUSCLES[part]} ${n} 組${goal ? `，再 ${goal - n} 組升級` : '，蓋到最高了'}</p>`}</div></div>
     ${ear && html`<p class="note" role="status">在聽了，說「${time ? '30 秒' : '60 公斤 8 下'}」</p>`}

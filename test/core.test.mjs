@@ -105,10 +105,10 @@ test('角色：只練胸就只有胸變大，體脂不影響', () => {
   assert.ok(c.arms > c.legs + .3, 'InBody 部位發達率逐部位對應');
 });
 
-test('魔王血量 = 最近 4 個有練的週平均 ×1.05，停練不懲罰', () => {
+test('魔王血量 = 最近 4 個有練的週平均 ×1.15（改版前 ×1.05），停練不懲罰', () => {
   const v = times(10, () => set('bench', 50, 10)), wk = C.monday(MON + 28 * C.DAY);
   const b = C.boss(st({ sessions: [ses(0, v), ses(7, v)] }), wk);
-  assert.equal(b.hp, 5300); assert.equal(b.left, 5300);
+  assert.equal(b.hp, 5800); assert.equal(b.left, 5800); assert.equal(C.boss(st({ sessions: [ses(0, v)] }), C.monday(MON + 7 * C.DAY)).hp, 5300, '改版前打贏的不能因為血變厚就變成輸');
   assert.equal(C.boss(st(), wk).hp, 3000);
   assert.equal(C.boss(st({ sessions: [ses(0, times(8, () => set('bench', 50, 10)))] }), C.monday(MON)).left, 0);
 });
@@ -183,7 +183,8 @@ test('空堂：避開上課、寒假整天都空、沒資料不亂猜', () => {
 test('隊伍魔王：比出席，每人最多算 3 天，隔週看得到上週結果，一個人不算', () => {
   const wk = '2026-12-14', m = (now, prev = 0, w = wk) => ({ name: 'a', level: 1, wk: w, now, prev });
   assert.equal(C.lastWeek('2026-12-21'), wk);
-  assert.deepEqual(C.teamBoss({ a: m(1), b: m(7), c: m(0) }, wk), { kind: C.teamBoss({}, wk).kind, hp: 6, left: 2, win: false });
+  const t = C.teamBoss({ a: m(1), b: m(7), c: m(0) }, wk); assert.equal(t.id, C.teamBoss({}, wk).id); assert.deepEqual([t.hp, t.left, t.hit, t.all, t.win, t.stage], [6, 2, 4, 0, false, 2]);
+  const all = C.teamBoss({ a: m(1), b: m(1), c: m(1) }, wk); assert.deepEqual([all.hit, all.all], [4, 1], '每個人都來過，多打一下');
   assert.ok(C.teamBoss({ a: m(3), b: m(1) }, wk).win); assert.ok(!C.teamBoss({ a: m(3) }, wk).win);
   assert.ok(C.teamBoss({ a: m(0, 3, '2026-12-21'), b: m(1) }, wk).win, '隊友已經換到下一週，上週的出席還算');
   assert.equal(C.teamBoss({ a: m(3, 3, '2026-11-30') }, wk).left, 2, '太久以前的不算');

@@ -1,21 +1,23 @@
-// 四個比較大的頁面：圖表、衣櫃、成就、跟阿鐵聊天
+// 三個比較大的頁面：圖表、成就和稱號、跟阿鐵聊天
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { answer, ASK, study } from './coach.js';
 import { RECAPTCHA } from './config.js';
 import { drawCap } from './caps.js';
 import * as C from './core.js';
 import { MUSCLES } from './data.js';
-import { drawDoll, Face, Stage, still } from './doll.js';
+import { drawDoll, Face, still } from './doll.js';
 import { ready } from './figure.js';
 import { num, Pager, Switch } from './log.js';
 import { Goal, Sight } from './map.js';
-import { buy, inRegion, MARKS, owns, WAGE, wear } from './rewards.js';
+import { aura } from './fx.js';
+import { inRegion, MARKS } from './rewards.js';
+import { Money } from './shop.js';
 import * as S from './social.js';
 import { chart, KIND } from './stats.js';
 import * as T from './town.js';
-import { Art, Bars, Coin, DEAF, Gem, Icon, listen, SetBars, speak, Trend, vibrate, Voice } from './ui.js';
-import { breed, dogName, ITEMS, outfit, SLOTS } from './wear.js';
-
+import { RANK } from './titles.js';
+import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, speak, Trend, vibrate, Voice } from './ui.js';
+import { breed, dogName, ITEMS } from './wear.js';
 
 // ---------- 圖表 ----------
 export function Charts({ st, go }) {
@@ -35,50 +37,27 @@ export function Charts({ st, go }) {
       <p class="soft">紀錄會一直留著，不會自動刪除。${st.cloud === true && st.online ? '也存在你的帳號裡。' : html`現在只存在這台，<button class="link" onClick=${() => go('more', 'backup')}>存到帳號</button>就不怕換手機。`}</p></section>`;
 }
 
-// ---------- 衣櫃 ----------
-// 更衣室：一排置物櫃和一個圓台
-function lockers(x, w, h) {
-  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#C9B1DE'); g.addColorStop(1, '#EADDF4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  const n = 9, a = w / n; for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? '#8E54AC' : '#9C66B8'; x.beginPath(); x.roundRect(i * a + 2, 26, a - 4, h * .62, 5); x.fill(); x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(i * a + 6, 31, 3, h * .62 - 10); x.fillStyle = '#5A2875'; for (let k = 0; k < 4; k++) x.fillRect(i * a + a * .3, 42 + k * 6, a * .4, 2.4); x.fillStyle = '#F2B632'; x.beginPath(); x.arc(i * a + a - 11, 26 + h * .34, 2.6, 0, 7); x.fill(); }
-  x.fillStyle = '#6FA5CF'; x.fillRect(0, h * .76, w, h * .24); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, h * .76, w, 3);
-  x.fillStyle = '#5A2875'; x.beginPath(); x.ellipse(w / 2, h - 17, w * .27, 19, 0, 0, 7); x.fill(); x.fillStyle = '#F6A034'; x.beginPath(); x.ellipse(w / 2, h - 21, w * .27, 19, 0, 0, 7); x.fill(); x.fillStyle = '#FFE9C7'; x.beginPath(); x.ellipse(w / 2, h - 22, w * .245, 16.5, 0, 0, 7); x.fill();
-}
-const Money = ({ rw }) => html`<span class="money"><${Coin} />${num(rw.coin)}<${Gem} />${rw.gem}</span>`;
-export { Money };
-const Price = ({ i }) => i.gem ? html`<${Gem} size=${16} />${i.gem}` : html`<${Coin} size=${16} />${i.coin}`;
-// fit：{ who: 誰, slot: 哪個部位, on: 正在試穿哪一件 }，上面的台子和下面的清單一起用
-export function ShopCap({ st, g, rw, fit, setFit }) {
-  const w = { ...st.wear[fit.who] }, dog = fit.slot === 'dog'; if (fit.on) { w[ITEMS[fit.on.split('.')[0]].slot] = fit.on; if (dog) delete w.neck; }
-  return html`<${Stage} dolls=${[{ who: fit.who, g, wear: w, act: dog ? 1 : 0 }]} h=${280} back=${lockers} label=${`${fit.who === 'me' ? st.name || '果果' : dogName(w)}的穿搭`} /><${Money} rw=${rw} />
-    <div class="who">${[['me', st.name || '果果'], ['pet', dogName(st.wear.pet)]].map(([k, t]) => html`<button aria-pressed=${fit.who === k} onClick=${e => { e.stopPropagation(); setFit({ who: k, slot: k === 'me' && dog ? 'hat' : fit.slot, on: '' }); }}>${t}</button>`)}</div>`;
-}
-function Thumb({ d, slot }) {
-  const face = slot === 'hat' || slot === 'face';
-  return html`<${Art} w=${100} h=${face ? 100 : 104} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => (face ? T.put(x, still(d, { h: 104, face: 1, turn: -14 }), w / 2, h / 2) : T.put(x, still(d, { h: 128, turn: slot === 'back' ? (d.who === 'me' ? 40 : -40) : -12 }), w / 2 - (d.who === 'me' ? 4 : 0), h - 4))} />`;
-}
-export function Shop({ st, up, say, g, rw, fit, setFit, go }) {
-  const { who, slot, on } = fit, list = Object.values(ITEMS).filter(i => i.slot === slot), worn = outfit(who, st.wear[who])[slot] || '', now = on || worn, [id, tone = '0'] = now.split('.'), i = ITEMS[id], mine = i && owns(st, id);
-  const dog = slot === 'dog', secret = dog && i && !mine && rw.feats.find(f => f.id === id);
-  const look = v => setFit({ ...fit, on: v }), put = () => { up(s => wear(s, who, now)); look(''); vibrate(15); };
-  const pay = () => { const why = buy(structuredClone(st), id); if (why) return say(`${why}。${i.gem ? '達成成就會拿到鑽石' : '練一次、吃夠蛋白質、完成任務都有金幣'}`); if (i.gem && !confirm(dog ? `用 ${i.gem} 顆鑽石請${i.name}來？` : `用 ${i.gem} 顆鑽石買「${i.name}」？`)) return; up(s => { buy(s, id); if (outfit(who, s.wear[who])[slot] !== now) wear(s, who, now); }); look(''); vibrate([20, 40, 60]); say(dog ? `${i.name}來陪你了` : `買到${i.name}了，每個顏色都能換`); };
-  return html`<section class="buy">${i ? html`<div class="row between"><div><b>${i.name}</b><p class="soft">${mine ? (dog ? (worn === now ? '現在陪你的是牠' : '隨時可以換牠來') : worn === now ? '穿著' : '已經有了') : html`<span class="row" style="gap:5px"><${Price} i=${i} /></span>`}</p></div>${mine ? !(worn === now && (dog || now === 'shorts.0')) && html`<button class=${`btn ${worn === now ? 'alt' : ''}`} onClick=${put}>${dog ? '換牠陪你' : worn === now ? '脫下來' : '穿上'}</button>` : html`<button class="btn go" onClick=${pay}>${dog ? '請牠來' : '買下來'}</button>`}</div>${secret && html`<p class="soft">不花鑽石也可以：牠藏在一個隱藏成就裡。提示：${secret.hint}。</p>`}
-      ${i.colors.length > 1 && html`<div class="dots" role="group" aria-label="顏色">${i.colors.map((c, k) => html`<button aria-label=${`顏色 ${k + 1}`} aria-pressed=${+tone === k} style=${`background:linear-gradient(135deg,${c[0]} 55%,${c[1] || c[0]} 55%)`} onClick=${() => look(`${id}.${k}`)}></button>`)}</div>`}` : html`<p class="soft">點一件試穿看看，買了才會扣錢。松鼠和狗共用，買一次都能穿，每個顏色都能換。</p>`}</section>
-    <section><div class="chips">${Object.entries(SLOTS).filter(([k]) => k !== 'dog' || who === 'pet').map(([k, t]) => html`<button class="chip" aria-pressed=${k === slot} onClick=${() => setFit({ who, slot: k, on: '' })}>${t}</button>`)}</div>
-      <div class="rack">${list.map(x => { const v = id === x.id ? now : `${x.id}.0`, has = owns(st, x.id); return html`<button key=${x.id + who} class=${id === x.id ? 'on' : ''} onClick=${() => look(id === x.id && on ? '' : v)}><${Thumb} d=${{ who, g, act: dog ? 1 : 0, wear: { ...(who === 'pet' && { dog: `${breed(st.wear.pet)}.0` }), [slot]: v } }} slot=${slot} /><b>${x.name}</b><small>${has ? (worn.startsWith(x.id + '.') ? (dog ? '陪著你' : '穿著') : '有了') : html`<${Price} i=${x} />`}</small></button>`; })}</div></section>
-    <section><h2>金幣和鑽石怎麼來</h2><p>金幣：練一天 ${WAGE.day}，每組再加 ${WAGE.set}（一天最多算 ${WAGE.cap} 組）；蛋白質吃夠一天 ${WAGE.protein}；完成一個週任務 ${WAGE.quest}；打贏魔王 ${WAGE.boss}；隊伍打贏魔王 ${WAGE.team}。</p><p>鑽石：<button class="link" onClick=${() => go('feats')}>達成成就</button>就有。</p><p class="soft">都是從你的紀錄算出來的，不能用錢買。刪掉紀錄會一起扣回去。</p></section>`;
-}
-
 // ---------- 成就 ----------
-export function Feats({ st, rw, go, say }) {
+export function Feats({ st, up, rw, go, say, look, aim }) {
+  const [tab, setTab] = useState(aim === 'title' ? 'title' : 'feat');
   const secret = rw.feats.filter(f => f.hint), stops = rw.feats.filter(f => f.name.startsWith('環島')), sets = rw.feats.filter(f => f.region), ncu = inRegion('中大'), mine = rw.feats.filter(f => ncu.includes(f.id)), far = rw.feats.filter(f => f.mark && !f.hint && !mine.includes(f) && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark && !f.hint && !f.region), { next } = rw, ref = useRef();
   useEffect(() => { ref.current?.querySelector('.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
   const row = f => html`<div class=${`feat ${f.done ? 'done' : ''}`}><span class="badge" data-lv=${f.lv}>${f.mark ? html`<${Sight} id=${f.id} size=${52} dim=${!f.lv} />` : f.dog ? html`<${Face} d=${{ who: 'pet', wear: { dog: `${f.dog}.0` } }} size=${52} />` : html`<${Icon} n="cup" size=${26} />`}</span><div><div class="row between"><b>${f.name}${f.goals.length > 1 && f.lv ? ` ${'ⅠⅡⅢ'[f.lv - 1]}` : ''}</b><span class="gems">${f.done ? '完成' : html`<${Gem} size=${15} />+${f.gems[f.lv]}`}</span></div><small>${f.how}${f.mark ? `，蓋${MARKS[f.id][0]}` : f.dog ? `，${ITEMS[f.dog].name}就會來` : ''}</small>${!f.done && html`<${Goal} f=${f} />`}</div></div>`;
-  return html`<section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
+  const tabs = html`<div class="seg" role="group" aria-label="看哪一種">${[['feat', '成就'], ['title', `稱號 ${rw.titles.filter(t => t.got).length}/${rw.titles.length}`]].map(([k, t]) => html`<button aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}</button>`)}</div>`;
+  if (tab === 'title') return html`<section>${tabs}<p>比成就難很多，達成就自動拿到。戴上以後，名字旁邊有名牌、腳下有光環，朋友在地圖上和你的頁面都看得到。</p></section><${Titles} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
+  return html`<section>${tabs}<div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
       <div class="route" ref=${ref}>${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
-      <button class="btn alt" onClick=${() => go('shop')}>去衣櫃花掉</button></section>
+      <button class="btn alt" onClick=${() => go('shop')}>去商店花掉</button></section>
     <section><h2>各地收集</h2><p class="soft">一個區域的地標全部蓋好，再多給一次鑽石。</p>${sets.map(row)}</section>
     <section><h2>中大的地標</h2>${mine.map(row)}</section><section><h2>練出來的地標</h2><p class="soft">每個部位、每種習慣各有一座，進度過半就會在地圖上搭鷹架。</p>${far.map(row)}</section><section><h2>其他成就</h2>${rest.map(row)}<p class="soft">達成就自動拿到，不用按領取。</p></section>
     <section><h2>隱藏成就</h2><p class="soft">拿到之前只有提示。</p>${secret.map(f => (f.lv ? row(f) : html`<div class="feat"><span class="badge" data-lv="0"><b>？</b></span><div><b>？？？</b><small>提示：${f.hint}</small></div></div>`))}</section>`;
+}
+// 稱號：每張都是自己的角色站在那個特效裡。還沒拿到的一樣看得到，才知道在拚什麼
+function Titles({ st, up, rw, say, look }) {
+  const put = t => { const off = st.title === t.id; up(s => { s.title = off ? '' : t.id; }); vibrate(20); say(off ? '稱號拿下來了' : `戴上「${t.name}」了`); };
+  return [3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2><div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
+      <${Art} w=${170} h=${190} every=${50} deps=${[t.id, JSON.stringify(st.wear.me)]} label=${`${t.name}的特效`} draw=${(x, w, h, s) => { aura(x, t, w / 2, h - 34, 104, s, 0); T.put(x, still(look.me, { h: 142, res: 2, turn: -12 }), w / 2, h - 34); aura(x, t, w / 2, h - 34, 104, s, 1); }} />
+      <${Plate} t=${t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} /><small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}</div>`)}</div></section>`);
 }
 
 // ---------- 跟阿鐵聊天 ----------

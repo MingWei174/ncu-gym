@@ -1,5 +1,6 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
+import { GOODS } from './goods.js';
+import { FOES, GIANTS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
@@ -15,7 +16,8 @@ export const fresh = () => ({
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
-  town: { at: {}, into: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
+  town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
+  steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '',   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
 
@@ -95,25 +97,31 @@ export const volume = (st, s, real) => { const bw = weightAt(st, s.start); retur
 export const week = (st, wk) => span(st, wk, monday(wk + 7.5 * DAY));
 function span(st, from, end, real) {
   const ss = all(st).filter(s => s.start >= from && s.start < end);
-  const sets = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0]));
-  for (const s of ss) for (const x of s.sets) if (EX[x.ex]) sets[EX[x.ex].main]++;
+  const sets = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), kg = { ...sets };
+  for (const s of ss) { const bw = weightAt(st, s.start); for (const x of s.sets) if (EX[x.ex]) { sets[EX[x.ex].main]++; kg[EX[x.ex].main] += damage(x, bw); } }
   return {
-    sets, visits: new Set(ss.map(s => ymd(s.start))).size, volume: sum(ss.map(s => volume(st, s, real))),
+    sets, kg, steps: sum(Object.entries(st.steps).filter(([d]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end; }).map(x => x[1])), visits: new Set(ss.map(s => ymd(s.start))).size, volume: sum(ss.map(s => volume(st, s, real))),
     protein: Object.entries(st.food).filter(([d, f]) => { const t = +new Date(d + 'T12:00'); return t >= from && t < end && f.goal && sum(f.items.map(i => i.p)) >= f.goal; }).length,
   };
 }
 // 要看很多週的時候，一次把每週都數好，不用每週重翻整份紀錄
 export function weekly(st) {
-  const by = {}, none = () => ({ sets: Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), days: new Set(), visits: 0, volume: 0, protein: 0 }), at = t => (by[monday(t)] ||= none());
-  for (const s of all(st)) { const w = at(s.start); w.visits = w.days.add(ymd(s.start)).size; w.volume += volume(st, s); for (const x of s.sets) if (EX[x.ex]) w.sets[EX[x.ex].main]++; }
+  const by = {}, zeros = () => Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), none = () => ({ sets: zeros(), kg: zeros(), days: new Set(), visits: 0, volume: 0, protein: 0, steps: 0 }), at = t => (by[monday(t)] ||= none());
+  for (const s of all(st)) { const w = at(s.start); w.visits = w.days.add(ymd(s.start)).size; w.volume += volume(st, s); const bw = weightAt(st, s.start); for (const x of s.sets) if (EX[x.ex]) { w.sets[EX[x.ex].main]++; w.kg[EX[x.ex].main] += damage(x, bw); } }
   for (const [d, f] of Object.entries(st.food)) if (f.goal && sum(f.items.map(i => i.p)) >= f.goal) at(d + 'T12:00').protein++;
+  for (const [d, n] of Object.entries(st.steps)) at(d + 'T12:00').steps += n;
   const zero = none(); return wk => by[wk] || zero;
 }
 const before = (wk, n) => Array.from({ length: n }, (_, i) => monday(wk - (i + .5) * 7 * DAY));
+// 每週一隻魔王輪著來。打弱點多五成；蛋白質吃夠、走路、松鼠小隊也會幫忙打
+// 新制的血量多一點；以前的週照舊的血量算，贏過的不會變成沒贏
+const NEW = +new Date(2026, 11, 28);
 export function boss(st, wk, get = w => week(st, w)) {
   const past = before(wk, 8).map(w => get(w).volume).filter(v => v > 0).slice(0, 4);   // 最近 4 個有練的週，停練不會被懲罰
-  const full = past.length ? Math.max(1500, round(sum(past) / past.length * 1.05, 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, hit = get(wk).volume;
-  return { kind: Math.floor(wk / (7 * DAY)) % 4, hp, left: Math.max(0, hp - hit), hit, first: !past.length };
+  const full = past.length ? Math.max(1500, round(sum(past) / past.length * (wk < NEW ? 1.05 : 1.15), 100)) : 3000, hp = st.easy[wk] ? full / 2 : full, w = get(wk), foe = FOES[Math.floor(wk / (7 * DAY)) % FOES.length];
+  const by = { lift: w.volume, weak: w.kg[foe.weak] / 2, food: hp * .03 * w.protein, walk: hp * .01 * Math.min(10, Math.floor(w.steps / 5e3)), crew: w.volume ? hp * .003 * Math.min(30, Object.keys(st.met).length) : 0 };   // 小隊只在你有來的那週才出手
+  for (const k in by) by[k] = Math.round(by[k]); const hit = sum(Object.values(by)), left = Math.max(0, Math.round(hp - hit));
+  return { ...foe, hp, left, hit, by, first: !past.length, stage: left ? Math.min(2, Math.floor(hit / hp * 3)) : 3 };   // stage：血量分三段，每打掉一段掉一次金幣
 }
 export function quests(st, wk, get = x => week(st, x)) {
   const w = get(wk), past = before(wk, 4).map(get), parts = ['legs', 'back', 'chest', 'shoulder', 'core', 'arms'];
@@ -266,7 +274,7 @@ export const brief = sets => { const n = new Map(); for (const x of sets) n.set(
 
 // ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹 ----------
 // 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
-export const TOP = 5;
+export const TOP = 6;   // 第 6 級會發光
 const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
 function deeds(st) {
   const by = {}, goal = proteinGoal(st), { at, into } = st.town;
@@ -275,6 +283,10 @@ function deeds(st) {
   for (const [d, f] of Object.entries(st.food)) { const k = `${d}|tree`; if ((goal && intake(f.items).p >= goal) || (f.items.length && (k in at || k in into))) by[k] = 1; }
   return by;
 }
+// 買的加抽到的，全部東西的代號。松鼠鎮的裝飾（deco）跟房子一樣佔一塊地，地號也記在 town.at，前面加 deco|
+export const mine = st => new Set([...Object.keys(st.own), ...Object.values(st.draw).flatMap(b => Object.values(b))]);
+export const decos = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'deco').map(id => ({ k: `deco|${id}`, deco: id, at: st.town.at[`deco|${id}`] }));
+export const lands = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'land');
 export function town(st) {
   const by = deeds(st), { at, into } = st.town, out = {};
   for (const k in by) {
@@ -287,7 +299,7 @@ export function town(st) {
 // 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
 export function settle(st) {
   st.sessions.sort((a, b) => a.start - b.start);
-  const t = st.town, list = town(st), here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
+  const t = st.town; t.spot ||= {}; const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
   let n = 0;
@@ -496,8 +508,8 @@ export function readCard(d) {
 export const lastWeek = wk => ymd(before(+new Date(wk + 'T12:00'), 1)[0]);
 export const cameIn = (m, wk) => (m.wk === wk ? m.now : lastWeek(m.wk) === wk ? m.prev : 0);
 export function teamBoss(who, wk) {
-  const days = Object.values(who).map(m => Math.min(3, cameIn(m, wk))), hp = days.length * 2, left = Math.max(0, hp - sum(days));
-  return { kind: Math.floor(new Date(wk + 'T12:00') / (7 * DAY)) % 4, hp, left, win: days.length > 1 && !left };
+  const days = Object.values(who).map(m => Math.min(3, cameIn(m, wk))), n = days.length, all = n > 1 && days.every(Boolean) ? 1 : 0, hp = n * 2, hit = sum(days) + all, left = Math.max(0, hp - hit);   // all：每個人都來過，多打一下
+  return { ...GIANTS[Math.floor(new Date(wk + 'T12:00') / (7 * DAY)) % GIANTS.length], hp, left, hit, all, win: n > 1 && !left, stage: left ? Math.min(2, Math.floor(hit / hp * 3)) : 3 };
 }
 // 現場回報：每種器材看最新的一則，30 分鐘後失效
 export function queues(list, now = Date.now()) {
@@ -506,11 +518,13 @@ export function queues(list, now = Date.now()) {
   return Object.values(top).filter(r => r.busy === true).sort((a, b) => b.at - a.at);
 }
 // 上線狀態、最近做的動作、穿搭：每隔幾分鐘更新，所以跟名片分開放。舉多重不寫進去
-const packWear = w => Object.entries(w).filter(([, v]) => v).map(([k, v]) => `${k}:${v}`).join().slice(0, 200);
+// 朋友看得到的樣子：重要的排前面。資料庫一欄最多 200 字，真的全身穿滿放不下時，從最後面整件拿掉，不會切到一半
+const FIRST = ['title', 'show', 'pose', 'coat', 'dog', 'hat', 'face', 'top', 'back', 'hand', 'bottom', 'neck', 'feet'], turnOf = k => (FIRST.indexOf(k) + 1 || 99);
+export const packWear = w => { const s = Object.entries(w).filter(([, v]) => v).sort(([a], [b]) => turnOf(a) - turnOf(b)).map(([k, v]) => `${k}:${v}`).join(); return s.length > 200 ? s.slice(0, 201).replace(/,[^,]*$/, '') : s; };
 const readWear = s => Object.fromEntries(String(s ?? '').split(',').map(x => x.match(/^([a-z]{2,8}):([a-z0-9]{2,12}\.\d)$/)).filter(Boolean).map(m => [m[1], m[2]]));
 export function live(st) {
   const s = all(st).at(-1), x = s?.sets.at(-1);
-  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear(st.wear.me), pet: packWear(st.wear.pet) };
+  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear({ ...st.wear.me, title: st.title && `${st.title}.0`, show: st.show && `${st.show}.0` }), pet: packWear(st.wear.pet) };
 }
 // 三分半內有回報才算在線上（每兩分鐘回報一次）。seen 是伺服器時間，沒有就是他不想讓人看
 export function readLive(d, now = Date.now()) {
@@ -571,6 +585,9 @@ export function macros(st) {
 }
 // 一天吃了多少；舊紀錄只有蛋白質，其他當作沒記
 export const intake = items => Object.fromEntries(['k', 'p', 'f', 'c'].map(x => [x, Math.round(sum(items.map(i => i[x] || 0)))]));
+// 記一餐、改一樣、刪一樣（x 是 null）、換到別天。那天的蛋白質目標在第一次記的時候定下來
+export function eat(st, day, ...items) { const f = (st.food[day] ||= { items: [] }); f.goal ||= proteinGoal(st); f.items.push(...items.map(i => ({ ...i }))); }
+export function fixFood(st, day, at, x, to = day) { const f = st.food[day]; if (!f?.items[at]) return; if (x && to === day) return void (f.items[at] = x); f.items.splice(at, 1); if (!f.items.length) delete st.food[day]; if (x) eat(st, to, x); }
 // 資料庫每列：[名稱, 俗名, 生熟, 大卡, 蛋白質, 脂肪, 碳水]，都是每 100 克
 export function findFood(list, q, n = 12) {
   const k = q.trim().toLowerCase();
@@ -725,10 +742,17 @@ export function readBackup(text) {
   });
   st.tpl = (Array.isArray(d.tpl) ? d.tpl : []).slice(0, 50).map(t => ({ id: /^t\w{1,24}$/.test(t.id) ? t.id : 't0', name: s(t.name, 20) || '我的課表', items: (t.items || []).filter(i => known.has(i.ex)).map(i => ({ ex: i.ex, sets: n(i.sets, 1, 20) || 3 })) })).filter(t => t.items.length);
   st.hush = !!d.hush;
-  const deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
-  for (const [k, v] of Object.entries(d.town?.at || {})) if (deed(k) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
+  const DAYS_ = /^\d{4}-\d\d-\d\d$/, ID = /^[a-z0-9]{2,12}$/, deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
+  for (const [k, v] of Object.entries(d.town?.at || {})) if ((deed(k) || /^deco\|[a-z0-9]{2,12}$/.test(k)) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
   for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
-  for (const id of Object.keys(d.own || {})) if (/^[a-z0-9]{2,12}$/.test(id)) st.own[id] = 1;
+  for (const [id, v] of Object.entries(d.town?.spot || {})) if (ID.test(id) && /^-?\d{1,2},-?\d{1,2}$/.test(v)) st.town.spot[id] = v;
+  for (const [id, v] of Object.entries(d.own || {})) if (ID.test(id)) st.own[id] = n(v, 1, 1e5) || 1;   // 記的是當時付多少；1 是舊版買的
+  for (const [k, v] of Object.entries(d.steps || {})) if (DAYS_.test(k) && n(v, 1, 2e5)) st.steps[k] = Math.round(v);
+  for (const [k, v] of Object.entries(d.diary || {})) if (DAYS_.test(k) && n(v?.mood, 1, 5)) st.diary[k] = { mood: Math.round(v.mood), text: s(v.text, 200) };
+  for (const [id, v] of Object.entries(d.met || {})) if (ID.test(id) && DAYS_.test(v)) st.met[id] = v;
+  for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);
+  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
+  for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   for (const who of ['me', 'pet']) st.wear[who] = { ...readWear(packWear(Object(d.wear?.[who]))), ...Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => v === '' && /^[a-z]{2,8}$/.test(k))) };
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);

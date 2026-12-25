@@ -1,4 +1,4 @@
-// 角色和魔王：全部用程式畫，沒有圖檔。單位是「格」，畫多大都清楚。
+// 平面的松鼠：沒有 WebGL 的裝置才用。全部用程式畫，單位是「格」，畫多大都清楚
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -33,10 +33,8 @@ export class Pix {
   }
 }
 
-export const C = Object.fromEntries(Object.entries({
-  fur: '#C07A40', furD: '#8E5228', cream: '#FAE6C8', ink: '#2A2140', white: '#FFFFFF', blush: '#F0A287', pink: '#EBA48C',
-  beam: '#7A3B9A', beamD: '#5A2875', wall: '#E9E4F1', wallD: '#D5CDE3', floor: '#6C97BA', floorL: '#83ABCB', floorD: '#5A84A6',
-  red: '#E2574C', blue: '#2D6CC0', yellow: '#F2B632', green: '#2F9455', steel: '#A9AFC0', steelD: '#6A7086', black: '#3C3654',
+const C = Object.fromEntries(Object.entries({
+  fur: '#C07A40', furD: '#8E5228', cream: '#FAE6C8', ink: '#2A2140', white: '#FFFFFF', blush: '#F0A287', pink: '#EBA48C', beam: '#7A3B9A', beamD: '#5A2875', wallD: '#D5CDE3', yellow: '#F2B632',
 }).map(([k, v]) => [k, rgb(v)]));
 
 // 平面的松鼠，沒有 WebGL 的裝置才用。g：各部位 0 到 1 的成長程度；t：秒。回傳兩層：後面的尾巴和身體
@@ -89,35 +87,3 @@ function hero(g, t = 0) {
   return [B, P];
 }
 export const drawHero = (ctx, x, y, g, t) => hero(g, t).forEach(l => l.paint(ctx, x, y));
-
-// ---------- 每週魔王：四種懶惰的藉口 ----------
-export const BOSSES = ['懶骨頭', '賴床精', '藉口怪', '手機黏黏怪'];
-export const BOSS = { w: 56, h: 52 };
-export function drawBoss(ctx, x, y, kind, t, hurt = false) {
-  const P = new Pix(), X = 28, b = (1 + Math.sin(t * 2.2)) / 2;
-  const [body, deep] = [['#43B3A8', '#2B7D77'], ['#7C9DE0', '#4B6BB0'], ['#FFFFFF', '#B9AFD0'], ['#4A4663', '#2F2B45']][kind].map(rgb);
-  // 半睜的眼睛，一副懶得動的樣子；被打趴就變成叉叉
-  const eye = (ex, ey, r = 3.6) => { if (hurt) return P.line(`M${ex - 2} ${ey - 2}L${ex + 2} ${ey + 2}M${ex + 2} ${ey - 2}L${ex - 2} ${ey + 2}`, 1.3, C.ink); P.ell(ex, ey, r, r + .5, C.white); P.spot(ex, ey + 1.1, 1.7, C.ink); P.svg(`M${ex - r - .8} ${ey - .5}A${r + .8} ${r + 1.2} 0 0 1 ${ex + r + .8} ${ey - .5}Z`, kind === 2 ? deep : mix(body, deep, .5)); };
-  const mouth = (mx, my) => P.line(hurt ? `M${mx - 3} ${my + 1.4}Q${mx} ${my - 1.6} ${mx + 3} ${my + 1.4}` : `M${mx - 2.6} ${my}Q${mx + .4} ${my + 1.8} ${mx + 3} ${my - .6}`, 1.3, C.ink);
-  if (kind === 0) {   // 懶骨頭沙發
-    P.svg(`M25 ${7 + b}Q31 ${3 + b} 38 ${7 + b}L37 ${12 + b}H27Z`, deep);
-    P.svg(`M31 ${9 + b}C44 ${11 + b} 54 34 54 43C54 50 47 51 28 51C9 51 2 50 2 43C2 34 14 ${13 + b} 31 ${9 + b}Z`, body);
-    P.line(`M29 ${12 + b}C20 ${22 + b} 16 34 16 48M35 ${12 + b}C43 ${22 + b} 45 36 45 48`, .9, deep); eye(23.5, 29 + b); eye(37, 29 + b); mouth(30, 38 + b);
-  }
-  if (kind === 1) {   // 賴床精：枕頭加棉被
-    P.svg(`M8 ${10 + b}Q28 ${5 + b} 48 ${10 + b}Q52 ${20 + b} 47 32H9Q4 ${20 + b} 8 ${10 + b}Z`, C.white); eye(21, 20 + b); eye(35, 20 + b);
-    P.svg(`M3 34Q3 27 10 27H46Q53 27 53 34V44Q53 51 46 51H10Q3 51 3 44Z`, body); P.svg(`M3 35Q3 27 10 27H46Q53 27 53 35Q40 31.6 28 34T3 35Z`, deep);
-    for (const s of [-1, 1]) P.ell(X + s * 12, 30, 4, 3, C.cream); P.line(`M44 ${6 - b}H49L44 ${11 - b}H49M50 ${1 - b}H53.4L50 ${4.4 - b}H53.4`, 1.2, deep);
-  }
-  if (kind === 2) {   // 藉口怪：一個會說話的對話框
-    P.svg(`M14 ${7 + b}H42Q54 ${7 + b} 54 ${19 + b}V${27 + b}Q54 ${38 + b} 42 ${38 + b}H26L12 49L14 ${38 + b}Q2 ${38 + b} 2 ${27 + b}V${19 + b}Q2 ${7 + b} 14 ${7 + b}Z`, body); eye(20, 18 + b); eye(36, 18 + b);
-    P.text = [hurt ? '好啦我去' : '明天再練', X, 31 + b];
-  }
-  if (kind === 3) {   // 手機黏黏怪
-    for (const s of [-1, 1]) { P.limb(X + s * 12, 34, 3, X + s * 21, 44 - b * 2, 3.6, rgb('#5DBB7A')); P.ell(X + s * 22, 47 - b, 4.6, 3.6, rgb('#5DBB7A')); }
-    P.rect(X - 14, 3 + b, 28, 46, body, 6); P.rect(X - 11, 7 + b, 22, 35, rgb('#9AD9F0'), 3); eye(X - 5.2, 21 + b); eye(X + 5.2, 21 + b); mouth(X, 31 + b); P.spot(X, 45.4 + b * .6, 1.6, C.steel); P.ell(X + 12.6, 6 + b, 4.4, 4.4, C.red); P.line(`M${X + 12.6} ${4 + b}V${6.4 + b}M${X + 12.6} ${8.4 + b}V${8.5 + b}`, 1.3, C.white);
-  }
-  if (hurt) for (const s of P.list) if (!s.line) s.col = mix(s.col, C.white, .45);
-  P.paint(ctx, x, y);
-  if (P.text) { ctx.fillStyle = '#5A2875'; ctx.font = '700 9.4px GoRound, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(P.text[0], x + P.text[1], y + P.text[2]); }
-}

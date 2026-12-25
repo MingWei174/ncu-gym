@@ -6,15 +6,15 @@ export const KIND = { month: '月', year: '年', all: '全部' };
 const noon = d => +new Date(d + 'T12:00'), start = (y, m = 0, d = 1) => +new Date(y, m, d);
 // 每一天做了什麼。一天一格，畫面上的數字都從這裡加起來
 export function daily(st) {
-  const by = {}, goal = proteinGoal(st), at = d => (by[d] ||= { sets: 0, vol: 0, part: {}, p: null, k: null, hit: false });
+  const by = {}, goal = proteinGoal(st), at = d => (by[d] ||= { sets: 0, vol: 0, part: {}, p: null, k: null, f: null, c: null, hit: false });
   for (const s of st.active ? [...st.sessions, st.active] : st.sessions) { if (s.sets.length) at(ymd(s.start)).vol += volume(st, s, true); for (const x of s.sets) { const e = EX[x.ex]; if (!e) continue; const d = at(ymd(s.start)); d.sets++; d.part[e.main] = (d.part[e.main] || 0) + 1; } }
-  for (const [k, f] of Object.entries(st.food)) if (f.items.length) { const e = intake(f.items), d = at(k); d.p = e.p; d.k = f.items.some(i => i.k) ? e.k : null; d.hit = !!(f.goal || goal) && e.p >= (f.goal || goal); }
+  for (const [k, f] of Object.entries(st.food)) if (f.items.length) { const e = intake(f.items), d = at(k); d.p = e.p; d.k = f.items.some(i => i.k) ? e.k : null; for (const m of ['f', 'c']) d[m] = f.items.some(i => i[m]) ? e[m] : null; d.hit = !!(f.goal || goal) && e.p >= (f.goal || goal); }
   return by;
 }
 const add = (by, from, end) => {
-  const o = { days: 0, sets: 0, vol: 0, part: Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), hit: 0, ate: 0, p: 0, fed: 0, k: 0 };
-  for (const [key, d] of Object.entries(by)) { const t = noon(key); if (t < from || t >= end) continue; if (d.sets) o.days++; o.sets += d.sets; o.vol += d.vol; for (const m in d.part) o.part[m] += d.part[m]; if (d.hit) o.hit++; if (d.p != null) { o.ate++; o.p += d.p; } if (d.k != null) { o.fed++; o.k += d.k; } }
-  return { ...o, p: o.ate ? Math.round(o.p / o.ate) : null, k: o.fed ? Math.round(o.k / o.fed) : null };   // 蛋白質和熱量是「有記的那幾天」的平均
+  const o = { days: 0, sets: 0, vol: 0, part: Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), hit: 0, ate: 0, p: 0, fed: 0, k: 0, f: 0, c: 0, mac: 0 };
+  for (const [key, d] of Object.entries(by)) { const t = noon(key); if (t < from || t >= end) continue; if (d.sets) o.days++; o.sets += d.sets; o.vol += d.vol; for (const m in d.part) o.part[m] += d.part[m]; if (d.hit) o.hit++; if (d.p != null) { o.ate++; o.p += d.p; } if (d.k != null) { o.fed++; o.k += d.k; } if (d.f != null || d.c != null) { o.mac++; o.f += d.f || 0; o.c += d.c || 0; } }
+  return { ...o, p: o.ate ? Math.round(o.p / o.ate) : null, k: o.fed ? Math.round(o.k / o.fed) : null, f: o.mac ? Math.round(o.f / o.mac) : null, c: o.mac ? Math.round(o.c / o.mac) : null };   // 蛋白質和熱量是「有記的那幾天」的平均
 };
 // kind：月、年、全部；back：往前幾期
 export function chart(st, kind, back = 0, now = Date.now()) {

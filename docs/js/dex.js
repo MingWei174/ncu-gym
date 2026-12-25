@@ -1,0 +1,72 @@
+// 圖鑑：房子、地標、建設、角色、小隊、魔王、插圖。還沒遇到的只有影子和一句提示
+import { html, useState } from '../vendor/preact-htm.js';
+import { Foe, won } from './arena.js';
+import { ARTS, Card } from './arts.js';
+import * as C from './core.js';
+import { crewStill } from './crew.js';
+import { FOE, FOES, GIANTS, HALL, MUSCLES } from './data.js';
+import { isLand } from './decor.js';
+import { Stage, still } from './doll.js';
+import { GOODS } from './goods.js';
+import { CREW } from './life.js';
+import { Good, House, Quote, Sight } from './map.js';
+import { fits, POSES } from './poses.js';
+import { EVENTS } from './prize.js';
+import { inRegion, MARKS, owns, REGIONS } from './rewards.js';
+import * as T from './town.js';
+import { Art, Limit, Sheet } from './ui.js';
+import { ITEMS, kindOf, outfit } from './wear.js';
+
+// [代號, 名字, 介紹, 牠會說的話, 還沒來的提示]。提示故意不說清楚
+const WHO = [
+  ['me', '果果', '松鼠鎮的鎮長。你練哪裡，牠就長哪裡；你吃了什麼，牠的腮幫子也知道。', '再一下。真的只有一下。'],
+  ['iron', '阿鐵', '健身教練。話不多，數組數數得很準，脖子上那塊槓片是牠的寶貝。', '重量不會騙人。人會。', ''],
+  ['bone', '骨頭', '鼻子很靈。只要有人啃雞腿，牠三條街外就知道。', '那根，你還要嗎？', '牠在等你盤子裡剩下的那根'],
+  ['sis', '壯妹', '晚上才出來跑步的黑狗，項圈會換顏色，力氣大得嚇人。', '天黑了？剛好，暖身。', '天黑以後，有一圈光在等力氣大的人'],
+  ['egg', '蛋堡', '毛很多，動作很慢，但是每一餐都有吃完。', '慢慢來，比較快。', '慢慢吃，每天都要吃夠'],
+  ['wood', '小木', '安靜的小黑狗，耳朵旁邊別著蝴蝶結，喜歡把路上撿到的花枝帶回家。', '這朵給你。', '不用任何器材也練得起來'],
+  ['puff', '雪球', '全身蓬蓬的白狗，走到哪裡，雪就下到哪裡。', '好熱。現在才五度。', '聽說冬天才會路過'],
+  ['cake', '年糕', '戴著獅頭帽的小狗，一聽到鼓聲就停不下來。', '恭喜恭喜！蛋白質拿來！', '鼓聲響起來的時候才會出現'],
+  ['mochi', '麻糬', '圓滾滾的粉色小狗，頭上那圈花是自己編的。', '花掉下來了，我先吃一個糰子。', '樹開花的那幾個禮拜才看得到'],
+];
+export const Doll = ({ d, size = 100, dim, turn = -12, t }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${108} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => T.put(x, still(d, { h: 130, turn, t }), w / 2 - (d.who === 'me' ? 5 : 0), h - 6)} /></span>`;
+export const Crew = ({ id, size = 90, dim, act = 'wave' }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${100} every=${1e9} deps=${[id]} label=${dim ? '' : CREW[id].name} draw=${(x, w, h) => T.put(x, crewStill(id, { h: 98, t: .7, act }), w / 2 - 4, h - 4)} /></span>`;
+
+// 上面的圖：一面掛滿照片的牆，來過的角色站成一排，還沒來的是影子
+export const DexCap = ({ st, look, g }) => html`<${Art} w=${460} h=${150} every=${60} deps=${[JSON.stringify([st.wear, st.own]), Object.keys(st.met).length]} label="大家站成一排" draw=${(x, w, h, t) => {
+  const q = x.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#F6D9A8'); q.addColorStop(1, '#F2C27E'); x.fillStyle = q; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.22)'; for (let i = 0; i < 12; i++) x.fillRect(i * 40, 0, 20, h); x.fillStyle = '#9A5B2C'; x.fillRect(0, h * .84, w, h); x.fillStyle = '#B8733C'; x.fillRect(0, h * .84, w, 5);
+  ['#8FD3EE', '#F8B4C8', '#B6E3A8', '#D9C4F6', '#FFE08A', '#8FD3EE'].forEach((c, i) => { x.save(); x.translate(28 + i * 82, 26 + (i % 2) * 7); x.rotate((i % 3 - 1) * .05); x.fillStyle = '#FFFDF6'; x.fillRect(-21, -19, 42, 44); x.fillStyle = c; x.fillRect(-17, -15, 34, 30); x.restore(); });
+  WHO.slice(1, 9).forEach(([id], i) => { const on = owns(st, id), X = [262, 316, 366, 412, 150, 446, 104, 20][i], big = i < 4 ? 104 : 84; x.save(); if (!on) x.filter = 'brightness(0) opacity(.2)'; T.put(x, still({ who: 'pet', wear: { dog: `${id}.0` } }, { h: big, t: on ? t + i * .4 : 1, turn: 8 }), X, h - (i < 4 ? 9 : 17)); x.restore(); });
+  T.put(x, still({ ...look.me, pose: 'wave' }, { h: 142, t }), 205, h - 7);
+}} />`;
+function Person({ st, g, id, onClose, go, setFit }) {
+  const [, name, note, says] = WHO.find(w => w[0] === id), me = id === 'me', who = me ? 'me' : 'pet', all = Object.values(POSES).filter(p => fits(p.id, me ? 'me' : id) && (me || p.who === id || p.who === 'pet')), mine = all.filter(p => owns(st, `p${p.id}`)), now = outfit(who, st.wear[who]).pose, [pose, setPose] = useState(''), base = me ? { ...st.wear.me } : kindOf('pet', st.wear.pet) === id ? st.wear.pet : { dog: `${id}.0` };
+  return html`<${Sheet} title=${name} onClose=${onClose}><div class="sky"><${Stage} dolls=${[{ who, g, wear: base, ...(pose && { pose }) }]} h=${250} label=${name} /></div><p>${note}</p><${Quote} who=${name}>${says}<//>
+    <h3>姿勢 <small class="num">${mine.length}/${all.length}</small></h3><div class="rack">${all.map(p => { const has = owns(st, `p${p.id}`); return html`<button key=${p.id} class=${pose === p.id ? 'on' : ''} onClick=${() => setPose(pose === p.id ? '' : p.id)}><${Doll} d=${{ who, g, wear: me ? { coat: st.wear.me.coat } : { dog: `${id}.0` }, pose: p.id }} size=${88} t=${1.1} /><b>${p.name}</b><small>${p.limit && !has ? html`<${Limit} id=${p.limit} />` : now === `p${p.id}.0` ? '現在用這個' : has ? '學會了' : p.who === id ? '專屬' : '還沒學'}</small></button>`; })}</div>
+    <button class="btn alt" onClick=${() => { setFit({ who, slot: 'pose', on: '' }); onClose(); go('shop'); }}>去換姿勢</button><//>`;
+}
+// 插圖換成 PNG 再分享：有些聊天 App 收不了 WebP
+async function send(a, say) {
+  try { const { give } = await import('./report.js'), im = new Image(); im.src = `art/${a.id}.webp`; await im.decode(); const cv = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight }); cv.getContext('2d').drawImage(im, 0, 0); await give(await new Promise(ok => cv.toBlob(ok, 'image/png')), `${a.name}.png`, say); } catch (e) { console.warn(e); say('圖片做不出來，等一下再試'); }
+}
+export function Dex({ st, up, say, rw, g, go, onVisit, setFit, aim }) {
+  const [tab, setTab] = useState(['house', 'mark', 'good', 'who', 'crew', 'foe', 'art'].includes(aim) ? aim : 'who'), [open, setOpen] = useState(null), list = C.town(st), feats = Object.fromEntries(rw.feats.map(f => [f.id, f])), ids = Object.keys(MARKS), got = ids.filter(id => feats[id].lv).length, goods = C.mine(st), beat = won(st), foes = [...FOES, ...GIANTS], down = f => rw.f.foes.has(f.id) || beat.has(f.id), arts = ARTS.filter(a => a.got(st, rw)), here = WHO.filter(([id]) => id === 'me' || owns(st, id));
+  const tabs = [['who', '角色', here.length, WHO.length], ['crew', '小隊', rw.crew.crew.length, rw.crew.all.length], ['foe', '魔王', foes.filter(down).length, foes.length], ['mark', '地標', got, ids.length], ['good', '建設', Object.keys(GOODS).filter(id => goods.has(id)).length, Object.keys(GOODS).length], ['house', '房子'], ['art', '插圖', arts.length, ARTS.length]];
+  const cell = (key, art, name, small, onClick, on) => html`<button key=${key} class=${on ? '' : 'off'} onClick=${onClick}>${art}<b>${on ? name : '？'}</b><small>${small}</small></button>`;
+  const body = {
+    who: () => html`<p class="soft">點一個看牠的介紹和所有姿勢。每個角色都有自己才會的姿勢。</p><div class="sights big">${WHO.map(([id, name, , , hint]) => { const on = id === 'me' || owns(st, id), limit = ITEMS[id]?.limit; return cell(id, html`<${Doll} d=${id === 'me' ? { who: 'me', g, wear: { coat: st.wear.me.coat }, pose: 'wave' } : { who: 'pet', wear: { dog: `${id}.0` } }} size=${112} dim=${!on} t=${.9} />`, name, on ? '點開看介紹' : html`${limit && html`<${Limit} id=${limit} /> `}${hint}`, () => (on ? setOpen({ who: id }) : say(`提示：${hint}`)), on); })}</div>`,
+    crew: () => html`<p class="soft">生活裡做了什麼，就會冒出哪一種松鼠。冒出來以後，到<button class="link" onClick=${() => go('walk')}>散步頁</button>拔起來。</p><div class="sights">${rw.crew.all.map(c => cell(c.id, html`<${Crew} id=${c.id} size=${92} dim=${!c.met} />`, c.name, c.met ? c.how : c.ripe ? '冒芽了，去拔' : c.hint, () => (c.ripe ? go('walk') : say(c.met ? `${c.met.replaceAll('-', '/')} 入隊` : `提示：${c.hint}`)), c.met))}</div>`,
+    foe: () => html`<p class="soft">一個人打的十二隻，隊伍打的六隻。打贏一次就會記在這裡。</p><div class="sights big">${foes.map(f => cell(f.id, html`<${Foe} id=${f.id} size=${116} dim=${!down(f)} />`, f.name, down(f) ? f.loot : f.weak ? `弱點好像是${MUSCLES[f.weak]}` : '要跟隊友一起', () => (down(f) ? setOpen({ foe: f.id }) : go('boss')), down(f)))}</div>`,
+    mark: () => Object.keys(REGIONS).map(r => [r, inRegion(r)]).map(([t, group]) => html`<div key=${t}><h3>${t} <small class="num">${group.filter(id => feats[id].lv).length}/${group.length}</small></h3><div class="sights">${group.map(id => { const f = feats[id]; return cell(id, html`<${Sight} id=${id} size=${104} dim=${!f.lv} />`, MARKS[id][0], f.lv ? MARKS[id][1] : f.hint || f.how, () => (f.lv ? onVisit(id) : say(f.hint ? `提示：${f.hint}` : `${f.how}就會蓋`)), f.lv); })}</div></div>`).concat(html`<p class="soft">地標都是簡化過的樣子，跟本尊不會一模一樣。</p>`),
+    good: () => [['一般', i => !i.limit], ['限定', i => i.limit]].map(([t, f]) => html`<h3>${t}</h3><div class="sights big">${Object.values(GOODS).filter(f).map(i => cell(i.id, html`<${Good} id=${i.id} size=${isLand(i.id) ? 126 : 100} dim=${!goods.has(i.id)} />`, i.name, goods.has(i.id) ? '去看看' : i.limit ? html`<${Limit} id=${i.limit} />` : '商店有賣', () => (goods.has(i.id) ? onVisit(i.id) : i.limit ? say(`${EVENTS[i.limit].name}才有`) : (setFit({ who: 'town', slot: i.slot, on: i.id }), go('shop'))), goods.has(i.id)))}</div>`),
+    house: () => { const pairs = C.mergeAll(structuredClone(st)); return html`<p>一天練一個部位蓋一棟，那天做 4 組直接 Lv.2，8 組直接 Lv.3。兩棟一樣的可以合成高一級，Lv.6 會發光。</p>
+      ${pairs > 0 && html`<button class="btn big" onClick=${() => { up(s => { C.mergeAll(s); }); say(`合成了 ${pairs} 次`); }}>全部合成（${pairs} 次）</button>`}
+      ${Object.entries(HALL).map(([p, [name]]) => { const mine = list.filter(b => b.part === p), top = Math.max(0, ...mine.map(b => b.lv)); return html`<div class="dex" key=${p}><p><b>${name}</b><small>${p === 'tree' ? '蛋白質吃夠的日子' : `練${MUSCLES[p]}`}</small></p>${[1, 2, 3, 4, 5, 6].map(lv => { const n = mine.filter(b => b.lv === lv).length; return html`<span><${House} part=${p} lv=${lv} size=${50} dim=${lv > top} /><small class="num">${n ? `Lv.${lv}×${n}` : `Lv.${lv}`}</small></span>`; })}</div>`; })}`; },
+    art: () => html`<p class="soft">手繪風的紀念插圖。達成條件就會收進來，可以存成圖片、選一張展示給朋友看。</p><div class="arts">${ARTS.map(a => { const on = a.got(st, rw); return html`<${Card} key=${a.id} a=${a} on=${on} shown=${st.show === a.id} onClick=${() => (on ? setOpen({ art: a.id }) : say(`條件：${a.how}`))} />`; })}</div>`,
+  };
+  const f = open?.foe && FOE[open.foe], a = open?.art && ARTS.find(x => x.id === open.art);
+  return html`<section><div class="chips">${tabs.map(([k, t, n, all]) => html`<button class="chip" aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}${all ? html` <small class="num">${n}/${all}</small>` : ''}</button>`)}</div>${body[tab]()}</section>
+    ${open?.who && html`<${Person} st=${st} g=${g} id=${open.who} go=${go} setFit=${setFit} onClose=${() => setOpen(null)} />`}
+    ${f && html`<${Sheet} title=${f.name} onClose=${() => setOpen(null)}><div class="den" style=${`background:linear-gradient(${f.bg[0]},${f.bg[1]})`}><${Foe} id=${f.id} size=${230} live /></div><p>${f.note}</p><${Quote} who=${f.name}>${f.say}<//><p>戰利品：<b>${f.loot}</b></p><p class="soft">${f.weak ? `弱點是${MUSCLES[f.weak]}。` : '隊伍魔王，比有沒有來。'}</p><//>`}
+    ${a && html`<${Sheet} title=${a.name} onClose=${() => setOpen(null)}><${Card} a=${a} on full /><p>${a.text}</p><div class="row wrap"><button class="btn" onClick=${() => { const off = st.show === a.id; up(s => { s.show = off ? '' : a.id; }); say(off ? '收起來了' : '朋友打開你的頁面就看得到'); }}>${st.show === a.id ? '不展示了' : '展示給朋友看'}</button><button class="btn alt" onClick=${() => send(a, say)}>分享或存成圖片</button></div><//>`}`;
+}
