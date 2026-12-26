@@ -8,6 +8,8 @@ export const PATH = [[3, 'g3'], [7, 'k2'], [14, 'x4'], [21, 'g8'], [30, 'mornb']
 const gap = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
 // 商店一頁問幾百次「這件有沒有」，每次都會算到這裡，所以同一份紀錄、同一天只算一次
 const memo = new WeakMap(); export function logins(st, now = Date.now()) { const day = ymd(now), was = memo.get(st.login); if (was?.day === day) return was.out; const out = count(st, now); memo.set(st.login, { day, out }); return out; }
+// 上一次打開是幾天前，今天的不算。第一次來是 0
+export const away = (st, now = Date.now()) => { const last = Object.keys(st.login).filter(d => d < ymd(now)).sort().at(-1); return last ? gap(last, ymd(now)) : 0; };
 // 從頭數一遍。連續 7 天送一張補簽卡（最多 2 張），漏掉一天就自動用掉一張，不會從第 1 天重來；補的那天沒有獎勵
 function count(st, now) {
   const days = Object.keys(st.login).filter(d => d <= ymd(now)).sort(), today = ymd(now); let run = 0, best = 0, card = 0, saved = 0, broke = 0, again = 0, coin = 0, gem = 0, was = '';

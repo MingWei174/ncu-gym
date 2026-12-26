@@ -3,6 +3,7 @@ import { SIGHTS } from './sights.js';
 import { SPOTS, STIR } from './spots.js';
 import { kit, put, rand, sprite } from './town.js';
 import { VIEWS } from './views.js';
+import { MOVES, VISTAS } from './vistas.js';
 
 const { P, poly, L, R, flat, box, oval, disc, cyl, dome, line, gable, wl, wr, glass, shade, bush, flag, pine, oak, col, lite, dark, SHADE, pen, night, lit } = kit, U = 50;
 // 屋簷翹起來的中式屋頂：i 是往內縮多少，縮到底就是尖頂
@@ -153,9 +154,10 @@ export const DRAW = {
   canoe: () => { sea('#4FB6D9'); flat(.02, 1.06, 1.96, .92, 0, '#F1DFB4', .8); poly([P(.02, 1.06), P(.5, .98), P(1, 1.08), P(1.5, .96), P(1.98, 1.06), P(1.98, 1.16), P(.02, 1.16)], '#FFFFFF', .5); const [a, b] = P(1.0, 1.4), g = pen(), C = (pts, c) => { g.beginPath(); g.moveTo(a + pts[0][0], b + pts[0][1]); for (let i = 1; i < pts.length; i += 2) g.quadraticCurveTo(a + pts[i][0], b + pts[i][1], a + pts[i + 1][0], b + pts[i + 1][1]); g.closePath(); g.fillStyle = col(c); g.fill(); };
     oval(a + 6, b + 8, 82, 18, SHADE, 2); C([[-92, -58], [-70, -14], [0, -10], [70, -14], [92, -58], [84, 6], [0, 12], [-84, 6], [-92, -58]], '#7A3B2A'); C([[-90, -56], [-74, -2], [0, 0], [74, -2], [90, -56], [82, 14], [0, 18], [-82, 14], [-90, -56]], '#FFFFFF'); C([[-80, -18], [-66, 2], [0, 5], [66, 2], [80, -18], [72, 9], [0, 11], [-72, 9], [-80, -18]], '#D9483C'); C([[-74, -2], [-40, 12], [0, 12], [40, 12], [74, -2], [40, 18], [0, 17], [-40, 18], [-74, -2]], '#2A2140'); for (let i = -4; i < 5; i++) poly([[a + i * 14 - 4, b + 3], [a + i * 14, b - 2], [a + i * 14 + 4, b + 3], [a + i * 14, b + 8]], '#FFFFFF', .2);
     for (const s of [-1, 1]) { line([[a + s * 90, b - 56], [a + s * 92, b - 72]], '#2A2140', 2); for (const k of [-1, 0, 1]) line([[a + s * 92, b - 70], [a + s * 92 + k * 5, b - 80]], ['#D9483C', '#FFFFFF', '#2A2140'][k + 1], 2); } line([[a - 30, b - 12], [a - 56, b + 22]], '#C98B52', 3); oval(a - 57, b + 24, 4, 7, '#C98B52'); for (const [x, y] of [[.2, 1.8], [1.8, 1.24]]) { const [p, q] = P(x, y); line([[p, q], [p + 4, q - 26], [p + 1, q - 46]], '#A9794A', 5); for (let i = 0; i < 6; i++) { const k = i / 5 * 3.6 - .3; line([[p + 1, q - 46], [p + 1 + Math.cos(k) * 12, q - 52 - Math.sin(k) * 5], [p + 1 + Math.cos(k) * 22, q - 44 - Math.sin(k) * 9]], i % 2 ? '#4FA76A' : '#3B8F5A', 4); } } },
-  ...SIGHTS, ...VIEWS, ...SPOTS,
+  ...SIGHTS, ...VIEWS, ...SPOTS, ...VISTAS,
 };
+const stir = id => STIR[id] || MOVES[id];
 // 把一座地標畫在畫面上：(x, y) 是那個街廓最上面的角。底圖存著重複用，會動的部分每次畫。回傳底圖，點選用
 export const markArt = (id, res, tn) => sprite(`mark-${id}`, 250, 310, 125, 196, res, tn, DRAW[id]);
-export function drawMark(c, id, x, y, z, t, tn, res) { const art = markArt(id, res, tn); put(c, art, x, y, z); if (STIR[id]) { c.save(); STIR[id]({ c, z, t, dark: tn !== 'day', S: (a, b, h = 0) => { const [p, q] = P(a, b, h); return [x + p * z, y + q * z]; } }); c.restore(); } return art; }
-export const stirs = id => !!STIR[id];
+export function drawMark(c, id, x, y, z, t, tn, res) { const art = markArt(id, res, tn); put(c, art, x, y, z); if (stir(id)) { c.save(); stir(id)({ c, z, t, dark: tn !== 'day', S: (a, b, h = 0) => { const [p, q] = P(a, b, h); return [x + p * z, y + q * z]; } }); c.restore(); } return art; }
+export const stirs = id => !!stir(id);

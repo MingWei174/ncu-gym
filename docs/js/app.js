@@ -5,6 +5,7 @@ import { backdrop } from './backs.js';
 import { Cap } from './caps.js';
 import * as C from './core.js';
 import { FIREBASE } from './config.js';
+import { cues, snap } from './cues.js';
 import { addCustom, EQUIP, EX, FOE, HALL, LIST, MIX, MUSCLES, PERIODS, SPLIT } from './data.js';
 import { demoOf, drawDemo, repSec, SIZE } from './demo.js';
 import { Dex, DexCap, WHO } from './dex.js';
@@ -16,6 +17,7 @@ import { Demo, Follow, Guide } from './guide.js';
 import { Learn, Tip } from './learn.js';
 import { paper, ranking, remain } from './life.js';
 import { Book, Day, dayText, Moves, newTpl, saveTpl } from './log.js';
+import { away } from './login.js';
 import { chests } from './loot.js';
 import { House, Inside, nameOf, Scene, Town, townOf } from './map.js';
 import { GOODS } from './goods.js';
@@ -27,7 +29,7 @@ import { Charts, Coach, CoachCap, Feats } from './pages.js';
 import { EVENTS, onNow, pine, starNow, tickets } from './prize.js';
 import { AI, Machine, Scan, Snap, Tell } from './quick.js';
 import { Report } from './report.js';
-import { face, facing, gained, goodsOf, MARKS, oldGear, rewards, roleOf, WAGE } from './rewards.js';
+import { face, facing, gained, goodsOf, inRegion, MARKS, oldGear, rewards, roleOf, WAGE } from './rewards.js';
 import { Money, Roles, Shop, ShopCap } from './shop.js';
 import * as S from './social.js';
 import { pack, unpack } from './guest.js';
@@ -35,6 +37,7 @@ import { Visit } from './visit.js';
 import { hurt, warn } from './coach.js';
 import { OF, TIP, today as tipToday } from './tips.js';
 import { filming, setFilm, setSound, sounding } from './sound.js';
+import { SIGNS } from './signs.js';
 import { Medals } from './stars.js';
 import { RANK, titleOf, TITLES } from './titles.js';
 import { BOX, boxAt, cleared, nowOn, roundOf, rounds, tokens } from './union.js';
@@ -623,11 +626,16 @@ function cast(kind, x, { st, rw, p, look, foe }) {
   if (kind === 'days') return { ...base, n: x.n || many('years') };
   if (kind === 'hush') { const f = rw.feats.find(f => f.id === x.id) || { name: '還不能說', hint: '做到了才看得到名字', how: '提示都寫在成就頁的最下面' }; return { ...base, name: f.name, hint: f.hint, how: f.how }; }
   if (kind === 'home') { const b = x.part ? x : C.town(st).filter(b => !boxAt(b.part)).sort((a, b) => b.lv - a.lv)[0] || { part: 'legs', lv: 3 }; return { ...base, part: b.part, lv: b.lv, name: nameOf(b.part), n: b.from?.length || 2 ** (b.lv - 1) }; }
+  if (kind === 'daily' || kind === 'march' || kind === 'again') return { ...base, n: x.n || { daily: 7, march: 10, again: 14 }[kind] };
+  if (kind === 'tour') { const r = x.id || '北部', ids = inRegion(r); return { ...base, name: r, n: ids.length, spots: [...new Set([...rw.marks.filter(id => ids.includes(id)).reverse(), ...ids])].slice(0, 6).map(id => [id, MARKS[id][0]]) }; }
+  if (kind === 'stars') { const s = SIGNS[x.id || 'capri']; return { ...base, sign: s.id, name: `${s.name}座`, pal: s.gifts[0], line: s.say, bg: s.bg }; }
+  if (kind === 'world') return { ...base, foe: FOE[x.id || C.worldBoss(C.ymd(C.monday(Date.now()))).id], n: x.n || 1 };
+  if (kind === 'print') { const a = ARTS.find(a => a.id === x.id) || ARTS[0]; return { ...base, id: a.id, name: a.name, text: a.text }; }
+  if (kind === 'veil') return { ...base, id: x.id, name: goodsOf(x.id)?.name || '？？？' };
   const title = titleOf(x.id || st.title) || TITLES[0]; return { ...base, title, rank: RANK[title.rank] };
 }
 // 畫面上的角色。me 代表你；ai 是助理；pet 站在你旁邊，平常就是助理，兩個選同一隻的時候換另一隻來，才不會變成雙胞胎
 const nick = (st, id) => (id === 'me' ? '果果' : (DOGS[id] || DOGS.iron).name), looks = (st, g) => { const bg = st.wear.me.bg, a = facing(st), b = facing(st, 'ai'), ai = { ...roleOf(st, 'ai', g), name: nick(st, b), bg }; return { me: { ...roleOf(st, 'me', g), name: st.name && st.name !== '果果' ? st.name : nick(st, a), title: st.title, bg }, ai, pet: a !== b ? ai : a === 'me' ? { who: 'pet', wear: {}, name: '阿鐵', bg } : { who: 'me', g, wear: st.wear.me, name: '果果', bg } }; };
-const DAYS = [10, 30, 50, 75, 100, 150, 200, 250, 300, 365, 500, 730, 1000];   // 練滿這幾天會演一段
 function Lazy({ from, ...props }) { const [V, set] = useState(null); useEffect(() => { from().then(m => set(() => m.default), () => props.onClose()); }, []); return V && html`<${V} ...${props} />`; }
 // 第一次打開先播開場動畫，之後只有進度條。從主畫面捷徑進來的就不播
 const flag = (k, v) => { try { return v ? (localStorage[k] = v) : localStorage[k]; } catch { return v; } };   // 這台裝置自己記的小事；無痕模式記不住就算了
@@ -642,7 +650,7 @@ function App() {
   useEffect(() => { if (st) paintCoat(st.wear.me); }, [st?.wear.me.coat]);   // 示範動作的松鼠跟你的同一個毛色
   useEffect(() => { if (!reel) document.getElementById('splash')?.classList.add('bye'); }, [reel]);
   // 有聲動畫：一次播一段。練完那一刻常常同時升級、蓋好地標、拿到稱號，後面來的排隊，最多排四段，再多的跳過直接做後面的事
-  const queue = useRef([]), busy = useRef(FIRST), [waiting, setWaiting] = useState(0), play = (kind, data, then) => { if (!filming()) return then?.(); if (!busy.current) { busy.current = true; setReel({ kind, data, then }); } else if (queue.current.length < 4) setWaiting(queue.current.push({ kind, data, then })); else then?.(); }, over = all => { const was = reel, cut = all ? queue.current.splice(0) : [], next = queue.current.shift(); setWaiting(queue.current.length); busy.current = !!next; setReel(next || null); for (const r of [was, ...cut]) r?.then?.(all); };
+  const queue = useRef([]), busy = useRef(FIRST), nth = useRef(0), [waiting, setWaiting] = useState(0), play = (kind, data, then) => { if (!filming()) return then?.(); const it = { kind, data, then, no: ++nth.current }; if (!busy.current) { busy.current = true; setReel(it); } else if (queue.current.length < 4) setWaiting(queue.current.push(it)); else then?.(); }, over = all => { const was = reel, cut = all ? queue.current.splice(0) : [], next = queue.current.shift(); setWaiting(queue.current.length); busy.current = !!next; setReel(next || null); for (const r of [was, ...cut]) r?.then?.(all); };
   const soon = (f, ms) => setTimeout(() => (document.querySelector('dialog.peel[open], .machine:disabled') ? soon(f, 600) : f()), ms);   // 正在撕籤、開箱、轉扭蛋，就等收下之後再演
   const say = t => { setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 3500); };
   const save = r => gone || localStorage.setItem(KEY, JSON.stringify(r));
@@ -668,14 +676,10 @@ function App() {
   // 升級、拿到稱號。一次跳超過三級是換手機、匯入備份，不演
   const lv = useRef(), named = useRef(); useEffect(() => { const was = lv.current; lv.current = p?.level; if (was && p.level > was && p.level < was + 4) soon(() => play('level', { from: was, to: p.level }), 1200); }, [p?.level]);
   useEffect(() => { const now = rw?.titles.filter(t => t.got).map(t => t.id), was = named.current, got = was && now?.filter(id => !was.includes(id)); named.current = now; if (got?.length === 1) soon(() => play('title', { id: got[0] }), 1600); }, [rw]);
-  // 滿分週、練滿幾天、房子合成到新的等級、隱藏成就。一次多很多是換手機、匯入備份，不演
-  const before = useRef(); useEffect(() => {
-    const at = id => rw.feats.find(x => x.id === id).n, now = rw && { full: at('perfe'), days: at('years'), top: at('build'), hush: rw.feats.filter(x => x.hint && x.lv && !x.dog).map(x => x.id) }, was = before.current; before.current = now; if (!was || !now) return;
-    if (now.top === was.top + 1 && now.top > 2) soon(() => play('home'), 1400);
-    const n = now.days < was.days + 3 && DAYS.find(d => d > was.days && d <= now.days); if (n) soon(() => play('days', { n }), 1700);
-    if (now.full === was.full + 1) soon(() => play('week'), 1800);
-    const got = now.hush.filter(id => !was.hush.includes(id)); if (got.length < 3) got.forEach(id => soon(() => play('hush', { id }), 1900));
-  }, [rw]);
+  // 滿分週、練滿幾天、連續登入、走完一個區域……什麼時候演哪一段，都寫在 cues.js
+  const before = useRef(); useEffect(() => { const was = before.current, now = before.current = rw && snap(st, rw); if (was && now) for (const [kind, data, ms] of cues(was, now)) soon(() => play(kind, data), ms); }, [rw]);
+  // 隔兩個星期以上才回來，每台裝置一次。有跟帳號同步的，等對過別台的紀錄再說，才不會手機天天在用、電腦卻說好久不見
+  const known = !!st && (st.cloud !== true || !!cloud.at); useEffect(() => { if (!known || flag('gym-again') === today) return; flag('gym-again', today); const n = away(cur.current); if (n > 13) soon(() => play('again', { n }), 200); }, [known, today]);
   // 小鎮有變，過 8 秒存一份給朋友參觀；跟上次存的一樣就不存
   useEffect(() => { if (!soc.mine || !rw) return; const t = setTimeout(() => { const z = pack(st, rw), k = `${uid} ${[...z].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, z.length)}`; if (localStorage['gym-town'] !== k) S.putTown(z).then(() => { localStorage['gym-town'] = k; }).catch(e => console.warn('小鎮沒存上去', e.code)); }, 8e3); return () => clearTimeout(t); }, [!!soc.mine, st]);
   // 打倒一隻：不管是練的、吃的還是走的，當場說一聲
@@ -694,7 +698,7 @@ function App() {
   // 訓練時保持螢幕亮著，休息倒數才會響
   useEffect(() => { if (!st?.active || st.active.past) return; let lock; const on = () => document.hidden || navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {}); on(); document.addEventListener('visibilitychange', on); return () => { document.removeEventListener('visibilitychange', on); lock?.release(); }; }, [!!st?.active]);
   const toast = html`<div role="status">${msg && html`<div class="toast" key=${msg} popover="manual" ref=${el => { try { el?.showPopover(); } catch { /* 舊瀏覽器沒有，或已經開著 */ } }}>${msg}</div>`}</div>`;
-  const look = st && looks(st, g), film = reel && html`<${Lazy} key=${reel.kind + (reel.data?.id || '')} from=${() => import('./intro.js')} kind=${reel.kind} data=${reel.kind === 'intro' ? {} : cast(reel.kind, reel.data || {}, { st, rw, p, look, foe })} g=${g} more=${waiting > 0 || !!reel.data?.more} onClose=${over} />`;
+  const look = st && looks(st, g), film = reel && html`<${Lazy} key=${reel.no} from=${() => import('./intro.js')} kind=${reel.kind} data=${reel.kind === 'intro' ? {} : cast(reel.kind, reel.data || {}, { st, rw, p, look, foe })} g=${g} more=${waiting > 0 || !!reel.data?.more} onClose=${over} />`;
   if (!st) return html`<${Hello} say=${say} onStart=${v => { const s = { ...C.fresh(), ...v }; up(() => s); }} />${film}${toast}`;
 
   const tell = text => { setTold(text); setPop('tell'); }, pen = (x = {}) => { setInk(x); setPop('pad'); }, opts = planOpts(st, crowd, soc);

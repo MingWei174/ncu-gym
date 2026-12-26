@@ -1,6 +1,6 @@
 // 聲音：沒有音檔，全部當場合成。sfx('coin') 放一個音效；score('intro', 秒) 從動畫的那一秒開始放配樂。兩個都回傳「停下來」
 // 用 Web Audio，不用 <audio>：手機正在放的歌不會被停掉
-const KEY = 'gym-sound', { random, max, min, ceil } = Math, flag = k => { try { return localStorage[k] !== '0'; } catch { return true; } }, keep = (k, v) => { try { localStorage[k] = v ? '1' : '0'; } catch { /* 無痕模式：這次有效 */ } };
+const KEY = 'gym-sound', { random, max, min, ceil, floor } = Math, flag = k => { try { return localStorage[k] !== '0'; } catch { return true; } }, keep = (k, v) => { try { localStorage[k] = v ? '1' : '0'; } catch { /* 無痕模式：這次有效 */ } };
 let ax, room, noise0, Q, sleep, on = flag(KEY), film = flag('gym-film');
 export const sounding = () => on;
 export const setSound = v => { on = v; keep(KEY, v); if (v) wake(); else ax?.suspend(); };
@@ -166,6 +166,39 @@ export const SCORE = {
     for (let i = 0; i < 46; i++) hiss(2.6 + i * .085, .02, { v: .06, f: 3200 + (i % 2) * 900 }); line(2.7, .2, 'pick', 'C4 G4 E4 A3 E4 C4 F3 C4 A3 G3 D4 B3 C4 G4 E4 A3 E4 G4', .42); line(2.7, .4, 'lead', 'G5 E5 A5 G5 F5 D5 G5 E5 C6', .36); for (const [i, c] of ['C4+E4+G4', 'A3+C4+E4', 'F3+A3+C4', 'G3+B3+D4', 'C4+E4+G4', 'A3+C4+E4'].entries()) chord(2.7 + i * .6, .58, 'str', c, .6);
     chord(6.7, 1.4, 'str', 'A3+E4', .5); INS.bell(6.9, hz('E6'), 1.2, .5); INS.bell(7.5, hz('B5'), 1.2, .4); rise(7.6, .6, .3); [8.2, 8.75, 9.3].forEach((t, i) => { DRUM.T(t, .8); DRUM.k(t, .6); chord(t, .4, 'brass', ['G4+B4', 'G4+B4+D5', 'G4+B4+D5+F5'][i], .6); }); roll(9.35, .55, .4, 18);
     boom(9.9, 1); DRUM.c(9.9, 1); woosh(9.85, .6, .5); cheer(10, 3.6, .36); line(9.9, .19, 'brass', 'E5+G5+C6:3 D5+G5+B5 C5+E5+A5:3 B4+D5+G5 A4+C5+F5:2 C5+E5+G5:2 B4+D5+G5:4 C5+E5+G5+C6:8', .72); line(9.9, .19, 'bass', 'C2:3 G1 A1:3 E1 F1:2 C2:2 G1:4 C2:8', .78); beat(9.9, .19, 'k-skk-skk-s-kskkc-------', .55); chord(9.9, 4.2, 'choir', 'C4+G4+E5+C6', .75); twink(10.4, 18, .22, 2); INS.bell(13.6, hz('C7'), 1, .4); INS.bell(13.85, hz('G6'), 1, .3);
+  },
+  daily: () => {   // 連續登入
+    for (let i = 0; i < 15; i++) { const t = .12 + 1.62 * (i / 15) ** .62; hiss(t, .09, { v: .34, f: 2400 + i * 90, to: 4600, q: .8 }); INS.mar(t + .03, hz('C5') * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + floor(i / 5)), .2, .5); if (i % 3 === 0) thud(t + .05, .5); } line(.1, .3, 'bass', 'C2 G2 A1 E2 F2 G2', .5); rise(1.1, .85, .45);
+    boom(1.95, .8); DRUM.c(1.95, .9); chord(1.95, 2.9, 'choir', 'C4+G4+C5+E5', .75); line(1.95, .14, 'brass', 'G4+C5+E5:2 G4+C5+E5 A4+C5+F5:3 B4+D5+G5:2 C5+E5+G5+C6:4 B4+D5+G5:2 C5+E5+G5+C6:7', .7); line(1.95, .14, 'bass', 'C2:3 F2:3 G2:2 C2:4 G1:2 C2:7', .75); beat(1.95, .14, 'k-skk-s-k-s-kskc----', .6); for (let i = 0; i < 12; i++) knock(2.0 + i * .05, .16, 420 + i * 18); twink(2.7, 12, .24); cheer(2.5, 1.9, .28);
+  },
+  march: () => {   // 小隊大遊行
+    beat(0, .125, 'k-sskksskkssk-ss', .75); [0, .5, 1].forEach((t, i) => { punch(t, .6); DRUM.T(t, .7); woosh(max(0, t - .08), .2, .4, i % 2 ? .6 : -.6); }); line(0, .125, 'bass', 'C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 G2 G2', .6); tone(1.38, 2350, .1, { to: 2900, v: .1, hold: 1 }); tone(1.5, 2350, .24, { to: 2950, v: .1, hold: 1, vib: 40 }); chord(1.4, .4, 'brass', 'G4+B4+D5+G5', .8);
+    boom(1.8, .7); DRUM.c(1.8, .9); line(1.8, .15, 'brass', 'C5+E5:2 G4+C5 C5+E5 E5+G5:2 C5+E5:2 D5+F5:2 A4+D5 D5+F5 F5+A5:2 D5+G5:2 E5+G5+C6:4', .72); line(1.8, .15, 'lead', 'G6 E6 C6 E6 G6 - E6 - A6 F6 D6 F6 A6 - B6 - C7:4', .42); line(1.8, .15, 'bass', 'C2 G2 C2 G2 C2 G2 C2 G2 D2 A2 D2 A2 G1 D2 G1 B1 C2:4', .75); beat(1.8, .075, 'k-ssk-ssk-ssk-ssk-ssk-ssk-ssksssk-------', .62); cheer(2.3, 2.6, .32); twink(3.9, 10, .2, 2);
+  },
+  tour: () => {   // 走完一個區域
+    for (const [f, k] of [[392, 1], [494, .7], [587, .6]]) tone(.04, f, .5, { type: 'sawtooth', v: .1 * k, a: .05, r: .16, hold: 1, lp: 1500, w: .6 }); for (let i = 0; i < 9; i++) for (const d of [0, .09]) { thud(.1 + i * .36 + d, .34); hiss(.1 + i * .36 + d, .03, { v: .2, f: 2600 }); } line(.3, .175, 'pick', 'G4 C5 E5 C5 G4 C5 E5 C5 A4 C5 F5 C5 B4 D5 G5 D5', .5); line(.3, .7, 'bass', 'C2 C2 F2 G2', .5); for (let i = 0; i < 4; i++) { const t = .35 + i * .7; woosh(max(0, t - .05), .28, .36, i % 2 ? .6 : -.6); thud(t + .32, .95); knock(t + .32, .5, 260); INS.mar(t + .34, hz(['C6', 'D6', 'F6', 'G6'][i]), .4, .6); } rise(2.75, .64, .42);
+    boom(3.4, .8); DRUM.c(3.4, .9); fanfare(3.4, .13, .74); chord(3.4, 2.8, 'str', 'C4+E4+G4+C5', .7); cheer(3.8, 2.4, .32); twink(4.2, 12, .24); line(5.5, .11, 'mar', 'G5 C6 E6 G6:3', .45);
+  },
+  stars: () => {   // 星座集滿
+    chord(0, 2.7, 'str', 'D3+A3+F#4', .7); ['D5', 'F#5', 'A5', 'B5', 'D6', 'F#6', 'A6', 'D7'].forEach((n, i) => { const t = .3 + i * .26; INS.bell(t, hz(n), .9, .62); INS.bell(t + .06, hz(n) * 1.5, .5, .2); tone(t, hz(n) / 2, .3, { v: .1, w: .6 }); }); for (let i = 0; i < 3; i++) tone(.5 + i * .7, 2800, .4, { to: 900, v: .03, pan: i % 2 ? .7 : -.7, w: .6 }); rise(1.8, .9, .5);
+    boom(2.7, .9); DRUM.c(2.7, .8); chord(2.7, 3.1, 'choir', 'D4+A4+D5+F#5', .9); line(2.7, .1, 'bell', 'D6 F#6 A6 D7 A6 F#6 D6 F#6 A6 D7 F#7:4', .34); line(2.7, .16, 'brass', 'A4+D5+F#5:3 B4+D5+G5:2 C#5+E5+A5:3 D5+F#5+A5+D6:8', .68); line(2.7, .16, 'bass', 'D2:3 G1:2 A1:3 D2:8', .75); beat(2.7, .16, 'k-kc-k-kc------', .55); twink(3.8, 16, .24, 2); twink(4.9, 10, .16, 2);
+  },
+  world: () => {   // 世界魔王退了一步
+    chord(0, 2.2, 'choir', 'A3+E4+A4', .75); chord(0, 2.2, 'str', 'A2+E3', .9); for (const [i, t] of [.3, .72, 1.1, 1.42, 1.68, 1.88, 2.04].entries()) DRUM.T(t, .4 + i * .08); for (let i = 0; i < 18; i++) INS.bell(.3 + i * .1, hz('A4') * 2 ** ([0, 3, 7, 10, 12, 15][i % 6] / 12 + floor(i / 6) * .5), .2, .18); tone(.25, 160, 1.95, { to: 940, type: 'sawtooth', det: [-9, 8], v: .1, a: .6, hold: 1, lp: 600, lpTo: 4200, w: .4 }); rise(1.1, 1.1, .55);
+    woosh(2.18, .38, .7, 0, 1); punch(2.54, 1.2); boom(2.54, 1); DRUM.c(2.54, 1); roar(2.6, .7, .8); for (let i = 0; i < 6; i++) thud(2.66 + i * .08, .34 - i * .05);
+    boom(3.2, .6); DRUM.c(3.2, .8); fanfare(3.2, .13); chord(3.2, 2.9, 'choir', 'C4+G4+E5+C6', .75); cheer(3.4, 2.8, .42); twink(4.2, 14, .22, 2);
+  },
+  again: () => {   // 好久不見
+    chord(0, 1.5, 'str', 'A2+E3+C4', .55); for (let i = 0; i < 5; i++) knock(.1 + i * .28, .16, i % 2 ? 520 : 640); for (let i = 0; i < 2; i++) tone(.2 + i * .6, 210, .42, { to: 170, type: 'sawtooth', v: .03, a: .16, r: .16, hold: 1, lp: 420 }); clank(1.35, .6, 1500); for (let i = 0; i < 12; i++) tone(1.5 + i * .07, 180 + i * 17 + random() * 20, .08, { type: 'sawtooth', to: 220 + i * 18, v: .08, lp: 1200, q: 5, w: .4 }); chord(1.5, 1.2, 'str', 'F3+C4+A4', .7); rise(1.8, .8, .4);
+    boom(2.6, .6); DRUM.c(2.6, .8); for (const t of [2.62, 2.74, 2.9]) DRUM.p(t, .7); cheer(2.65, 3, .44); line(2.6, .15, 'brass', 'G4+C5+E5:2 G4+C5+E5 A4+C5+F5:2 G4+C5+E5 F4+B4+D5:2 G4+C5+E5:2 A4+C5+F5:2 B4+D5+G5:2 C5+E5+G5+C6:7', .62); line(2.6, .15, 'mar', 'C6 G5 E6 F6 A5 E6 D6 B5 E6 C6 F6 C6 G6 D6 C7:3', .5); line(2.6, .15, 'bass', 'C2:3 F2:3 G2:2 C2:2 F2:2 G2:2 C2:7', .72); beat(2.6, .15, 'k-skk-s-k-skk-skc-----', .58); chord(2.6, 3.3, 'str', 'C4+E4+G4', .55); twink(4.4, 10, .2);
+  },
+  print: () => {   // 新插圖
+    line(.1, .22, 'pick', 'E4 G4 B4 E5 D5 B4', .42); for (let i = 0; i < 24; i++) hiss(.22 + i * .052, .05, { v: .16 + .08 * (i % 2), f: 3400 + (i % 2) * 1500, to: 2600 + (i % 3) * 800, q: 1.4, pan: i / 24 - .5 }); [1.62, 1.92, 2.22, 2.5].forEach((t, i) => { hiss(t, .26, { v: .4, f: 900 + i * 260, to: 2600 + i * 300, q: .7, swell: .4, pan: i % 2 ? .4 : -.4 }); line(t, .06, 'bell', ['C5 E5 G5', 'D5 F5 A5', 'E5 G5 B5', 'G5 B5 D6'][i], .34); }); chord(1.6, 1.4, 'str', 'C4+G4+D5', .7); rise(2.35, .65, .3);
+    boom(3, .45); DRUM.c(3, .55); INS.bell(3, hz('E6'), 1.4, .6); chord(3, 3.4, 'str', 'C4+E4+G4+B4', .8); line(3, .28, 'mar', 'G5 C6 B5 G5 A5 F5 E5:2 G5 C6:3', .55); line(3, .56, 'bass', 'C2 E2 F2 G2 C2:2', .6); chord(3, 1.1, 'choir', 'C4+G4+E5', .6); chord(4.12, 1.9, 'choir', 'F4+A4+C5+E5', .5); twink(3.5, 10, .22); twink(5, 10, .16, 2);
+  },
+  veil: () => {   // 隱藏賞
+    for (let i = 0; i < 26; i++) hiss(.05 + i * .06, .06, { v: .14, f: 2200 + random() * 2600, q: 1, pan: random() * 1.6 - .8 }); chord(0, 2.4, 'str', 'F3+B3+E4', .75); for (let i = 0; i < 12; i++) INS.bell(.3 + i * .12, hz('E5') * 2 ** ([0, 3, 7, 11, 14, 18][i % 6] / 12), .3, .2); [.9, 1.3, 1.66].forEach((t, i) => DRUM.T(t, .5 + i * .15)); rise(.8, 1.1, .4); rip(1.95, .46, .75); rise(2.1, .6, .55);
+    boom(2.7, 1); DRUM.c(2.7, 1); chord(2.7, 3.4, 'choir', 'C4+G4+C5+E5', .95); line(2.75, .1, 'bell', 'C6 E6 G6 C7 G6 E6 C6 E6 G6 C7 E7:3', .34); line(2.7, .15, 'brass', 'C5+E5+G5:3 C5+E5+G5 D5+F5+A#5:4 D5+F5+A#5 E5+G5+C6:9', .78); line(2.7, .15, 'bass', 'C2:4 A#1:5 C2:9', .82); beat(2.7, .15, 'k-kck-k-kc-------', .68); cheer(3.3, 2.6, .34); twink(3.9, 16, .24, 2); twink(5, 12, .18, 2);
   },
   title: () => {   // 頒稱號
     clank(.1, .3, 1300); hiss(.1, .05, { v: .4, f: 2400 }); clank(.42, .3, 1300); hiss(.42, .05, { v: .4, f: 2400 }); roll(.7, .95, .36, 22); rise(.8, .85, .3); boom(1.68, .8); DRUM.c(1.68, .9); chord(1.68, 2.4, 'choir', 'D4+A4+D5+F#5', .85); line(1.68, .13, 'brass', 'A4+D5+F#5 - A4+D5+F#5 A4+D5+F#5 B4+E5+G5:3 C#5+E5+A5:3 D5+F#5+A5+D6:8', .75); line(1.68, .13, 'bass', 'D2:4 G1:3 A1:3 D2:8', .7); beat(1.68, .13, 'k-kkc--k--c-----', .7); twink(2.3, 10, .24); cheer(2, 2, .28);

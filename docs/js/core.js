@@ -154,7 +154,7 @@ export function boss(st, wk, get = w => week(st, w)) {
   const b = { ...foe, hp, left, hit, by, stage: staged(hit, hp, left) }; return { ...b, list: [b], won: left ? 0 : 1, no: 1, first: !past.length };
 }
 // 大隻的名單變長以前的週，照當時的 6 隻輪：打贏過的不會換成別隻。之後再加新的，這一行也要多記一段
-const nth = (list, n, wk) => { const m = wk < '2026-12-28' ? 6 : list.length; return list[(n % m + m) % m]; };
+const nth = (list, n, wk) => { const m = wk < '2026-12-28' ? 6 : wk < '2027-01-04' ? 9 : list.length; return list[(n % m + m) % m]; };
 // 世界魔王：所有登入的人一起打，每週一隻，打滿三階段。比有沒有來、有沒有吃好和走路，不比重量，一個人一週最多 100 下
 export const SWING = { day: 12, food: 4, walk: 2 };
 export const swing = (st, wk, w = week(st, wk)) => Math.min(100, Math.min(5, w.visits) * SWING.day + w.protein * SWING.food + Math.min(6, Math.floor(w.steps / 7e3)) * SWING.walk);

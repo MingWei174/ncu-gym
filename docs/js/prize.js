@@ -96,6 +96,8 @@ export function drawn(st) {
 }
 // 有的東西：買的、抽到的、寶箱開到的
 export const mine = st => new Set([...Object.keys(st.own), ...drawn(st).got]);
+// 撕到過的隱藏賞 { 哪一箱: 什麼 }。每月松果箱的那幾張店裡也買得到，所以看的是籤，不是有沒有這件東西
+export const veiled = st => Object.fromEntries(Object.keys(st.draw).flatMap(key => { const id = boxOf(key)?.rows.find(r => r[0] === 'S')?.[2][0]; return id && Object.values(st.draw[key]).includes(id) ? [[key, id]] : []; }));
 // 一次撕好幾張，照號碼一張一張抽：前面剛抽到的，後面再抽到就算重複。dup 是換成幾顆鑽石
 export function pulls(st, ev, nos, rnd) { const s = structuredClone(st); return nos.flatMap(no => { const own = mine(s), id = tear(s, ev, no, rnd); return id ? [{ no, id, dup: own.has(id) ? ev.rows.find(r => r[2].includes(id))[1] : 0 }] : []; }); }
 // 花在抽獎的金幣。過期的活動也要算，所以從存檔的箱子反推是哪一次

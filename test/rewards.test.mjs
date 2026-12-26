@@ -66,8 +66,8 @@ test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const { DRAW } = await import('../docs/js/marks.js'), ids = Object.keys(R.MARKS), feats = R.rewards(st(), NOW).feats.map(f => f.id);
   for (const id of ids) { assert.ok(DRAW[id], `${id} 沒有畫`); assert.ok(feats.includes(id), `${id} 沒有成就`); }
   const at = Object.values(R.sites(st())); assert.equal(new Set(at.map(String)).size, ids.length); assert.ok(at.every(p => K.canSit(...p)));
-  // 中大的在校園裡，其他縣市的在校園外面
-  for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]), id);
+  // 中大的在校園裡，其他縣市的在校園外面；校園滿了以後，第六批的四個排在北邊校門外
+  for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]) && ids.indexOf(id) < 130, id); assert.deepEqual(['stele', 'bstop', 'ncu60', 'climb'].map(id => R.sites(st())[id].join()), ['0,-10', '2,-10', '4,-10', '6,-8']);
 });
 
 test('練出來的地標、隱藏成就：部位、時段、時間各算各的，事後補記的不算時段', () => {
@@ -117,7 +117,7 @@ test('從中大的梗變來的成就：連續、重複、隔很久、請假卡�
 test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
   const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域');
   const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
-  assert.deepEqual(east.goals, [6, 10, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  assert.deepEqual(east.goals, [6, 10, 12, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
   s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').n, 3);
   assert.ok(!R.rewards(st(), NOW).soon.length);
 });
