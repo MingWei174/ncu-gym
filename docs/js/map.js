@@ -230,7 +230,7 @@ export function House({ part, lv = 1, size = 76, dim }) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
 export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal, onSign, guest, film }) {
-  const cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
+  const [later, again] = useState(0), cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
   const { list, marks, decos } = data, homes = [...list, ...decos], sig = `${homes.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}|${data.land}|${JSON.stringify(data.at)}|${data.garden.n}`, map = useMemo(() => layout(homes, data), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(map.lots[a.at], map.lots[cur.at]) - near(map.lots[b.at], map.lots[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving: moving?.type, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
@@ -243,6 +243,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   useEffect(() => {
     const is = Object.fromEntries([...list.map(b => [b.k, b.lv]), ...marks.map(id => [`mark:${id}`, 1]), ...[...decos.map(b => b.deco), ...data.land].map(id => [`good:${id}`, 1])]), was = W.shown, t = performance.now() + 380;
     if (guest || (away && was)) return;
+    if (was && document.querySelector('dialog.peel[open]')) { const id = setInterval(() => !document.querySelector('dialog.peel[open]') && (clearInterval(id), again(n => n + 1)), 300); return () => clearInterval(id); }   // 籤、扭蛋、寶箱還沒打開，先別說蓋好了什麼，會破梗
     W.shown = { is, hp: data.boss.left, kind: data.boss.id };
     if (!was) return;
     if (was.kind === data.boss.id && data.boss.left < was.hp) W.fx.boss = { t0: performance.now() + 100, n: was.hp - data.boss.left };
@@ -253,7 +254,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     const one = fresh[0] || grown[0]; if (!one) return;
     look(one); setTimeout(() => vibrate(30), 800);
     say(fresh.length > 1 ? `蓋好 ${fresh.length} 棟新房子` : fresh.length ? `蓋好一棟${nameOf(one.part)}` : `${nameOf(one.part)}升到 Lv.${one.lv}`);
-  }, [sig, away, data.boss?.left]);
+  }, [sig, away, data.boss?.left, later]);
 
   const join = () => {
     if (!twin) return say(cur.lv >= C.topOf(cur.part) ? '已經是最高級了' : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
@@ -324,7 +325,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (moving) { W.carry = { id: moving.id, type: moving.type, p: { x: q.x, y: q.y + 30 }, t0: 0 }; W.aim(); const { to } = W.carry; W.carry = null; if (!to) return say(moving.type === 'lot' ? '點一塊建地' : '點一塊亮框的地'); settle(moving.type, moving.id, to); setMoving(null); return setSel(''); }
     const h = pick(p); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
     if (h.k) { setSel(h.k === sel ? '' : h.k); return h.k !== sel && look(list.find(b => b.k === h.k)); }
-    setSel(''); if (!h.sign) sfx(h.pet ? cry(st.wear.pet) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
+    setSel(''); if (!h.sign) sfx(h.pet ? (data.pet.who === 'me' ? 'squeak' : cry(data.pet.wear)) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
   };
   // 長按拿起來，放開就放下。蓋到一半的地標也可以搬
   const settle = (type, id, to) => up(s => { type === 'lot' ? C.move(s, id, to.n) : moveSite(s, id, to.key); });

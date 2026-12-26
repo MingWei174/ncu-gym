@@ -8,9 +8,9 @@ import * as S from './social.js';
 import { titleOf } from './titles.js';
 import { Icon, Plate, Sheet, vibrate } from './ui.js';
 
-export function Visit({ guest: { f, d }, mark, st, up, soc, say, palLook, onChat, onClose }) {
-  const [tray, setTray] = useState(null), [busy, setBusy] = useState(false), look = palLook(f), { lead, bg, ...pet } = f.pet || {}, today = C.ymd();
-  const data = useMemo(() => ({ ...d, guest: 1, n: 0, word: '', visit: null, me: look, pet: { who: 'pet', wear: pet, name: '' }, pals: [{ ...mark, name: '你', title: '' }] }), [d]);
+export function Visit({ guest: { f, d }, mark, st, up, soc, say, pair: [look, pet], onChat, onClose }) {
+  const [tray, setTray] = useState(null), [busy, setBusy] = useState(false), today = C.ymd();
+  const data = useMemo(() => ({ ...d, guest: 1, n: 0, word: '', visit: null, me: look, pet, pals: [{ ...mark, name: '你', title: '' }] }), [d]);
   useEffect(() => { if (st.visits[today]) return; up(s => { s.visits[today] = 1; }); const t = setTimeout(() => say(`今天第一次去朋友的小鎮，金幣 +${WAGE.visit}`), 900); return () => clearTimeout(t); }, []);
   useEffect(() => { const back = e => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose(); addEventListener('keydown', back); return () => removeEventListener('keydown', back); }, []);
   const leave = async id => { setBusy(true); try { soc.heard(f.pair, await S.tell(f.pair, 'visit', id)); vibrate([15, 40, 30]); setTray(null); say(`留了一張貼圖給${f.name}`); } catch (e) { say(e.say || '沒留成功，等一下再試'); } finally { setBusy(false); } };

@@ -7,7 +7,6 @@ import { MARKS, rewards } from './rewards.js';
 import { drawMark } from './marks.js';
 import { still } from './doll.js';
 import * as T from './town.js';
-import { dogName } from './wear.js';
 import { SetBars } from './ui.js';
 
 const SCOOTER = 110;   // 一台機車大約 110 公斤，拿來感受總重量
@@ -40,8 +39,8 @@ export async function postcard(st, id, look, say) {
   await document.fonts.load('700 60px GoRound', name + where).catch(() => {});
   x.fillStyle = '#FFFDF8'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.rect(40, 40, 900, 920); x.clip(); const g = x.createLinearGradient(0, 40, 0, 960); g.addColorStop(0, '#A9DDF3'); g.addColorStop(.62, '#E3F4F7'); g.addColorStop(.62, '#97D187'); g.addColorStop(1, '#7FC173'); x.fillStyle = g; x.fillRect(40, 40, 900, 920);
   x.fillStyle = 'rgba(255,255,255,.8)'; for (const [a, b, r] of [[170, 190, 46], [230, 172, 60], [300, 196, 44], [720, 130, 38], [775, 116, 50], [832, 136, 36]]) { x.beginPath(); x.ellipse(a, b, r, r * .62, 0, 0, 7); x.fill(); }
-  drawMark(x, id, 490, 560, 2.7, 1.3, 'day', 3); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still({ who: 'pet', wear: look.pet?.wear || {} }, { h: 270, turn: 16 }), 640, 930); x.restore();
-  text(name, 990, 160, 74); text(where, 990, 220, 38, '#675D7E'); text(`累積練了 ${days} 天，`, 990, 420, 44); text('我們走到這裡了。', 990, 482, 44); text(`${st.name || '果果'}和${dogName(look.pet?.wear)}`, 990, 580, 40, '#7A3B9A');
+  drawMark(x, id, 490, 560, 2.7, 1.3, 'day', 3); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still(look.pet, { h: 270, turn: 16 }), 640, 930); x.restore();
+  text(name, 990, 160, 74); text(where, 990, 220, 38, '#675D7E'); text(`累積練了 ${days} 天，`, 990, 420, 44); text('我們走到這裡了。', 990, 482, 44); text(`${look.me.name}和${look.pet.name}`, 990, 580, 40, '#7A3B9A');
   x.strokeStyle = '#E0D9EB'; x.lineWidth = 3; for (const y of [660, 730, 800]) { x.beginPath(); x.moveTo(990, y); x.lineTo(1460, y); x.stroke(); }
   // 郵戳
   x.save(); x.translate(1360, 286); x.rotate(-.2); x.strokeStyle = 'rgba(122,59,154,.75)'; x.lineWidth = 5; for (const r of [84, 62]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } text('健好就瘦', 0, -6, 24, 'rgba(122,59,154,.85)', 'center'); text(day, 0, 24, 21, 'rgba(122,59,154,.85)', 'center'); x.restore();
@@ -52,7 +51,7 @@ export async function postcard(st, id, look, say) {
 export function Report({ st, say, look }) {
   const [kind, setKind] = useState(() => (C.report(st, 'week').total ? 'week' : 'last')), r = useMemo(() => C.report(st, kind), [st, kind]), [now, was] = C.PERIOD[kind], best = r.prs[0] && `${EX[r.prs[0].id].name} ${C.setText({ ...st, inbody: [] }, r.prs[0].best)}`;   // 這句會印在分享圖上，不能看得出體重
   const share = async () => {
-    try { await give(await picture(st, r, `${now}的${st.name || '果果'}`, look, best), `健好就瘦_${C.ymd()}.png`, say); } catch { say('圖片做不出來，等一下再試'); }
+    try { await give(await picture(st, r, `${now}的${look.me.name}`, look, best), `健好就瘦_${C.ymd()}.png`, say); } catch { say('圖片做不出來，等一下再試'); }
   };
   const row = (name, a, b, unit) => html`<tr><th scope="row">${name}</th><td class="num"><b>${a.toLocaleString()}</b> ${unit}</td><td class="num soft">${was} ${b.toLocaleString()}</td></tr>`;
   return html`<section><div class="row between"><h2>成果報告</h2><div class="chips">${Object.entries(C.PERIOD).map(([k, [t]]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => setKind(k)}>${t}</button>`)}</div></div>

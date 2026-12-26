@@ -106,7 +106,9 @@ export const POSES = Object.fromEntries(ROWS.map(([id, name, who, price, f, limi
 // 沒選姿勢的時候：松鼠秀肌肉，狗做牠自己的習慣動作
 const OWN = { iron: 'idle', bone: 'sniff', sis: 'pump', egg: 'slow', wood: 'posy', puff: 'hi', cake: 'beg', mochi: 'adore', mango: 'yay', yutu: 'beg', boo: 'hi', ginge: 'adore', tora: 'hug', clou: 'hi', lopi: 'adore', peng: 'yay', wolf: 'howl', corg: 'yay', pood: 'hi', zgoat: 'hi', zaqua: 'yay', zfish: 'adore', zram: 'beg', ztwin: 'hi', zcrab: 'yay', zlion: 'guard', zvirg: 'hi', zscor: 'guard', zsagi: 'yay', ncugirl: 'vsign', ncuboy: 'entry', duck: 'hi', foxy: 'guard', batty: 'doze', frogy: 'yay', hedge: 'beg', sloth: 'hi', alpac: 'idle', leopc: 'hi', blkbr: 'guard', redpa: 'adore', pango: 'beg', magpi: 'yay', koala: 'hug' };
 export const fits = (id, kind) => !!POSES[id] && (POSES[id].who === kind || (kind !== 'me' && POSES[id].who === 'pet'));   // kind：me 或狗的代號
-export const poseId = (id, kind) => (fits(id, kind) ? id : kind === 'me' ? 'flex' : OWN[kind] || 'idle');
+// 果果的姿勢輪到夥伴做，或反過來，就換成意思一樣的那個；沒有的才用自己的
+const LIKE = { run: 'dash', box: 'dash', cheer: 'yay', trophy: 'yay', jump: 'yay', spin: 'yay', wave: 'hi', peace: 'hi', munch: 'beg', hero: 'guard' }, ALSO = { ...Object.fromEntries(Object.entries(LIKE).reverse().map(([a, b]) => [b, a])), ...LIKE };
+export const poseId = (id, kind) => (fits(id, kind) ? id : fits(ALSO[id], kind) ? ALSO[id] : kind === 'me' ? 'flex' : OWN[kind] || 'idle');
 // 縮圖用：同一頁每張都不一樣。part 是在展示哪個部位，擋住的姿勢就不用
 const HIDE = { top: 'munch shy think chest fly hero stand squat bow beg slow posy down full board dig play coach pushup barrel cartw', neck: 'munch shy think fly hero stand bow beg slow posy down full board dig play howl pushup barrel cartw', back: 'fly stand zen munch pushup barrel cartw mwalk', waist: 'munch shy sit tired nap zen fly stand hero slow posy down full pushup barrel deadl', bottom: 'sit tired nap zen fly stand hero pushup barrel', feet: 'hero stand fly down full pushup barrel cartw', wrist: 'fly stand chest shy down full', hat: 'stand fly love cartw barrel', face: 'stand fly cartw barrel' };
 export function pickPose(kind, part, i) {

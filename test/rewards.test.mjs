@@ -139,8 +139,8 @@ test('好友看得到的狀態：不含重量，可以不顯示上線', () => {
 
 test('備份：穿搭跟買過的東西都在，亂填的會被擋掉', () => {
   const s = st(); s.own = { cap: 1, '<x>': 1 }; s.wear.me = { hat: 'cap.1', bottom: '' }; s.unseen = true; const r = C.readBackup(JSON.stringify(s));
-  assert.deepEqual(r.own, { cap: 1 }); assert.deepEqual(r.wear, { me: { hat: 'cap.1', bottom: '' }, pet: {} }); assert.equal(r.unseen, true);
-  assert.deepEqual(C.readBackup(JSON.stringify({ ...s, wear: { me: 'oops', pet: { hat: 5 } } })).wear, { me: {}, pet: {} }); const old = st(); delete old.own; delete old.wear; assert.deepEqual(C.readBackup(JSON.stringify(old)).wear, { me: {}, pet: {} });
+  assert.deepEqual(r.own, { cap: 1 }); assert.deepEqual(r.wear, { me: { hat: 'cap.1', bottom: '' }, pet: {}, ai: {} }); assert.equal(r.unseen, true);
+  assert.deepEqual(C.readBackup(JSON.stringify({ ...s, wear: { me: 'oops', pet: { hat: 5 } } })).wear, { me: {}, pet: {}, ai: {} }); const old = st(); delete old.own; delete old.wear; assert.deepEqual(C.readBackup(JSON.stringify(old)).wear, { me: {}, pet: {}, ai: {} });
 });
 
 test('兩台裝置：各記各的會合在一起，刪掉的不會復活', () => {
@@ -204,5 +204,12 @@ test('五隻狗：隱藏成就或鑽石都能拿到，換狗會戴牠自己的�
   s.sessions = [ses('2026-12-02', times(6, () => set('pushup', 0, 12)))]; assert.deepEqual(has(s), ['bone', 'wood']); s.sessions[0].sets[0].ex = 'bench'; s.sessions[0].sets[0].kg = 20; assert.deepEqual(has(s), ['bone']);
   const fed = n => { const x = st({ inbody: [{ date: '2026-11-01', kg: 60 }] }); times(n, i => { x.food[`2026-12-${String(i + 1).padStart(2, '0')}`] = { goal: 90, items: [{ name: '蛋', p: 95 }] }; }); return x; }; assert.deepEqual(has(fed(6)), []); assert.deepEqual(has(fed(7)), ['egg']); const gap = fed(9); delete gap.food['2026-12-05']; assert.deepEqual(has(gap), [], '中間斷一天就重算');
   s.wear.pet = { neck: 'whistle.0', hat: 'cap.0' }; R.wear(s, 'pet', 'bone.0'); assert.deepEqual(s.wear.pet, { hat: 'cap.0', dog: 'bone.0' }); assert.equal(outfit('pet', s.wear.pet).neck, ''); assert.equal(outfit('pet', {}).neck, 'plate.0'); assert.equal(outfit('pet', { dog: 'cat.0' }).dog, 'iron.0');
-  assert.equal(C.readLive({ ...C.live(s), seen: { toMillis: () => NOW } }, NOW).pet.dog, 'bone.0'); assert.equal(C.readBackup(JSON.stringify(s)).wear.pet.dog, 'bone.0'); assert.equal(R.buy(st(), 'sis'), '還差 30 顆鑽石');
+  const seen = x => C.readLive({ ...C.live(x), seen: { toMillis: () => NOW } }, NOW).pet; s.wear.ai = { dog: 'egg.0' }; assert.equal(seen(s).dog, 'egg.0', '沒有換代表的時候，朋友看到果果和助理'); assert.ok(!seen(s).lead); s.lead = 'pet'; assert.deepEqual([seen(s).dog, seen(s).lead], ['bone.0', 'pet.0']); assert.equal(C.readBackup(JSON.stringify(s)).wear.pet.dog, 'bone.0'); assert.equal(R.buy(st(), 'sis'), '還差 30 顆鑽石');
+});
+
+test('代表你的角色和 AI 助理各選各的，舊的存檔也接得上', () => {
+  const s = st({ own: { bone: 1, sis: 1, cap: 1 } }); R.face(s, 'bone'); R.face(s, 'sis', 'ai'); R.wear(s, 'ai', 'cap.1'); assert.deepEqual([R.facing(s), R.facing(s, 'ai')], ['bone', 'sis']); assert.deepEqual([s.wear.pet, s.wear.ai], [{ dog: 'bone.0' }, { dog: 'sis.0', hat: 'cap.1' }]);
+  R.face(s, 'me', 'ai'); assert.deepEqual(R.roleOf(s, 'ai', 5), { who: 'me', g: 5, wear: { dog: 'me.0', hat: 'cap.1' } }, '果果也能當助理'); R.face(s, 'me'); assert.deepEqual([R.facing(s), R.facing(s, 'ai'), R.keyOf(s)], ['me', 'me', 'me']); R.face(s, 'cat', 'ai'); assert.equal(R.facing(s, 'ai'), 'me', '還沒有的不能換');
+  // 以前只有一隻夥伴：沒換代表的，那隻就是助理；牠已經代表你了，助理換回阿鐵
+  const old = (lead, f) => { const x = st({ lead }); x.wear = { me: {}, pet: { dog: 'bone.0', hat: 'cap.0' } }; return f(x); }; for (const f of [C.settle, x => C.readBackup(JSON.stringify(x))]) { assert.deepEqual(old('', f).wear.ai, { dog: 'bone.0', hat: 'cap.0' }); assert.equal(R.facing(old('pet', f), 'ai'), 'iron'); }
 });

@@ -2,7 +2,8 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { G, LOOP, wave } from './cast.js';
-import { burst, calm, Got, wide } from './event.js';
+import { burst, Got, wide } from './event.js';
+import { calm } from './ticket.js';
 import { mine } from './prize.js';
 import { at, egg, limb, pic, ready, render, ring } from './figure.js';
 import { glow, rays, rnd, starry } from './fx.js';

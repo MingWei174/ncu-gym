@@ -129,6 +129,12 @@ test('每月松果箱：換過內容，以前抽到的還在，剩下的張數�
   assert.equal(R.rewards(s, NOW).titles.find(t => t.id === 'florak').n, 1); P.LAMPS.forEach((id, m) => { s.draw[`pine27${String(m + 1).padStart(2, '0')}`] = { 1: id }; }); assert.ok(R.rewards(s, NOW).titles.find(t => t.id === 'florak').got);
 });
 
+test('一次撕好幾張：同一批裡第二件重複的換鑽石，原本的存檔不會先被動到，剩幾張就撕幾張', () => {
+  const ev = P.pine(+new Date('2026-12-26T12:00')), s = st(), lamp = ev.rows[2][2][0], [, , before] = P.pool(s, ev), at = P.pool(s, ev).slice(0, 2).flatMap(r => r.left).length, n = P.pool(s, ev).flatMap(r => r.left).length;
+  let i = 0; const list = P.pulls(s, ev, [3, 9, 9, 12], () => (at + .5) / (n - i++)); assert.deepEqual(list.map(x => [x.no, x.id]), [[3, lamp], [9, lamp], [12, lamp]], '同一號不會撕兩次'); assert.deepEqual(list.map(x => x.dup), [0, ev.rows[2][1], ev.rows[2][1]]); assert.deepEqual(s.draw, {}); assert.equal(before.left.length, 3);
+  for (let k = 1; k <= 38; k++) P.tear(s, ev, k); assert.equal(P.pulls(s, ev, [38, 39, 40, 41, 42]).length, 2); assert.equal(Object.keys(s.draw[ev.key]).length, 38);
+});
+
 test('學生會扭蛋：十二輪各三十顆，五個大獎都轉到才開下一輪，學生會館十二份剛好七級', () => {
   const all = { ...ITEMS, ...GOODS }, arts = file('../docs/js/arts.js'), mids = U.ROUNDS.flatMap(r => r.mid), bigs = U.ROUNDS.flatMap(r => r.big).filter(id => id !== 'guild'); assert.equal(U.ROUNDS.length, 12); assert.equal(new Set(mids).size, 60, '中獎沒有重複'); assert.equal(new Set(bigs).size, 48, '大獎沒有重複');
   for (const r of U.ROUNDS) { assert.equal(U.tiers(r).flatMap(t => t[2]).length, U.SIZE); assert.deepEqual([r.big.length, r.big[0], r.mid.length], [5, 'guild', 5]); for (const id of r.mid) assert.ok(all[id] && !all[id].limit && !all[id].feat, id); for (const id of r.big.slice(1)) assert.ok(all[id] || titleOf(id) || arts.includes(`['${id}', '`), `${id} 是什麼`); }

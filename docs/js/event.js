@@ -8,17 +8,18 @@ import { Chest } from './chest.js';
 import { Doll } from './dex.js';
 import { drawDoll, Stage, still } from './doll.js';
 import { drawGood, isLand } from './decor.js';
-import { petal } from './flora.js';
+import { petal, posy } from './flora.js';
 import { aura, glow, rays, rgba, rnd, starry } from './fx.js';
 import { GOODS } from './goods.js';
 import { num } from './log.js';
 import { Good } from './map.js';
 import { POSES } from './poses.js';
 import { sky } from './grounds.js';
-import { coming, gradeName, gradeOf, LAMPS, mine, MONTHS, onNow, pine, pool, size, STAMPS, starNow, tear, tickets, titled } from './prize.js';
+import { coming, gradeName, gradeOf, LAMPS, mine, MONTHS, onNow, pine, pool, pulls, size, STAMPS, starNow, tickets, titled } from './prize.js';
 import { goodsOf, rewards, seat } from './rewards.js';
 import { sfx } from './sound.js';
 import { drawStarBoard, StarBox } from './stars.js';
+import { calm, H, Kuji, W } from './ticket.js';
 import { inSet, S as STK, sticker } from './stickers.js';
 import { THEMES } from './themes.js';
 import { RANK, titleOf } from './titles.js';
@@ -54,30 +55,31 @@ export function Prize({ id, g, size: s = 84, live, lv }) {
   if (ITEMS[id].slot === 'stick') return html`<span class="good" style=${`width:${s}px`}><${Art} w=${STK} h=${STK} every=${1e9} deps=${[id]} draw=${x => T.put(x, sticker(inSet(id)[0].id, { who: 'me', g, wear: {} }, 2), 0, 0)} /></span>`;
   return html`<${Doll} d=${dollOf(id, g)} size=${s} t=${.9} />`;
 }
-// 看板：這一箱的大獎站中間，後面是限定的大型建築，飄著這一季的東西
+// 兩個小的站的白色台子
+export const podium = (x, X, Y, h) => { const q = x.createLinearGradient(X - 58, 0, X + 58, 0); [.62, .34, .14].forEach((a, i) => q.addColorStop(i / 2, rgba('#FFFFFF', a))); x.fillStyle = q; x.beginPath(); x.ellipse(X, Y, 58, 11, 0, 0, Math.PI); x.lineTo(X - 58, h); x.lineTo(X + 58, h); x.lineTo(X + 58, Y); x.fill(); x.fillStyle = 'rgba(255,255,255,.86)'; x.beginPath(); x.ellipse(X, Y, 58, 11, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(40,24,70,.2)'; x.beginPath(); x.ellipse(X, Y, 31, 5.4, 0, 0, 7); x.fill(); };
+// 看板：這一箱的主角站中間，兩個小的站在旁邊的台子上（左下角會蓋一塊標題牌，只會蓋到台子），飄著這一季的東西
 export function drawBoard(x, w, h, t, ev, g) {
   const q = x.createLinearGradient(0, 0, 0, h); ev.bg.forEach((c, i) => q.addColorStop(i / 2, c)); x.fillStyle = q; x.fillRect(0, 0, w, h); rays(x, w * .5, h * .62, w * .8, 18, t * .05, '#FFFFFF', .42);
-  const all = ev.rows.flatMap(r => r[2]).filter(id => !isCash(id)), of = k => all.filter(id => goodsOf(id).slot === k), land = of('land')[0], dog = of('dog')[0];
+  const all = ev.rows.flatMap(r => r[2]).filter(id => !isCash(id)), of = k => all.filter(id => goodsOf(id).slot === k), dog = of('dog')[0], Y = h - 60;
   if (ev.id === 'pine') return drawCrate(x, w, h, t, ev, g);
-  if (land) { drawGood(x, land, w * .5, h * .5, h / 250, t, 'day', 2); x.fillStyle = rgba(ev.bg[0], .42); x.fillRect(0, 0, w, h); }
   const dress = Object.fromEntries(all.filter(id => ['hat', 'top', 'coat', 'neck', 'back', 'wrist'].includes(goodsOf(id).slot)).map(id => [goodsOf(id).slot, `${id}.0`])), poses = of('pose').map(id => id.slice(1)), me = poses.filter(p => POSES[p].who === 'me'), pet = poses.find(p => POSES[p].who === 'pet');
   const left = dog ? { who: 'me', g, wear: dress, pose: me[0] } : { who: 'pet', wear: { dog: 'iron.0' }, pose: pet }, right = me[1] || !pet ? { who: 'me', g, wear: { ...dress, coat: dress.coat && dog ? 'nut.0' : dress.coat }, pose: me[1] || me[0] } : { who: 'pet', wear: { dog: `${dog ? 'iron' : 'bone'}.0`, ...(dress.hat && { hat: dress.hat }) }, pose: pet };
-  x.fillStyle = 'rgba(40,24,70,.18)'; for (const [X, r] of [[w * .5, 66], [w * .19, 34], [w * .82, 34]]) { x.beginPath(); x.ellipse(X, h - 14, r, r * .2, 0, 0, 7); x.fill(); }
-  T.put(x, still(left, { h: h * .66, t, turn: 14 }), w * .19, h - 14); T.put(x, still(right, { h: h * .66, t, turn: -26 }), w * .82, h - 14);
+  for (const X of [w * .17, w * .85]) podium(x, X, Y, h);
+  for (const [c, a, b] of [['rgba(255,255,255,.5)', 92, 16], ['rgba(40,24,70,.2)', 62, 10]]) { x.fillStyle = c; x.beginPath(); x.ellipse(w * .5, h - 13, a, b, 0, 0, 7); x.fill(); }
+  T.put(x, still(left, { h: h * .6, t, turn: 14 }), w * .17, Y + 1); T.put(x, still(right, { h: h * .6, t, turn: -26 }), w * .85, Y + 1);
   drawDoll(x, dog ? { who: 'pet', wear: { dog: `${dog}.0` } } : { who: 'me', g, wear: dress, pose: me[0] }, w * .5, h - 14, h * (dog ? 1.02 : .92), { t, turn: Math.sin(t * .8) * 14 });
   sky(x, w, h, t, 0, 0, { fall: THEMES[ev.last].fall });
 }
-// 每月松果箱的看板：木箱打開，這個月的花燈從光裡升起來；果果穿著誕生石的毛色，後面是這個月的大型建築
+// 每月松果箱的看板：一張長檯子，果果（誕生石毛色）、這個月的大型建築、這個月的花燈各站各的，月份掛在檯子正面
 function drawCrate(x, w, h, t, ev, g) {
-  const [land, coat, lamp] = ev.rows.map(r => r[2][0]), X = w / 2, Y = h - 16, up = 7 * Math.sin(t * 1.3), plank = (x0, y0, W, H, s) => { x.fillStyle = s; x.beginPath(); x.roundRect(x0, y0, W, H, 5); x.fill(); };
-  drawGood(x, land, X, h * .4, h / 268, t, 'day', 2); x.fillStyle = rgba(ev.bg[0], .3); x.fillRect(0, 0, w, h);
-  x.fillStyle = 'rgba(40,20,40,.22)'; for (const [a, r] of [[X, 104], [w * .15, 40], [w * .86, 40]]) { x.beginPath(); x.ellipse(a, Y + 3, r, r * .17, 0, 0, 7); x.fill(); }
-  plank(X - 84, Y - 92, 168, 30, '#7A4A24'); plank(X - 78, Y - 88, 156, 20, '#9C6432'); const q = x.createLinearGradient(0, Y - 60, 0, 0); q.addColorStop(0, 'rgba(255,240,170,.95)'); q.addColorStop(1, 'rgba(255,240,170,0)'); x.fillStyle = q; x.beginPath(); x.moveTo(X - 62, Y - 58); x.lineTo(X - 112, 0); x.lineTo(X + 112, 0); x.lineTo(X + 62, Y - 58); x.fill(); glow(x, X, Y - 74, 120, '#FFF3B0', .8);
-  drawGood(x, lamp, X, Y - 128 + up, 1.02, t, 'day', 2);
-  plank(X - 90, Y - 62, 180, 62, '#6A3E1C'); for (let i = 0; i < 3; i++) plank(X - 86, Y - 58 + i * 19, 172, 17, ['#C98B4A', '#BD7E3E', '#B07236'][i]); for (const s of [-1, 1]) { plank(X + s * 78 - 8, Y - 62, 16, 62, '#8A5428'); for (const k of [-52, -10]) { x.fillStyle = '#F2C46A'; x.beginPath(); x.arc(X + s * 78, Y + k, 2.6, 0, 7); x.fill(); } }
-  plank(X - 38, Y - 48, 76, 34, '#FFF3DC'); x.fillStyle = ev.ink; x.font = '700 21px GoRound, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`${ev.m + 1} 月`, X, Y - 30);
-  T.put(x, still({ who: 'me', g, wear: { coat: `${coat}.0` }, pose: 'cheer' }, { h: h * .7, t, turn: 16 }), w * .15, Y + 4); T.put(x, still({ who: 'pet', wear: {}, pose: 'yay' }, { h: h * .6, t, turn: -22 }), w * .86, Y + 4);
-  for (let i = 0; i < 16; i++) { const k = (t * (.07 + rnd(i) * .05) + rnd(i + 5)) % 1; petal(x, ev.m, (rnd(i + 9) * 1.1 - .05) * w + Math.sin(t + i) * 16, -14 + k * (h + 28), 8 + rnd(i + 2) * 6, t * 1.2 + i, .92); }
+  const [land, coat, lamp] = ev.rows.map(r => r[2][0]), Y = h - 57, X = w / 2, box = (a, b, W, H, r, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, W, H, r); x.fill(); };
+  glow(x, X, Y - 84, 190, '#FFFFFF', .7);
+  x.strokeStyle = rgba(ev.ink, .32); x.lineWidth = 2; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(X + s * 236, 4); x.quadraticCurveTo(X + s * 150, 46, X + s * 62, -6); x.stroke(); for (let i = 0; i < 5; i++) { const k = .12 + i * .19, q = 1 - k; posy(x, ev.m, X + s * (q * q * 236 + 2 * q * k * 150 + k * k * 62), q * q * 4 + 2 * q * k * 46 - k * k * 6 + 3, 9 + (i % 2) * 3, t + i, 1, .1 * Math.sin(t * 1.4 + i)); } }
+  box(-6, Y + 7, w + 12, h, 0, '#B97C40'); x.fillStyle = 'rgba(90,48,20,.28)'; x.fillRect(0, Y + 33, w, 2); box(-6, Y - 5, w + 12, 13, 3, '#E9BC7E'); box(-6, Y + 6, w + 12, 4, 0, 'rgba(90,48,20,.32)');
+  x.fillStyle = 'rgba(70,34,14,.26)'; for (const [a, r] of [[88, 34], [X, 74], [w - 82, 34]]) { x.beginPath(); x.ellipse(a, Y + 1, r, 4.5, 0, 0, 7); x.fill(); }
+  drawGood(x, land, X, Y - 59, .68, t, 'day', 2); drawGood(x, lamp, w - 82, Y - 37, .92, t, 'day', 2); T.put(x, still({ who: 'me', g, wear: { coat: `${coat}.0` }, pose: 'cheer' }, { h: 178, t, turn: 16 }), 88, Y + 2);
+  box(X - 49, Y + 15, 98, 33, 9, rgba(ev.ink, .9)); box(X - 46, Y + 18, 92, 27, 7, '#FFF6E2'); x.fillStyle = ev.ink; x.font = '700 21px GoRound, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`${ev.m + 1} 月`, X, Y + 32);
+  for (let i = 0; i < 9; i++) { const k = (t * (.07 + rnd(i) * .05) + rnd(i + 5)) % 1; petal(x, ev.m, (rnd(i + 9) * 1.1 - .05) * w + Math.sin(t + i) * 16, -14 + k * (h + 28), 7 + rnd(i + 2) * 4, t * 1.2 + i, .85 * Math.min(1, (1 - k) * 5)); }
 }
 export const EventCap = ({ st, g, box }) => { if (box === 'union') return html`<${CapsuleCap} st=${st} g=${g} />`; const star = box === 'star' && starNow(), ev = star || (box !== 'pine' && onNow()) || pine(); return html`<${Art} w=${460} h=${250} live every=${40} deps=${[ev.key]} label=${`${ev.name}的看板`} draw=${(x, w, h, t) => (star ? drawStarBoard : drawBoard)(x, w, h, t, ev, g)} />`; };
 
@@ -95,43 +97,54 @@ export function burst(x, w, h, s, t, c1, c2, rank) {
 }
 // 抽到什麼。top：上面的大字；again：下一張的字和要做的事
 export const Got = ({ id, g, top, note, again, close, lv }) => html`<div class="got">${top && html`<b class="grade">${top}</b>`}<div class="show">${isCash(id) || !goodsOf(id) || ['bg', 'stick'].includes(ITEMS[id]?.slot) ? html`<${Prize} id=${id} g=${g} size=${id === 'guild' ? 230 : ITEMS[id]?.slot === 'bg' ? 260 : goodsOf(id) || isCash(id) ? 190 : 280} live lv=${lv} />` : GOODS[id] ? html`<${Good} id=${id} size=${270} live />` : html`<${Stage} dolls=${[dollOf(id, g)]} w=${340} h=${300} label=${prizeName(id)} />`}</div><p>${goodsOf(id)?.limit && html`<${Limit} id=${goodsOf(id).limit} />`}<b class="px">${prizeName(id)}</b></p>${kindOf(id) && html`<p>${kindOf(id)}</p>`}${note && html`<p>${note}</p>`}<div class="row"><button class="btn alt" onClick=${close}>收下</button>${again && html`<button class="btn" onClick=${again[1]}>${again[0]}</button>`}</div></div>`;
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// 撕籤：往右拖，撕過一半就會全部打開。先決定結果才播動畫，所以怎麼撕都一樣
-const HOT = { S: ['#FFFFFF', '#B08CFF'], A: ['#FFD54A', '#FF7A3C'], B: ['#E6B4FF', '#8A3BE0'], C: ['#9BE8FF', '#2F7FE0'], D: ['#B6F5C0', '#2FA85A'] }, rankOf = (gr, id) => (gr === 'S' || gr === 'last' ? 3 : gr === 'A' ? 2 : 'BCD'.includes(gr) && gr && !isCash(id) ? 1 : 0);
-function Peel({ ev, no, id, dup, g, last, again, more, onClose }) {
-  const ref = useRef(), [k, setK] = useState(0), [open, setOpen] = useState(!no), from = useRef(null), grade = no ? gradeOf(ev, id) || '' : 'last', rank = rankOf(grade, id), [c1, c2] = HOT[grade] || (grade === 'last' ? ['#FFE9A8', '#FF7AC0'] : ['#FFF3DC', '#C9A37A']), t0 = useRef(0), hot = rank > 1;
-  useEffect(() => { ref.current.showModal(); if (!no) { vibrate([40, 60, 40, 60, 260]); sfx('get3'); } }, []);
-  const show = () => { if (open) return; setK(1); sfx('rip'); if (rank > 2) sfx('charge'); setTimeout(() => sfx(`get${rank}`), calm() ? 0 : rank > 2 ? 900 : 420); vibrate(hot ? [40, 60, 40, 60, 200] : rank ? [30, 50, 90] : 30); setTimeout(() => { t0.current = 0; setOpen(true); }, calm() ? 0 : rank > 2 ? 900 : 420); };
-  const down = e => { from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }, move = e => { if (from.current == null || open) return; const v = Math.min(1, Math.max(0, (e.clientX - from.current) / 210)); setK(v); if (v > .55) { from.current = null; show(); } }, up = () => { if (from.current == null) return; from.current = null; k < .04 ? show() : setK(0); };
-  return html`<dialog ref=${ref} class=${`peel ${ev.star ? 'star' : ev.id} ${open ? 'open' : ''} k${rank}`} style=${`--a:${c1};--b:${c2};--c1:${ev.bg[1]};--c2:${ev.bg[2]}`} onClose=${onClose} aria-label=${no ? `第 ${no} 張籤` : '最後賞'}><div>
-    <${Art} key=${open} ...${wide()} live every=${33} deps=${[open]} draw=${(x, w, h, t) => { t0.current ||= t; if (open) return burst(x, w, h, t - t0.current, t, c1, c2, rank); glow(x, w / 2, h * .4, 170 + 16 * Math.sin(t * 4), hot ? c1 : '#FFFFFF', hot ? .55 : .2); if (rank > 2 && k === 1) { rays(x, w / 2, h * .4, 420, 30, t * 2, RAIN[Math.floor(t * 12) % 6], .8); } }} />
-    ${open ? html`<${Got} id=${id} g=${g} top=${gradeName(grade)} note=${dup > 0 && `已經有了，換成 ${dup} 顆鑽石。`} close=${() => ref.current.close()} again=${last ? ['還有最後賞', () => { ref.current.close(); last(); }] : again && [more, () => { ref.current.close(); again(); }]} />`
-      : html`<div class="slot"><div class="paper"><small>${ev.name}</small><b class="num">${String(no).padStart(2, '0')}</b></div><div class="cover" style=${`--k:${k}`} role="button" tabindex="0" aria-label="撕開" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { from.current = null; setK(0); }} onKeyDown=${e => (e.key === 'Enter' || e.key === ' ') && show()}><i></i><small>往右撕開</small><${Icon} n="right" size=${26} /></div></div>`}</div></dialog>`;
+// 撕籤：一次最多五張，可以一張一張慢慢撕，也可以全部撕開、一張一張跳出來。先決定結果才播動畫，所以怎麼撕都一樣
+export const MOST = 5;
+const HOT = { S: ['#FFFFFF', '#B08CFF'], last: ['#FFE9A8', '#FF7AC0'], A: ['#FFD54A', '#FF7A3C'], B: ['#E6B4FF', '#8A3BE0'], C: ['#9BE8FF', '#2F7FE0'], D: ['#B6F5C0', '#2FA85A'] }, rankOf = (gr, id) => (gr === 'S' || gr === 'last' ? 3 : gr === 'A' ? 2 : 'BCD'.includes(gr) && gr && !isCash(id) ? 1 : 0);
+// 幾張籤排幾欄最大：手機直的排一欄，電腦排三欄
+const fitting = n => { const box = [innerWidth - 32, innerHeight - (n > 1 ? 170 : 300)]; return Math.max(...[1, 2, 3].map(c => { const r = Math.ceil(n / c); return c > n ? 0 : Math.floor(Math.min(n > 1 ? 330 : 460, (box[0] - (c - 1) * 14) / c, (box[1] - (r - 1) * 12) / r * W / H)); })); };
+function Tear({ ev, list, g, last, again, more, onClose }) {
+  const ref = useRef(), [open, setOpen] = useState({}), [run, setRun] = useState({}), [w, setW] = useState(() => fitting(list.length)), t0 = useRef(0), n = list.length, one = n === 1 && list[0], done = Object.keys(open).length, all = done === n, tick = useRef([]);
+  const gr = list.map(it => (it.no ? gradeOf(ev, it.id) || '' : 'last')), rank = list.map((it, i) => rankOf(gr[i], it.id)), best = Math.max(...rank), tone = i => HOT[gr[i]] || ['#FFF3DC', '#C9A37A'], [c1, c2] = tone(rank.indexOf(best));
+  useEffect(() => { ref.current.showModal(); const f = () => setW(fitting(n)); addEventListener('resize', f); return () => { removeEventListener('resize', f); tick.current.forEach(clearTimeout); }; }, []);
+  const opened = i => { setOpen(o => ({ ...o, [i]: 1 })); sfx(`get${rank[i]}`); vibrate(rank[i] > 1 ? [40, 60, 40, 60, 200] : rank[i] ? [30, 50, 90] : 25); };
+  const every = () => list.map((_, i) => i).filter(i => !open[i]).sort((a, b) => rank[a] - rank[b]).forEach((i, j) => tick.current.push(setTimeout(() => setRun(r => ({ ...r, [i]: 1 })), calm() ? 0 : j * 620)));   // 最好的留到最後撕
+  const sum = k => list.reduce((m, it) => m + (it.id[0] === k && isCash(it.id) ? +it.id.slice(1) : 0) + (k === 'g' ? it.dup : 0), 0), things = list.filter(it => !isCash(it.id) && !it.dup).length;
+  return html`<dialog ref=${ref} class=${`peel tear ${ev.star ? 'star' : ev.id} ${all ? 'open' : ''}`} style=${`--a:${c1};--b:${c2};--c1:${ev.bg[1]};--c2:${ev.bg[2]}`} onClose=${onClose} aria-label=${one ? (one.no ? `第 ${one.no} 張籤` : '最後賞') : `${n} 張籤`}><div>
+    <${Art} key=${all} ...${wide()} live every=${40} deps=${[all]} draw=${(x, w, h, t) => { t0.current ||= t; if (all && one) return burst(x, w, h, t - t0.current, t, c1, c2, best); glow(x, w / 2, h * .42, 260 + 16 * Math.sin(t * 3), ev.bg[1], .28); if (all && best > 1) rays(x, w / 2, h * .42, Math.hypot(w, h) * .6, 24, t * .2, best > 2 ? RAIN[Math.floor(t * 4) % 6] : c1, .6); for (let i = 0; i < 24; i++) { const k = (t * (.05 + rnd(i) * .05) + rnd(i + 3)) % 1; starry(x, rnd(i + 5) * w, h * (1 - k), 8 * Math.sin(k * Math.PI), '#FFFFFF', .8 * Math.sin(k * Math.PI)); } }} />
+    <h2>${one && !one.no ? '最後賞' : ev.name}${n > 1 ? html` <span class="num">${done}/${n}</span>` : ''}</h2>
+    <div class="sheet" style=${`--w:${w}px`}>${list.map((it, i) => html`<span key=${it.no} style=${`--i:${i}`}><${Kuji} ev=${ev} no=${it.no} g=${g} w=${w} rank=${rank[i]} tone=${tone(i)} run=${run[i]} wait=${!done} label=${`第 ${it.no} 張籤，按 Enter 撕開，按右鍵一點一點撕`} onOpen=${() => opened(i)}><b class=${`gr g${gr[i]}`}>${{ S: '隱藏', last: '最後' }[gr[i]] || gr[i]}<small>賞</small></b><span class="pic2"><${Prize} id=${it.id} g=${g} size=${Math.round(w * .39)} live=${!!open[i] && rank[i] > 0} /></span><span class="nm">${prizeName(it.id)}${it.dup > 0 && html`<em>換成 ${it.dup} 鑽</em>`}</span><//></span>`)}</div>
+    ${!all ? html`<div class="after"><p>${one ? '從左邊慢慢往右撕，隨時可以停下來偷看' : '可以一張一張慢慢撕'}</p><button class="btn" onClick=${every}>${one ? '直接撕開' : '全部撕開'}</button></div>`
+      : html`<div class="after on">${one ? html`<p>${goodsOf(one.id)?.limit && html`<${Limit} id=${goodsOf(one.id).limit} />`}<b class="px">${prizeName(one.id)}</b></p>${(one.dup > 0 || kindOf(one.id)) && html`<p>${one.dup > 0 ? `已經有了，換成 ${one.dup} 顆鑽石。` : kindOf(one.id)}</p>`}` : html`<p><b>${[things && `${things} 件東西`, sum('c') && `金幣 +${num(sum('c'))}`, sum('g') && `鑽石 +${sum('g')}`].filter(Boolean).join('、') || '都收好了'}</b></p>`}<div class="row"><button class="btn alt" autofocus onClick=${() => ref.current.close()}>收下</button>${last ? html`<button class="btn" onClick=${() => { ref.current.close(); last(); }}>還有最後賞</button>` : again && html`<button class="btn" onClick=${() => { ref.current.close(); again(); }}>${more}</button>`}</div></div>`}</div></dialog>`;
 }
 // 隱藏賞：抽到以前只看得到一個問號
 const Secret = ({ size: n = 150 }) => html`<span class="good mini" style=${`width:${n}px`}><${Art} w=${150} h=${112} live every=${40} label="隱藏賞" draw=${(x, w, h, t) => { const q = x.createConicGradient(t * .6, w / 2, h / 2); [...RAIN, RAIN[0]].forEach((c, i) => q.addColorStop(i / 6, c)); x.fillStyle = q; x.fillRect(0, 0, w, h); rays(x, w / 2, h / 2, 130, 14, -t * .25, '#FFFFFF', .5); glow(x, w / 2, h / 2, 66, '#2A1450', .95); x.fillStyle = '#FFFFFF'; x.font = `700 ${64 + 4 * Math.sin(t * 3)}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', w / 2, h / 2 + 3); for (let i = 0; i < 10; i++) { const k = Math.sin((t * .6 + rnd(i)) * Math.PI) ** 2, a = i / 10 * 6.283 + .3; starry(x, w / 2 + Math.cos(a) * w * (i % 2 ? .43 : .33), h / 2 + Math.sin(a) * h * (i % 2 ? .4 : .34), 9 * k, '#FFFFFF', k); } }} /></span>`;
-// 撕一張的流程：松果賞和星座賞共用。回傳免費籤、撕第幾張、隨便挑一張、正在打開的那個畫面
+// 撕籤的流程：松果賞和星座賞共用。點號碼是先挑起來（最多五張），按下去才一次撕；picks 是挑了哪幾張
 export function useTear({ st, up, say, rw, g, ev, film }) {
-  const [now, setNow] = useState(null), t = tickets(st, ev), all = size(ev), ref = useRef(st), word = ev.star ? '摘' : '撕', unit = ev.star ? '顆' : '張'; ref.current = st;
+  const [now, setNow] = useState(null), [picks, setPicks] = useState([]), t = tickets(st, ev), all = size(ev), ref = useRef(st), word = ev.star ? '摘' : '撕', unit = ev.star ? '顆' : '張', most = Math.min(MOST, t.left), cost = n => Math.max(0, n - t.spare) * ev.price; ref.current = st;
   const free = () => Array.from({ length: all }, (_, i) => i + 1).filter(n => !ref.current.draw[ev.key]?.[n]);
-  const pull = no => {
-    const s = structuredClone(ref.current), k = tickets(s, ev); if (!k.left) return say(ev.star ? '這片天空摘完了' : '整箱都撕完了');
-    if (!k.spare) { const coin = rewards(s).coin; if (coin < ev.price) return say(`沒有免費籤了，用金幣要 ${ev.price}，還差 ${ev.price - coin}`); if (!confirm(`免費籤用完了，用 ${ev.price} 金幣${word}第 ${no} 號？`)) return; }
-    const own = mine(s), id = tear(s, ev, no); if (!id) return; const dup = own.has(id) ? ev.rows.find(r => r[2].includes(id))[1] : 0;
-    up(x => { (x.draw[ev.key] ||= {})[no] = id; if (GOODS[id]?.slot === 'land' && !own.has(id)) seat(x, id); }); setNow({ no, id, dup, end: k.left === 1 && { id: ev.last, dup: own.has(ev.last) ? 60 : 0 } });
+  const pick = n => (picks.includes(n) ? setPicks(picks.filter(x => x !== n)) : picks.length < MOST ? (setPicks([...picks, n]), vibrate(8), sfx('tap')) : say(`一次最多${word} ${MOST} ${unit}`));
+  const pull = nos => {
+    const s = ref.current, k = tickets(s, ev), pay = Math.max(0, nos.length - k.spare), sum = pay * ev.price, coin = rewards(s).coin; if (!k.left) return say(ev.star ? '這片天空摘完了' : '整箱都撕完了');
+    if (sum > coin) return say(`免費籤有 ${k.spare} 張，另外 ${pay} ${unit}要 ${num(sum)} 金幣，還差 ${num(sum - coin)}`); if (pay && !confirm(`${k.spare ? `免費籤 ${k.spare} 張，另外 ${pay} ${unit}` : '免費籤用完了，'}用 ${num(sum)} 金幣，好嗎？`)) return;
+    const list = pulls(s, ev, nos); if (!list.length) return;
+    up(x => { for (const it of list) { (x.draw[ev.key] ||= {})[it.no] = it.id; if (isLand(it.id) && !it.dup) seat(x, it.id); } }); setPicks([]); setNow({ list, end: k.left === list.length && { no: 0, id: ev.last, dup: mine(s).has(ev.last) || list.some(it => it.id === ev.last) ? 60 : 0 } });
   };
-  const pal = now?.no && !now.dup && goodsOf(now.id)?.slot === 'dog' && now.id, grand = () => setNow({ ...now.end, no: 0 }), shut = () => { setNow(null); if (pal) film('mate', { id: pal }, now.end ? grand : undefined); };   // 抽到新夥伴：收下以後牠來敲門
-  const lucky = () => { const f = free(); if (f.length) pull(f[Math.floor(Math.random() * f.length)]); };
-  return { t, all, pull, lucky, view: now && html`<${Peel} key=${now.no || 'last'} ev=${ev} ...${now} g=${g} last=${now.end && (pal ? () => {} : () => setTimeout(grand, 60))} again=${!pal && t.left > 0 && (t.spare > 0 || rw.coin >= ev.price) && (() => setTimeout(lucky, 60))} more=${`再${word}一${unit}`} onClose=${shut} />` };
+  const pals = now ? now.list.filter(it => it.no && !it.dup && goodsOf(it.id)?.slot === 'dog') : [], grand = () => setNow({ list: [now.end] }), shut = () => { setNow(null); pals.forEach((it, i) => film('mate', { id: it.id }, now.end && i === pals.length - 1 ? grand : undefined)); };   // 抽到新夥伴：收下以後牠來敲門
+  const lucky = n => { const f = free(), nos = []; while (nos.length < n && f.length) nos.push(f.splice(Math.floor(Math.random() * f.length), 1)[0]); if (nos.length) pull(nos.sort((a, b) => a - b)); };
+  const n = Math.min(now?.list.length || 1, t.left), redo = now?.list[0].no > 0 && !pals.length && n > 0 && (t.spare > 0 || rw.coin >= ev.price);
+  // 下面那排按鈕：沒挑就幫你挑，挑了就撕挑的
+  const price = k => (cost(k) ? html`${t.spare > 0 && t.spare < k ? `${t.spare} 張免費＋` : ''}<${Coin} size=${14} />${num(cost(k))}` : `用 ${k} 張免費籤`);
+  const bar = !t.left ? html`<button class="btn big go" disabled>${ev.star ? '這片天空摘完了' : '這箱撕完了'}</button>` : picks.length ? html`<div class="row turns"><button class="btn big hot" onClick=${() => pull(picks)}>${word}開這 ${picks.length} ${unit}<small>${price(picks.length)}</small></button><button class="btn big alt" onClick=${() => setPicks([])}>放回去</button></div>` : html`<div class="row turns"><button class="btn big" onClick=${() => lucky(1)}>幫我挑 1 ${unit}<small>${price(1)}</small></button>${most > 1 && html`<button class="btn big hot" onClick=${() => lucky(most)}>一次${word} ${most} ${unit}<small>${price(most)}</small></button>`}</div>`;
+  return { t, all, pick, picks, bar, view: now && html`<${Tear} key=${now.list.map(it => it.no).join()} ev=${ev} list=${now.list} g=${g} last=${now.end && !pals.length && (() => setTimeout(grand, 60))} again=${redo && (() => setTimeout(() => lucky(n), 60))} more=${`再${word} ${n} ${unit}`} onClose=${shut} />` };
 }
 function Box({ st, up, say, rw, g, ev, onEnd, film }) {
-  const { t, all, pull, lucky, view } = useTear({ st, up, say, rw, g, ev, film }), torn = st.draw[ev.key] || {}, rest = pool(st, ev), had = mine(st), secret = ev.rows.find(r => r[0] === 'S')?.[2][0], pct = n => (t.left ? `${(n / t.left * 100).toFixed(n / t.left < .1 ? 2 : 1)}%` : '');
+  const { t, all, pick, picks, bar, view } = useTear({ st, up, say, rw, g, ev, film }), torn = st.draw[ev.key] || {}, rest = pool(st, ev), had = mine(st), secret = ev.rows.find(r => r[0] === 'S')?.[2][0], pct = n => (t.left ? `${(n / t.left * 100).toFixed(n / t.left < .1 ? 2 : 1)}%` : '');
   return html`<section class=${`fair ${ev.id}`} style=${`--k1:${ev.bg[1]};--k2:${ev.bg[2]}`}><div class="row between"><h2>${ev.id === 'pine' ? ev.name : titled(ev)}</h2>${ev.id !== 'pine' ? html`<${Limit} id=${ev.id} />` : html`<b class="num">${ev.m + 1} 月</b>`}</div><p>${ev.say}。${full(ev.from)} 到 ${full(last(ev.to))}${ev.again ? '，這次是復刻' : ''}。</p><${Count} key=${ev.key} to=${ev.to} onEnd=${onEnd} />
       <div class="grands">${ev.id === 'pine' && ev.rows.slice(0, 3).map(([gr, , [id]], i) => html`<figure key=${gr} class=${i ? 'grand' : 'grand all'}><small>${gr} 賞</small><${Prize} id=${id} g=${g} size=${i ? 128 : 164} live /><figcaption><b>${prizeName(id)}</b><small>${had.has(id) ? '拿到了' : `${kindOf(id)}，現在 ${pct(rest[i].left.length)}`}</small></figcaption></figure>`)}<figure class="grand"><small>最後賞</small><${Prize} id=${ev.last} g=${g} size=${136} live /><figcaption><b>${prizeName(ev.last)}</b><small>撕走最後一張的人，另外再拿</small></figcaption></figure>${secret && html`<figure class="grand"><small>隱藏賞</small>${had.has(secret) ? html`<${Prize} id=${secret} g=${g} size=${136} live />` : html`<${Secret} />`}<figcaption><b>${had.has(secret) ? prizeName(secret) : '會動的背景'}</b><small>${rest.at(-1).left.length ? `整箱只有 1 張，現在 ${pct(1)}` : '這箱已經抽到了'}</small></figcaption></figure>`}</div>
       <div class="stubs"><p><b class="num">${t.spare}</b><small>張免費籤</small></p><p><b class="num">${t.left}</b><small>箱子裡還有</small></p><p><b class="num"><${Coin} size=${20} />${num(rw.coin)}</b><small>一張 ${ev.price} 金幣</small></p></div>
-      <div class="board" role="group" aria-label=${`${all} 張籤，挑一張`}>${Array.from({ length: all }, (_, i) => i + 1).map(n => { const id = torn[n], gr = id && gradeOf(ev, id), word = gr === 'S' ? '隱' : gr || '★'; return html`<button key=${n} disabled=${!!id} class=${id ? `out g${gr}` : ''} style=${`--r:${((n * 37) % 7) - 3}deg`} onClick=${() => pull(n)} aria-label=${id ? `${n} 號，${gradeName(gr)}，${prizeName(id)}` : `${n} 號`}>${id ? html`<b>${word}</b>` : html`<span class="num">${n}</span>`}</button>`; })}</div>
-      <button class="btn big go" disabled=${!t.left} onClick=${lucky}>${t.left ? (t.spare ? '幫我挑一張' : `用 ${ev.price} 金幣撕一張`) : '這箱撕完了'}</button><p class="soft">每張都有獎。撕開哪一張是在你點下去的時候，從剩下的獎裡隨機決定的。</p></section>
+      <div class="board" role="group" aria-label=${`${all} 張籤，最多挑 ${MOST} 張`}>${Array.from({ length: all }, (_, i) => i + 1).map(n => { const id = torn[n], gr = id && gradeOf(ev, id), word = gr === 'S' ? '隱' : gr || '★'; return html`<button key=${n} disabled=${!!id} class=${id ? `out g${gr}` : ''} style=${`--r:${((n * 37) % 5) - 2}deg`} aria-pressed=${picks.includes(n)} onClick=${() => pick(n)} aria-label=${id ? `${n} 號，${gradeName(gr)}，${prizeName(id)}` : `${n} 號`}>${id ? html`<b>${word}</b>` : html`<span class="num">${n}</span>`}</button>`; })}</div>
+      ${bar}<p class="soft">點號碼自己挑，一次最多 ${MOST} 張。每張都有獎，裡面是什麼，在你按下去的時候從剩下的獎裡隨機決定。</p></section>
     ${ev.id !== 'pine' && html`<section><h2>集章</h2><div class="stamps">${STAMPS.map(([n, id]) => html`<div class=${t.used >= n ? 'on' : ''}><${Prize} id=${id} size=${54} /><small>${t.used >= n ? '拿到了' : `撕滿 ${n} 張`}</small></div>`)}</div><p class="soft">這一箱撕了 ${t.used} 張，到了就自動送。</p></section>`}
     <section><h2>還剩哪些獎</h2>${ev.rows.filter(r => r[0] !== 'S').map(([gr, , ids], i) => { const n = rest[i].left.length, uniq = [...new Set(ids)]; return html`<div class=${`prize g${gr} ${n ? '' : 'gone'}`} key=${gr}><b>${gr}<small>賞</small></b><div class="pics">${uniq.map(id => html`<figure key=${id} class=${!isCash(id) && !rest[i].left.includes(id) ? 'gone' : ''}><${Prize} id=${id} g=${g} size=${isCash(id) ? 58 : 82} /><figcaption>${prizeName(id)}${kindOf(id) && html`<small>${kindOf(id)}</small>`}</figcaption></figure>`)}</div><p class="num"><b>${n}</b>/${ids.length}<small>${pct(n)}</small></p></div>`; })}
       <p class="soft">百分比是下一張抽中的機率，會跟著箱子裡剩下的變。A 賞和隱藏賞一開始都是 ${(100 / all).toFixed(2)}%，最多 ${all} 張一定抽到。已經有的東西又抽到，會換成鑽石。${ev.id === 'pine' ? '星光寶箱到「魔王」那一頁打開。' : ''}</p></section>

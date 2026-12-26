@@ -7,13 +7,12 @@ import { EX, MUSCLES } from './data.js';
 import { num } from './log.js';
 import * as S from './social.js';
 import { SetBars, vibrate } from './ui.js';
-import { dogName } from './wear.js';
 
 const RIR = b => (b.rookie ? '留 2 下' : '留 1 到 2 下');
-export function Mine({ st, up, say, soc, go }) {
+export function Mine({ st, up, say, soc, look, go }) {
   const b = useMemo(() => blueprint(st), [st]), { body, goal, eat } = b, [note, setNote] = useState(''), [busy, setBusy] = useState(false), more = id => html`<button class="link" onClick=${() => go('learn', `tip-${id}`)}>為什麼</button>`, same = st.goal === goal.goal && st.focus === b.focus;
   const use = () => { up(s => { s.goal = goal.goal; s.focus = b.focus; }); vibrate(20); say('套用了，之後的課表和熱量都照這份'); };
-  const ask = async () => { if (st.chat !== 2) { say('先在這一頁打開 AI，再回來按一次'); return go('coach'); } setBusy(true); try { setNote(await S.chat('看完我的規劃，告訴我最值得先做的一件事、最容易失敗的地方，還有遇到那個地方要怎麼辦。講具體一點。', [], `${brief(st, b)}\n\n${C.aiFacts(st, null, false)}`, '', dogName(st.wear.pet))); } catch (e) { say(e.say || '現在連不上 AI，等一下再試'); } finally { setBusy(false); } };
+  const ask = async () => { if (st.chat !== 2) { say('先在這一頁打開 AI，再回來按一次'); return go('coach'); } setBusy(true); try { setNote(await S.chat('看完我的規劃，告訴我最值得先做的一件事、最容易失敗的地方，還有遇到那個地方要怎麼辦。講具體一點。', [], `${brief(st, b)}\n\n${C.aiFacts(st, null, false)}`, '', look.ai.name)); } catch (e) { say(e.say || '現在連不上 AI，等一下再試'); } finally { setBusy(false); } };
   return html`<section class="lead"><h2>${st.name || '你'}的 12 週</h2><p class="big2">${goal.both ? '一邊長肌肉，一邊掉脂肪' : { muscle: '這一輪先增肌', cut: '這一輪先減脂，把肌肉留住', strength: '這一輪練力氣', health: '這一輪吃平、把力氣練上來' }[goal.goal]}</p>${goal.why.map(t => html`<p>${t}</p>`)}${goal.turn && html`<p class="note">你設定的目標是「${C.GOALS[st.goal]}」，跟這裡的建議不一樣。要照哪個走你決定。</p>`}
       ${!same && html`<button class="btn big" onClick=${use}>套用到我的課表</button>`}<div class="row wrap">${more('which')}<button class="link" onClick=${() => go('more')}>改天數、時間、經驗</button></div></section>
     <section><h2>現在的你</h2>${body ? html`<div class="stats"><div class="stat"><small>體重</small><p><b class="num">${body.now.kg}</b> 公斤</p></div>${body.now.smm ? html`<div class="stat"><small>骨骼肌</small><p><b class="num">${body.now.smm}</b> 公斤</p></div>` : ''}${body.now.pbf ? html`<div class="stat"><small>體脂率</small><p><b class="num">${body.now.pbf}</b> %</p></div>` : ''}<div class="stat"><small>最近一週練</small><p><b class="num">${b.came}</b> 天</p></div></div>${body.say.map(t => html`<p>${t}</p>`)}` : html`<p>量一次 InBody，拍照就能讀進來。有體脂和骨骼肌，這份規劃才會真的照你的身體排。</p><button class="btn" onClick=${() => go('body', 'inbody')}>去登錄 InBody</button>`}
@@ -26,6 +25,6 @@ export function Mine({ st, up, say, soc, go }) {
     <section><h2>12 週怎麼走</h2><ol class="path">${b.steps.map(([w, t]) => html`<li key=${w}><b>${w}</b><p>${t}</p></li>`)}</ol>${more(b.rookie ? 'stage' : 'slow')}</section>
     <section><h2>怎麼吃</h2>${eat.macros ? html`<div class="stats"><div class="stat"><small>每天熱量</small><p><b class="num">${num(eat.en.range[0])}–${num(eat.en.range[1])}</b></p><small>大卡</small></div><div class="stat"><small>蛋白質</small><p><b class="num">${eat.prot}</b> g</p><small>一餐約 ${eat.meal} g</small></div><div class="stat"><small>碳水</small><p><b class="num">${eat.macros.c}</b> g</p></div><div class="stat"><small>脂肪</small><p><b class="num">${eat.macros.f}</b> g</p></div></div>` : eat.prot ? html`<p>蛋白質一天 <b class="num">${eat.prot}</b> 克，分四餐，一餐約 ${eat.meal} 克。InBody 多填「基礎代謝」，就能算熱量。</p>` : html`<p>填了體重，這裡會算出一天的熱量和蛋白質。</p>`}
       <p>${eat.rate}</p>${eat.n > 2 ? html`<p>最近有記的 ${eat.n} 天，平均${eat.k ? ` ${num(eat.k)} 大卡、` : ''}蛋白質 ${eat.p} 克${eat.prot ? eat.p >= eat.prot ? '，蛋白質夠了' : `，離目標還差 ${eat.prot - eat.p} 克` : ''}。</p>` : html`<p class="soft">連續記三天吃的東西，這裡就能告訴你差在哪。</p>`}${more(goal.goal === 'cut' ? 'deficit' : 'gain')}</section>
-    <section><h2>什麼時候再看一次</h2><p>四到六週後，同一台機器、同一個時段、狀態差不多的時候再量 InBody。量完這頁會自己重算。</p>${RECAPTCHA && soc.user ? html`<button class="btn alt" disabled=${busy} onClick=${ask}>${busy ? '想一下' : `請${dogName(st.wear.pet)}再看一次（AI）`}</button>` : html`<p class="soft">登入以後，還可以請 AI 針對這份規劃再給意見。</p>`}${note && html`<p class="note" style="white-space:pre-line">${note}</p><p class="soft">AI 回答的，可能會錯。它看不到你的體重和 InBody。</p>`}
+    <section><h2>什麼時候再看一次</h2><p>四到六週後，同一台機器、同一個時段、狀態差不多的時候再量 InBody。量完這頁會自己重算。</p>${RECAPTCHA && soc.user ? html`<button class="btn alt" disabled=${busy} onClick=${ask}>${busy ? '想一下' : `請${look.ai.name}再看一次（AI）`}</button>` : html`<p class="soft">登入以後，還可以請 AI 針對這份規劃再給意見。</p>`}${note && html`<p class="note" style="white-space:pre-line">${note}</p><p class="soft">AI 回答的，可能會錯。它看不到你的體重和 InBody。</p>`}
       <p class="soft">這份是照你的紀錄和公認的訓練原則算的，不是醫療建議。有疾病、受傷、懷孕或在吃藥，先問醫生。</p></section>`;
 }

@@ -53,7 +53,7 @@ const allow = async () => { try { return !window.DeviceMotionEvent?.requestPermi
 const FACE = ['', 'tired', 'think', 'idle', 'peace', 'cheer'];
 export function Mood({ st, up, day, look }) {
   const d = st.diary[day] || {}, put = x => up(s => { const n = { mood: 3, text: '', ...s.diary[day], ...x }; s.diary[day] = n; });
-  return html`<div class="moods" role="group" aria-label="心情">${[1, 2, 3, 4, 5].map(m => html`<button aria-pressed=${d.mood === m} onClick=${() => { put({ mood: m }); vibrate(12); }}><${Face} d=${{ ...look.me, wear: { coat: st.wear.me.coat }, pose: FACE[m] }} size=${52} /><small>${MOODS[m]}</small></button>`)}</div>
+  return html`<div class="moods" role="group" aria-label="心情">${[1, 2, 3, 4, 5].map(m => html`<button aria-pressed=${d.mood === m} onClick=${() => { put({ mood: m }); vibrate(12); }}><${Face} d=${{ who: 'me', g: look.me.g, wear: { coat: st.wear.me.coat }, pose: FACE[m] }} size=${52} /><small>${MOODS[m]}</small></button>`)}</div>
     <textarea class="in" rows="3" maxlength="200" aria-label="日記" placeholder="一兩句就好，例如：下雨還是去了，腿好痠" value=${d.text || ''} onChange=${e => put({ text: e.target.value.trim() })}></textarea>`;
 }
 // 花盆：空的、剛種下去、長葉子、長好了（葉子一直抖，土裡冒出兩隻耳朵）

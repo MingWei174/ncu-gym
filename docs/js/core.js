@@ -18,7 +18,7 @@ export const fresh = () => ({
   gyms: { ncu: { name: '中大運動中心', equip: [...NCU_EQUIP], crowd: true, limit: 60, ok: false } },
   sessions: [], active: null, inbody: [], food: {}, custom: [], rest: {},
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
-  town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {} }, unseen: false, chat: false,
+  town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {}, ai: {} }, unseen: false, chat: false,
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
   read: {}, meets: {}, paired: {}, visits: {},   // 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
@@ -351,9 +351,11 @@ export function town(st) {
   }
   return Object.values(out).map(b => ({ ...b, lv: Math.min(topOf(b.part), 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
 }
+// 舊的存檔沒有分助理：以前陪在旁邊的那隻，就是現在的 AI 助理；牠已經去代表你的話，換阿鐵來
+const helper = st => (st.lead ? {} : { ...st.wear.pet });
 // 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
 export function settle(st) {
-  st.sessions.sort((a, b) => a.start - b.start);
+  st.sessions.sort((a, b) => a.start - b.start); st.wear.ai ||= helper(st);
   const t = st.town; t.spot ||= {}; const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
@@ -580,7 +582,7 @@ export const packWear = w => { const s = Object.entries(w).filter(([, v]) => v).
 const readWear = s => Object.fromEntries(String(s ?? '').split(',').map(x => x.match(/^([a-z]{2,8}):([a-z0-9]{2,12}\.\d)$/)).filter(Boolean).map(m => [m[1], m[2]]));
 export function live(st) {
   const s = all(st).at(-1), x = s?.sets.at(-1);
-  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear({ ...st.wear.me, bg: '', title: st.title && `${st.title}.0`, show: st.show && `${st.show}.0` }), pet: packWear({ ...st.wear.pet, lead: st.lead && 'pet.0', bg: st.wear.me.bg }) };   // 背景放在狗那格：松鼠那格穿滿了會超過 200 字
+  return { on: st.unseen ? 0 : st.active && !st.active.past ? 2 : 1, move: x ? (EX[x.ex]?.name || '').slice(0, 20) : '', moveAt: x ? x.t || s.end || s.start : 0, me: packWear({ ...st.wear.me, bg: '', title: st.title && `${st.title}.0`, show: st.show && `${st.show}.0` }), pet: packWear({ ...(st.lead || /^me\./.test(st.wear.ai?.dog) ? st.wear.pet : st.wear.ai), lead: st.lead && 'pet.0', bg: st.wear.me.bg }) };   // 背景放在狗那格：松鼠那格穿滿了會超過 200 字
 }
 // 三分半內有回報才算在線上（每兩分鐘回報一次）。seen 是伺服器時間，沒有就是他不想讓人看
 export function readLive(d, now = Date.now()) {
@@ -848,7 +850,7 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
-  for (const who of ['me', 'pet']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v))));
+  for (const who of ['me', 'pet', 'ai']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v)))); if (!d.wear?.ai) st.wear.ai = helper(st);
   for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,2})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
   for (const [k, v] of Object.entries(d.swap || {})) if (/^\d{12,14}$/.test(k) && n(v, 1, 1e5)) st.swap[k] = Math.round(v);

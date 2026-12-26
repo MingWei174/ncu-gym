@@ -454,13 +454,18 @@ export function buy(st, id) {
 }
 // 穿上或脫下：v 是「代號.第幾個顏色」。同一件再點一次就脫掉
 export function wear(st, who, v) {
-  const [id] = v.split('.'), i = ITEMS[id]; if (!i || !owns(st, id)) return;
-  st.wear[who][i.slot] = outfit(who, st.wear[who])[i.slot] === v ? '' : v;
-  if (i.slot === 'dog') delete st.wear[who].neck;   // 換一隻狗，先戴牠自己的項圈
+  const [id] = v.split('.'), i = ITEMS[id], on = st.wear[who]; if (!i || !owns(st, id)) return;
+  on[i.slot] = outfit(who === 'me' || breed(on) === 'me' ? 'me' : 'pet', on)[i.slot] === v ? '' : v;
+  if (i.slot === 'dog') delete on.neck;   // 換一隻狗，先戴牠自己的項圈
 }
-// 換誰代表你：'me' 是果果，其他是夥伴的代號。地圖左上角、好友看到的、排行榜、貼圖、動畫的主角都是牠；背景跟著你，不用換
-export const facing = st => (st.lead ? breed(st.wear.pet) : 'me');
-export function face(st, id) { if (id !== 'me' && !owns(st, id)) return; st.lead = id === 'me' ? '' : 'pet'; if (id !== 'me' && breed(st.wear.pet) !== id) wear(st, 'pet', `${id}.0`); }
+// 兩個角色各選各的，穿搭也分開。代表你的：左上角、今天頁、好友看到的、排行榜、貼圖、動畫的主角。'ai' 是 AI 助理：地圖上陪著你、回答問題。'me' 是果果，其他是夥伴的代號；背景跟著你，不用換
+export const keyOf = (st, role) => (role === 'ai' ? 'ai' : st.lead ? 'pet' : 'me');   // 那個角色的穿搭放在 st.wear 的哪一格
+export const facing = (st, role) => (keyOf(st, role) === 'me' ? 'me' : breed(st.wear[keyOf(st, role)]));
+export const roleOf = (st, role, g) => ({ who: facing(st, role) === 'me' ? 'me' : 'pet', g, wear: st.wear[keyOf(st, role)] });
+export function face(st, id, role) {
+  if (id !== 'me' && !owns(st, id)) return; if (role !== 'ai') st.lead = id === 'me' ? '' : 'pet';
+  const on = st.wear[keyOf(st, role)]; if (facing(st, role) !== id) { on.dog = `${id}.0`; delete on.neck; }
+}
 // 以前用松果解鎖的裝備，換成一樣的衣服
 export const oldGear = cones => Object.fromEntries([[3, 'hat', 'band.0'], [8, 'wrist', 'wraps.0'], [15, 'waist', 'belt.0'], [25, 'back', 'cape.0']].filter(g => cones >= g[0]).map(g => [g[1], g[2]]));
 // 這次之後多了什麼：練完的戰報用

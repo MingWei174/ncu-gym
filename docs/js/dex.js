@@ -6,7 +6,7 @@ import * as C from './core.js';
 import { crewStill } from './crew.js';
 import { FOE, FOES, GIANTS, HALL, MUSCLES, WORLDS } from './data.js';
 import { isLand } from './decor.js';
-import { Stage, still } from './doll.js';
+import { Stage, still, tuck } from './doll.js';
 import { glow, rays, starry } from './fx.js';
 import { GOODS } from './goods.js';
 import { CREW, SEED } from './life.js';
@@ -14,11 +14,11 @@ import { Good, House, Quote, Sight } from './map.js';
 import { fits, POSES } from './poses.js';
 import { EVENTS, mine } from './prize.js';
 import { SPECIALS } from './union.js';
-import { face, facing, inRegion, MARKS, owns, REGIONS } from './rewards.js';
+import { face, facing, inRegion, MARKS, owns, REGIONS, roleOf } from './rewards.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
 import { Art, Limit, Sheet } from './ui.js';
-import { cry, ITEMS, kindOf, outfit } from './wear.js';
+import { cry, ITEMS, outfit } from './wear.js';
 
 // [代號, 名字, 介紹, 牠會說的話, 還沒來的提示]。提示故意不說清楚
 export const WHO = [
@@ -75,7 +75,7 @@ export const WHO = [
   ['magpi', '長尾', '台灣藍鵲，尾巴比身體長。便當打開的那一秒，牠會準時出現。', '你的蛋白質？現在是我的了。', '商店有賣'],
   ['koala', '抱抱', '無尾熊，一天睡二十個小時，剩下的四個小時都抱著槓鈴架。', '我沒有在用。我只是抱著。', '商店有賣'],
 ];
-export const Doll = ({ d, size = 100, dim, turn = -12, t }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${108} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => T.put(x, still(d, { h: 130, turn, t }), w / 2 - (d.who === 'me' ? 5 : 0), h - 6)} /></span>`;
+export const Doll = ({ d, size = 100, dim, turn = -12, t }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${108} every=${1e9} deps=${[JSON.stringify(d)]} draw=${(x, w, h) => tuck(x, d, w, h, { turn, t, most: 130 })} /></span>`;
 export const Crew = ({ id, size = 90, dim, act = 'wave', gold }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${100} h=${100} every=${1e9} deps=${[id, gold]} label=${dim ? '' : CREW[id].name} draw=${(x, w, h) => T.put(x, crewStill(id, { h: 98, t: .7, act, gold }), w / 2 - 4, h - 4)} /></span>`;
 
 // 小隊其中一隻的名片：會動的本人、自我介紹、友情到哪了。fresh：剛從花盆拔起來，again：又遇到同一隻
@@ -94,10 +94,10 @@ export const DexCap = ({ st, look, g }) => html`<${Art} w=${460} h=${150} every=
   T.put(x, still({ ...look.me, pose: 'wave' }, { h: 142, t }), 205, h - 7);
 }} />`;
 function Person({ st, up, say, g, id, onClose, go, setFit }) {
-  const [, name, note, says] = WHO.find(w => w[0] === id), me = id === 'me', who = me ? 'me' : 'pet', all = Object.values(POSES).filter(p => fits(p.id, me ? 'me' : id) && (me || p.who === id || p.who === 'pet')), mine = all.filter(p => owns(st, `p${p.id}`)), now = outfit(who, st.wear[who]).pose, [pose, setPose] = useState(''), base = me ? { ...st.wear.me } : kindOf('pet', st.wear.pet) === id ? st.wear.pet : { dog: `${id}.0` };
+  const [, name, note, says] = WHO.find(w => w[0] === id), me = id === 'me', who = me ? 'me' : 'pet', all = Object.values(POSES).filter(p => fits(p.id, me ? 'me' : id) && (me || p.who === id || p.who === 'pet')), mine = all.filter(p => owns(st, `p${p.id}`)), role = facing(st) === id ? 'me' : facing(st, 'ai') === id ? 'ai' : '', base = role ? roleOf(st, role).wear : me ? st.wear.me : { dog: `${id}.0` }, now = role && outfit(who, base).pose, [pose, setPose] = useState(''), be = (r, t) => { up(s => face(s, id, r)); sfx('wear'); onClose(); say(t); };
   return html`<${Sheet} title=${name} onClose=${onClose}><div class="sky"><${Stage} dolls=${[{ who, g, wear: base, ...(pose && { pose }) }]} h=${250} label=${name} /></div><p>${note}</p><${Quote} who=${name}>${says}<//>
     <h3>姿勢 <small class="num">${mine.length}/${all.length}</small></h3><div class="rack">${all.map(p => { const has = owns(st, `p${p.id}`); return html`<button key=${p.id} class=${pose === p.id ? 'on' : ''} onClick=${() => setPose(pose === p.id ? '' : p.id)}><${Doll} d=${{ who, g, wear: me ? { coat: st.wear.me.coat } : { dog: `${id}.0` }, pose: p.id }} size=${88} t=${1.1} /><b>${p.name}</b><small>${p.limit && !has ? html`<${Limit} id=${p.limit} />` : now === `p${p.id}.0` ? '現在用這個' : has ? '學會了' : p.who === id ? '專屬' : '還沒學'}</small></button>`; })}</div>
-    <div class="row wrap">${facing(st) !== id && html`<button class="btn" onClick=${() => { up(s => face(s, id)); sfx('wear'); onClose(); say(`現在代表你的是${name}`); }}>讓${me ? name : '牠'}代表我</button>`}<button class="btn alt" onClick=${() => { setFit({ who, slot: 'pose', on: '' }); onClose(); go('shop'); }}>去換姿勢</button></div><//>`;
+    <div class="row wrap">${facing(st) !== id && html`<button class="btn" onClick=${() => be('me', `現在代表你的是${name}`)}>讓${me ? name : '牠'}代表我</button>`}${facing(st, 'ai') !== id && html`<button class="btn alt" onClick=${() => be('ai', `現在的 AI 助理是${name}`)}>當我的 AI 助理</button>`}${role && html`<button class="btn alt" onClick=${() => { setFit({ who: role, slot: 'pose', on: '' }); onClose(); go('shop'); }}>去換姿勢</button>`}</div><//>`;
 }
 // 插圖換成 PNG 再分享：有些聊天 App 收不了 WebP
 async function send(a, say) {

@@ -11,14 +11,14 @@ import { num, Pager, Switch } from './log.js';
 import { Goal, Sight } from './map.js';
 import { aura } from './fx.js';
 import { inRegion, MARKS } from './rewards.js';
-import { Money } from './shop.js';
+import { Money, Roles } from './shop.js';
 import * as S from './social.js';
 import { chart, KIND } from './stats.js';
 import * as T from './town.js';
 import { RANK } from './titles.js';
-import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, speak, Trend, vibrate, Voice } from './ui.js';
+import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, Sheet, speak, Trend, vibrate, Voice } from './ui.js';
 import { sfx } from './sound.js';
-import { breed, cry, dogName, ITEMS } from './wear.js';
+import { breed, cry, ITEMS } from './wear.js';
 
 // ---------- 圖表 ----------
 export function Charts({ st, go }) {
@@ -65,12 +65,12 @@ function Titles({ st, up, rw, say, look }) {
 
 // ---------- 跟阿鐵聊天 ----------
 const LOOK = { x: 0, y: 0, at: -9e9, tilt: 0, poke: -9e9 };
-export function CoachCap({ st, talk }) {
-  const box = useRef(), now = useRef({ ...LOOK, h: 0, n: 0, k: 0, a: 1 }).current, d = { who: 'pet', wear: st.wear.pet };
+export function CoachCap({ d, talk }) {
+  const box = useRef(), now = useRef({ ...LOOK, h: 0, n: 0, k: 0, a: 1 }).current;
   // 頭會跟著手指或滑鼠，點牠會歪頭跳一下
   useEffect(() => { const f = e => { const r = box.current?.getBoundingClientRect(); if (r) Object.assign(now, { x: (e.clientX - r.left - r.width / 2) / r.width, y: (e.clientY - r.top - r.height * .42) / r.width, at: performance.now() / 1000 }); }; addEventListener('pointermove', f); addEventListener('pointerdown', f); return () => { removeEventListener('pointermove', f); removeEventListener('pointerdown', f); }; }, []);
-  const poke = () => { now.poke = performance.now() / 1000; now.tilt = now.x > 0 ? 16 : -16; vibrate(20); sfx(cry(d.wear)); };
-  return html`<button class="pet" ref=${box} aria-label=${`摸摸${dogName(d.wear)}`} onClick=${poke}><${Art} w=${460} h=${250} live every=${32} deps=${[JSON.stringify(d.wear)]} draw=${(x, w, h, t) => {
+  const poke = () => { now.poke = performance.now() / 1000; now.tilt = now.x > 0 ? 16 : -16; vibrate(20); sfx(d.who === 'me' ? 'squeak' : cry(d.wear)); };
+  return html`<button class="pet" ref=${box} aria-label=${`摸摸${d.name}`} onClick=${poke}><${Art} w=${460} h=${250} live every=${32} deps=${[JSON.stringify(d.wear)]} draw=${(x, w, h, t) => {
     T.put(x, T.sprite(`doll-office-${ready()}`, w, h, 0, 0, 2.5, 'day', () => drawCap(T.kit.pen(), 'office')), 0, 0);
     const idle = t - now.at > 3.5, p = t - now.poke; let to = idle ? [Math.sin(t * .55) * 16, Math.sin(t * .4) * 5, t % 9 < 1.8 ? 9 : 0] : [Math.max(-42, Math.min(42, now.x * 95)), Math.max(-20, Math.min(24, -now.y * 60)), 0]; if (p < 1.1) to[2] = now.tilt;
     now.a += ((idle && !talk.current ? 1 : 0) - now.a) * .08; if (idle && now.a > .5 && breed(d.wear) !== 'iron') to = [0, 0, 0];   // 沒人理牠的時候才做習慣動作
@@ -80,8 +80,8 @@ export function CoachCap({ st, talk }) {
     if (!ready()) { x.fillStyle = '#FFFFFF'; x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'center'; x.fillText('這台裝置畫不出立體的角色，問問題不受影響', X, 60); }
   }} /></button>`;
 }
-export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop }) {
-  const [busy, setBusy] = useState(false), [shown, setShown] = useState(0), [ear, setEar] = useState(false), end = useRef(), again = useRef(), last = log.at(-1), full = last?.dog && last.text ? last.text.length : 0, typing = shown < full;
+export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop, look, g, setFit }) {
+  const [busy, setBusy] = useState(false), [shown, setShown] = useState(0), [ear, setEar] = useState(false), [swap, setSwap] = useState(false), { name } = look.ai, end = useRef(), again = useRef(), last = log.at(-1), full = last?.dog && last.text ? last.text.length : 0, typing = shown < full;
   const ncu = st.gyms[st.gym].crowd, ai = RECAPTCHA && soc.user, ctx = { tip, plan, opts, crowd: ncu ? crowd : {} };
   // 一個字一個字冒出來，嘴巴跟著動
   useEffect(() => { if (!last?.dog || last.seen) { setShown(full); return; } setShown(0); const t = setInterval(() => setShown(n => { if (n + 2 >= full) { clearInterval(t); last.seen = 1; } return n + 2; }), matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 34); return () => clearInterval(t); }, [log.length]);
@@ -93,7 +93,7 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk
     if (got && (hand || !free)) return reply(!hand && ai ? { ...got, acts: [...got.acts, ['問 AI，講得更完整', { consent: q }]] } : got);
     if (!free) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
     setBusy(true);
-    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), `${todayFacts(st, plan, got)}\n\n${C.aiFacts(st, ncu ? crowd.n : null, false)}`, study(st, q), dogName(st.wear.pet)); reply({ text, ai: 1, acts: got?.acts }); }
+    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), `${todayFacts(st, plan, got)}\n\n${C.aiFacts(st, ncu ? crowd.n : null, false)}`, study(st, q), name); reply({ text, ai: 1, acts: got?.acts }); }
     catch (e) { got ? reply(got) : add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
@@ -104,12 +104,12 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk
   useEffect(() => { const q = again.current; again.current = null; if (q) ask(q); }, [st.chat]);   // 按了同意，剛才那題直接再問一次
   const hear = async () => { setEar(true); try { ask((await listen())[0], true); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const send = e => { e.preventDefault(); const f = e.target; ask(f.q.value); f.reset(); };
-  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是${dogName(st.wear.pet)}，你的健身教練。問我今天練什麼、吃得夠不夠、哪裡練太少，或直接打動作名稱。也可以跟我說「臥推 60 三組八下」，我幫你記；說「只有 30 分鐘和啞鈴」，我幫你重排。</p>${RECAPTCHA && st.chat !== 2 && html`<div class="row wrap"><button class="btn alt" onClick=${() => (ai ? add({ dog: 1, consent: 1, seen: 1 }) : go('friends'))}>${ai ? '打開 AI，回答會更像真人教練' : '登入後可以打開 AI 回答'}</button></div>`}</div>
+  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是${name}，你的健身教練。問我今天練什麼、吃得夠不夠、哪裡練太少，或直接打動作名稱。也可以跟我說「臥推 60 三組八下」，我幫你記；說「只有 30 分鐘和啞鈴」，我幫你重排。</p><div class="row wrap">${RECAPTCHA && st.chat !== 2 && html`<button class="btn alt" onClick=${() => (ai ? add({ dog: 1, consent: 1, seen: 1 }) : go('friends'))}>${ai ? '打開 AI，回答會更像真人教練' : '登入後可以打開 AI 回答'}</button>`}<button class="btn alt" onClick=${() => setSwap(true)}>換一隻當助理</button></div></div>
       ${log.map((m, i) => { const now = i === log.length - 1; return m.me ? html`<p class="mine">${m.text}</p>` : m.consent ? html`<div class="dog"><p>打開以後，問題都會交給 Google 的 AI（Gemini 免費版），回答會照你今天吃的、練的來講。會傳出去的有：你的問題、前幾句對話、目標、器材、課表、最近的訓練和飲食、熱量和蛋白質的目標。不含名字、體重和 InBody。照 Google 的條款，免費版收到的內容可能用來改進產品，也可能有真人看到，所以不要打姓名、電話或病歷。要滿 18 歲才能用。</p><div class="row wrap"><button class="btn" onClick=${() => { up(s => { s.chat = 2; }); setLog(l => l.filter(x => x !== m)); say(m.consent === 1 ? '好了，問問看' : '好了，用 AI 再答一次'); if (m.consent !== 1) again.current = m.consent; }}>我滿 18 歲，同意</button><button class="btn alt" onClick=${() => setLog(l => l.filter(x => x !== m))}>不要</button></div></div>`
         : html`<div class="dog"><p>${now && typing ? m.text.slice(0, shown) : m.text}</p>${m.ai && !(now && typing) && html`<small>AI 回答的，可能會錯。</small>`}${m.acts?.filter(Boolean).length > 0 && !(now && typing) && html`<div class="row wrap">${m.acts.filter(Boolean).map(([t, a]) => html`<button class="btn alt" onClick=${() => act(a)}>${t}</button>`)}</div>`}</div>`; })}
-      ${busy && html`<div class="dog"><p>想一下</p></div>`}<span ref=${end}></span></section>
+      ${swap && html`<${Sheet} title="誰當你的 AI 助理" onClose=${() => setSwap(false)}><p>你有的角色都能當，跟代表你的角色分開選。右邊的「問」、這一頁，還有地圖上陪著你的都是牠。</p><${Roles} st=${st} up=${up} g=${g} role="ai" /><div class="row wrap"><button class="btn" onClick=${() => { setFit({ who: 'ai', slot: 'hat', on: '' }); go('shop'); }}>幫${name}換裝</button><button class="btn alt" onClick=${() => setSwap(false)}>就是牠了</button></div><//>`}${busy && html`<div class="dog"><p>想一下</p></div>`}<span ref=${end}></span></section>
     <section class="ask"><div class="chips one">${ai && html`<button class="chip" onClick=${() => setPop('machine')}><${Icon} n="photo" size=${17} /> 這台怎麼用</button>`}${Object.values(ASK).map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>
-      <form class="row" onSubmit=${send}><input class="in grow" name="q" maxlength="200" aria-label=${`問${dogName(st.wear.pet)}`} placeholder="例如：臥推上次多重" autocomplete="off" enterkeyhint="send" />${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}<button class="btn icon2" aria-label="送出" disabled=${busy}><${Icon} n="send" size=${22} /></button></form>
+      <form class="row" onSubmit=${send}><input class="in grow" name="q" maxlength="200" aria-label=${`問${name}`} placeholder="例如：臥推上次多重" autocomplete="off" enterkeyhint="send" />${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}<button class="btn icon2" aria-label="送出" disabled=${busy}><${Icon} n="send" size=${22} /></button></form>
       ${st.chat === 2 && html`<p class="soft">AI 開著，可以自由聊天。<button class="link" onClick=${() => { up(s => { s.chat = false; }); say('關掉了，之後只用你的紀錄回答'); }}>關掉 AI</button></p>`}</section>`;
 }
 

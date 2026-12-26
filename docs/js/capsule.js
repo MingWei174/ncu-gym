@@ -2,13 +2,14 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { drawDoll, still } from './doll.js';
-import { burst, calm, Got, isCash, Prize, prizeName, wide } from './event.js';
+import { burst, Got, isCash, Prize, prizeName, wide } from './event.js';
 import { glow, rays, rgba, rnd, starry } from './fx.js';
 import { GOODS } from './goods.js';
 import { num } from './log.js';
 import { mine } from './prize.js';
 import { goodsOf, rewards, seat } from './rewards.js';
 import { sfx } from './sound.js';
+import { calm } from './ticket.js';
 import * as T from './town.js';
 import { Art, Coin, Icon, vibrate } from './ui.js';
 import * as U from './union.js';

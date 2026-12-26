@@ -17,7 +17,7 @@ export function Learn({ open, go, aim, look }) {
   return html`<section><p>整理自<a href=${CHANNEL} target="_blank" rel="noopener">楷教練</a>的 ${Object.keys(TITLE).length} 支影片，一共 ${TIPS.length} 則。重點是我們自己寫的，不是他本人寫的，安全和看醫生的提醒也是另外加的。每一則都附原片，想聽完整說明請看他的影片。</p>
       <input class="in" type="search" aria-label="找觀念" placeholder="找找看，例如：蛋白質、沒感覺" value=${q} onInput=${e => setQ(e.target.value)} />
       ${!w && html`<div class="topics">${Object.entries(KINDS).map(([k, [name, icon]]) => html`<button aria-pressed=${k === kind} onClick=${() => setKind(k)}><${Icon} n=${icon} size=${26} /><b>${name}</b><small>${listOf(k).length} 則</small></button>`)}</div>`}</section>
-    ${w ? html`<section>${hit.length ? hit.map(t => html`<${Tip} key=${t.id} t=${t} go=${open} open=${hit.length === 1} />`) : html`<p class="soft">沒找到。換個說法，或直接問${look.pet.name}。</p>`}</section>`
+    ${w ? html`<section>${hit.length ? hit.map(t => html`<${Tip} key=${t.id} t=${t} go=${open} open=${hit.length === 1} />`) : html`<p class="soft">沒找到。換個說法，或直接問${look.ai.name}。</p>`}</section>`
       : html`<section><h2>${KINDS[kind][0]}</h2>${kind === 'start' && html`<p class="soft">剛開始練，照這個順序看完，就夠練半年。</p>`}${listOf(kind).map(x => html`<${Tip} key=${kind + x.id} t=${x} go=${open} />`)}</section>`}
-    <section><div class="row wrap"><button class="btn alt" onClick=${() => go('coach')}>問${look.pet.name}</button><button class="btn alt" onClick=${() => go('moves')}>看動作示範</button></div><p class="soft">${look.pet.name}也讀過這些，用講的問他就好。</p></section>`;
+    <section><div class="row wrap"><button class="btn alt" onClick=${() => go('coach')}>問${look.ai.name}</button><button class="btn alt" onClick=${() => go('moves')}>看動作示範</button></div><p class="soft">${look.ai.name}也讀過這些，用講的問他就好。</p></section>`;
 }
