@@ -11,10 +11,10 @@ o o o G o s L L
 D o o s P o o H
 D k s o o g o s
 o s o o s s o o
-. o o s o o s .
-. D o O O O o .
+s o o s o o s .
+s D o O O O o .
 . D s o A o . .
-. . . . s . . .`.trim().split('\n').map(r => r.split(' '));
+. . . s s . . .`.trim().split('\n').map(r => r.split(' '));
 const NAME = { s: 'site', o: 'lots', G: 'gym', P: 'plaza', g: 'gate', T: 'field', C: 'court', L: 'lake', O: 'oval', A: 'avenue', H: 'hall', D: 'dorm', k: 'pond' };
 const letter = (i, j) => PLAN[j - J0]?.[i - I0] ?? '.';
 export const inside = (i, j) => letter(i, j) !== '.';
@@ -49,7 +49,7 @@ export const lots = n => { lot(n - 1); return LOTS.slice(0, n); };
 // 台灣各地的地標放在校園外面，照方位擺：上面是北部、右邊是東部、下面是南部、左邊是中部和離島。角度：0 右邊、90 上面
 const WAY = { 基隆: 72, 台北: 92, 新北: 108, 桃園: 126, 新竹: 146, 苗栗: 160, 台中: 174, 彰化: 188, 南投: 198, 雲林: 210, 嘉義: 224, 台南: 244, 高雄: 266, 屏東: 290, 台東: 326, 花蓮: 4, 宜蘭: 38, 馬祖: 134, 金門: 180, 澎湖: 204 };
 // 中大的放在校園裡差不多的位置
-export const HERE = { lulin: [-3, -4], dish: [0, -4], banyan: [-1, 2], cone: [0, 1], lake: [2, 0], creek: [-2, 3], library: [1, 3], taiji: [4, 2], gate: [1, 7], snack: [-1, 6], friend: [3, -2], oldli: [0, 4], song: [3, 4], zhixi: [-1, -1], kting: [2, 3] };
+export const HERE = { lulin: [-3, -4], dish: [0, -4], banyan: [-1, 2], cone: [0, 1], lake: [2, 0], creek: [-2, 3], library: [1, 3], taiji: [4, 2], gate: [1, 7], snack: [-1, 6], friend: [3, -2], oldli: [0, 4], song: [3, 4], zhixi: [-1, -1], kting: [2, 3], study: [-2, -1], nine9: [-2, -3], ihous: [-3, 4], girl4: [-3, 5], scoot: [0, 7] };
 export function homes(marks) {
   const out = {}, used = new Set(), take = (id, b) => { out[id] = b; used.add(b.join()); };
   for (const [id] of marks) if (HERE[id]) take(id, HERE[id]);

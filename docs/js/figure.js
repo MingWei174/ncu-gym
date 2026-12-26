@@ -16,6 +16,9 @@ void main() {
   float cp = cos(a.x), sp = sin(a.x), ct = sin(a.y), st = cos(a.y); vec3 q, m;
   if (K < .5) { q = S * vec3(w(cp, E.x) * w(ct, E.y), w(sp, E.x), w(cp, E.x) * w(st, E.y)); m = vec3(w(cp, 2. - E.x) * w(ct, 2. - E.y), w(sp, 2. - E.x), w(cp, 2. - E.x) * w(st, 2. - E.y)) / S; }
   else if (K < 1.5) { float f = a.x * 2.; q = vec3((S.x + S.y * cos(f)) * ct, S.y * sin(f) * E.x, (S.z + S.y * cos(f)) * st); m = vec3(cos(f) * ct, sin(f) / E.x, cos(f) * st); }
+  else if (K > 2.5) {   // 一束：沿著一條彎線（P 起點、S 拉彎的點、Q 終點）的扁葉子，E 是多寬和多扁，P.w 開頭多寬、Q.w 多晚才收尖
+    float s = a.x / 3.14159 + .5; vec3 l = mix(P.xyz, S, s), g = mix(S, Q.xyz, s), c = mix(l, g, s), y = normalize(g - l), z = normalize(c - y * dot(c, y)), x = cross(y, z);
+    float r = E.x * mix(P.w, 1., smoothstep(0., .4, s)) * pow(max(0., 1. - pow(s, Q.w)), .8); q = c + (x * ct + z * st * E.y) * r; m = normalize(x * ct * E.y + z * st) + y * (s > .4 ? E.x * 1.2 : 0.); }
   else { vec3 d = Q.xyz - P.xyz; float l = length(d); vec3 y = l > 1e-4 ? d / l : vec3(0., 1., 0.), x = normalize(cross(y, abs(y.z) < .9 ? vec3(0., 0., 1.) : vec3(1., 0., 0.))), z = cross(x, y); m = x * cp * ct + y * sp + z * cp * st; q = (mix(P.xyz, Q.xyz, a.z) + m * mix(P.w, Q.w, a.z)) * S; m = (m + y * cp * (P.w - Q.w) / max(l, .05)) / S; }
   o = q; u = vec2(a.y / 6.28318 + .5, a.x / 3.14159 + .5); vec4 r = M * vec4(q, 1.); n = (M * vec4(m, 0.)).xyz; if (ink > 0.) r.xyz += normalize(n) * ink; p = r.xyz; gl_Position = V * r;
 }`;
@@ -62,6 +65,8 @@ export const ready = () => { if (gl?.isContextLost()) gl = undefined; if (gl ===
 export const egg = (m, S, c, o = {}) => ({ k: 0, m, S, c, e: [1, 1], ...o });
 export const ring = (m, S, c, o = {}) => ({ k: 1, m, S, c, e: [o.tall || 1, 1], ...o });
 export const limb = (m, p, r, q, s, c, o = {}) => ({ k: 2, m, P: [...p, r], Q: [...q, s], S: [1, 1, 1], c, e: [1, 1], ...o });
+// 一束頭髮、緞帶、葉子：從 p 到 q，中間經過 v，w 多寬。扁的那面朝著 m 的原點
+export const strand = (m, p, v, q, w, c, o = {}) => ({ k: 3, m, P: [...p, o.start ?? .5], Q: [...q, o.late ?? 2], S: v.map((n, i) => 2 * n - (p[i] + q[i]) / 2), c, e: [w, o.flat ?? .4], ...o });
 // 一串點連成一條平滑的曲線，尾巴和繩子用。每個點是 [x, y, z, 粗細]
 export function chain(m, pts, c, o, fine = 5) {
   const a = i => pts[Math.max(0, Math.min(pts.length - 1, i))], out = []; let was = pts[0];
@@ -83,10 +88,10 @@ export function render(parts, W, H, { orb = [], turn = 0, tip = 5, look = 2.3, s
   let tex = null; const px = H / size;
   for (const ink of toon ? [0, toon] : [0]) for (const q of parts) {
     if (ink && (q.glow > .85 || q.thin)) continue; gl.uniform1f(U.ink, ink);
-    gl.uniformMatrix4fv(U.M, false, mul(whole, q.m)); gl.uniform1f(U.K, q.k); gl.uniform3fv(U.S, q.S); gl.uniform2fv(U.E, q.e); if (q.k === 2) { gl.uniform4fv(U.P, q.P); gl.uniform4fv(U.Q, q.Q); }
+    gl.uniformMatrix4fv(U.M, false, mul(whole, q.m)); gl.uniform1f(U.K, q.k); gl.uniform3fv(U.S, q.S); gl.uniform2fv(U.E, q.e); if (q.k > 1) { gl.uniform4fv(U.P, q.P); gl.uniform4fv(U.Q, q.Q); }
     gl.uniform3fv(U.C, hex(q.c)); gl.uniform1f(U.G, q.gloss ?? .06); gl.uniform1f(U.glow, q.glow || 0); gl.uniform1f(U.skip, q.skip ?? -1); gl.uniform4fv(U.X, q.clip || [0, 0, 0, 1]);
     const pic = q.pic || q.wrap, want = pic ? texture(pic) : blank; if (want !== tex) { gl.bindTexture(gl.TEXTURE_2D, want); tex = want; } gl.uniform1f(U.mode, q.pic ? 1 : q.wrap ? 2 : 0); gl.uniform4fv(U.R, q.box || [0, 0, 1, 1]);
-    const r = (q.k === 2 ? Math.max(q.P[3], q.Q[3]) : q.k ? q.S[0] + q.S[1] : Math.max(...q.S)) * px * (q.e[0] < .6 ? 2 : 1); gl.drawElements(gl.TRIANGLES, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][0], gl.UNSIGNED_SHORT, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][1]);
+    const r = q.k > 2 ? q.e[0] * px * 3 : (q.k === 2 ? Math.max(q.P[3], q.Q[3]) : q.k ? q.S[0] + q.S[1] : Math.max(...q.S)) * px * (q.e[0] < .6 ? 2 : 1); gl.drawElements(gl.TRIANGLES, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][0], gl.UNSIGNED_SHORT, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][1]);
   }
   return cv;
 }

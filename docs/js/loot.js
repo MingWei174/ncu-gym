@@ -24,7 +24,7 @@ export function chests(st, now = Date.now()) {
     const k = tag(w), b = boss(st, w), d = ymd(w); for (let i = 0; i < b.won; i++) put(`b${k}${i + 1}`, [1, 1, 2, 2, 3][i], b.list[i].name, b.list[i].id);
     if (st.wins[d]) put(`t${k}`, 3, '隊伍魔王', GIANTS[0].id); for (let i = 1; i <= (st.world[d] || 0); i++) put(`w${k}${i}`, 4, `世界第 ${i} 階段`, 'mam');
   }
-  for (const [k, v] of Object.entries(st.draw)) for (const [no, id] of Object.entries(v)) if (id === 'x4') put(`x${k}n${no}`, 4, '星座神祕賞', 'sign');
+  for (const [k, v] of Object.entries(st.draw)) for (const [no, id] of Object.entries(v)) if (id === 'x4') put(`x${k}n${no}`, 4, k.startsWith('pine') ? '每月松果箱' : k.startsWith('union') ? '學生會扭蛋' : '星座神祕賞', 'sign');
   return out.reverse();
 }
 // 還差幾箱一定有大獎

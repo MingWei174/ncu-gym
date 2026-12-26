@@ -89,10 +89,27 @@ test('請假卡：連續 4 週送一張、最多 2 張，沒練的那週自動�
   const late = R.tally(st({ sessions: times(3, i => ses(day(i * 7), [set('squat')])) }), +new Date(day(21) + 'T20:00')); assert.equal(late.run, 3, '這週還沒過完，不算斷掉');
 });
 
+test('從中大的梗變來的成就：連續、重複、隔很久、請假卡，各數各的', () => {
+  const n = (s, id) => feat(s, id).n, DAY0 = 864e5, one = (d, id = 'bench', kg = 60, k = 3) => ses(C.ymd(d), times(k, () => ({ ex: id, kg, reps: 8 })), { end: null });
+  // 連續寫日記：中間斷掉就重算；心情差的日子有練才算
+  const s = st({ diary: { '2026-12-01': { mood: 1 }, '2026-12-02': { mood: 5 }, '2026-12-03': { mood: 2 }, '2026-12-05': { mood: 1 } } }); assert.equal(n(s, 'posts'), 3); assert.equal(n(s, 'polls'), 0);
+  const d1 = +new Date('2026-12-01T20:00'); s.sessions = [one(d1)]; assert.equal(n(s, 'polls'), 1);
+  // 同樣重量連續幾次，換重量就重算；隔 30 天以上再做
+  s.sessions = [0, 2, 4, 6].map(i => one(d1 + i * DAY0)); assert.equal(n(s, 'repea'), 4); s.sessions.push(one(d1 + 8 * DAY0, 'bench', 62.5)); assert.equal(n(s, 'repea'), 4); assert.equal(n(s, 'seale'), 0); s.sessions.unshift(one(d1 - 40 * DAY0)); assert.equal(n(s, 'seale'), 1);
+  // 同一樣東西吃幾次、一共記幾樣、又走滿 8,000 步
+  s.food = { '2026-12-01': { items: [{ name: '茶葉蛋', p: 7, k: 80 }, { name: '茶葉蛋', p: 7, k: 80 }] }, '2026-12-02': { items: [{ name: '茶葉蛋', p: 7, k: 80 }] } }; s.steps = { '2026-12-01': 8000, '2026-12-02': 7999, '2026-12-03': 9000 }; assert.deepEqual([n(s, 'girl4'), n(s, 'ninet'), n(s, 'bento')], [3, 3, 1]);
+  // 月底最後兩天；一次最多幾組；引體向上
+  const t = st({ sessions: [one(+new Date('2026-11-29T19:00')), one(+new Date('2026-11-30T19:00'), 'pullup', 0, 5), one(+new Date('2026-12-31T19:00'), 'asspull', 20, 7)] }); assert.deepEqual([n(t, 'lasts'), n(t, 'kpopm'), n(t, 'uphil')], [1, 7, 12]);
+  // 連續 4 週送一張請假卡，用掉以後連續還在
+  const w = st({ sessions: [0, 1, 2, 3, 5].map(i => one(+new Date('2026-10-07T19:00') + i * 7 * DAY0)) }); assert.deepEqual([n(w, 'leave'), n(w, 'streak')], [1, 5]);
+  // 抽到的次數；成就的成就不算自己
+  const g = st({ draw: { union0001: { 1: 'c80', 2: 'g5' } } }), r = R.rewards(g, NOW), me = r.feats.find(f => f.id === 'godly'); assert.equal(n(g, 'excus'), 2); assert.equal(me.n, r.feats.filter(f => f.lv && f.id !== 'godly').length);
+});
+
 test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
   const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域');
   const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
-  assert.deepEqual(east.goals, [6, R.inRegion('東部').length], '先收集到第一批的數量也給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  assert.deepEqual(east.goals, [6, 10, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
   s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').n, 3);
   assert.ok(!R.rewards(st(), NOW).soon.length);
 });

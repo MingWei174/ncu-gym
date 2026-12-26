@@ -1,14 +1,14 @@
 // 立體公仔放進畫面。drawDoll 當場畫（會動的大圖），still 是做好的快照（地圖、名單），Stage 可以轉著看
 import { html, useRef } from '../vendor/preact-htm.js';
 import { backdrop } from './backs.js';
-import { LOOP } from './cast.js';
+import { DOGS, LOOP } from './cast.js';
 import { mix, ready, redraw, render } from './figure.js';
 import { aura, halo } from './fx.js';
 import { drawHero } from './sprite.js';
 import { titleOf } from './titles.js';
 import * as T from './town.js';
 import { Art } from './ui.js';
-import { model, outfit } from './wear.js';
+import { breed, model, outfit } from './wear.js';
 
 const FULL = { look: 2.72, size: 6.3 }, FACE = { look: 3.16, size: 3.1 }, TALL = { look: 3.55, size: 4.1 },   // TALL：頭上有很高的東西，退後一點才拍得到
   WIDE = 1.36, FRAMES = 24, NONE = { chest: .2, back: .2, legs: .2, shoulder: .2, arms: .2, core: .2 };
@@ -20,7 +20,7 @@ export function drawDoll(ctx, d, x, y, h, o = {}) {
     if (d.who !== 'me') return; const s = o.face ? h / 40 : h * .72 / 72; ctx.save(); ctx.translate(x - 36 * s, y - (o.face ? 19 : 71) * s); ctx.scale(s, s); drawHero(ctx, 0, 0, d.g || NONE, o.t || 0); return ctx.restore();
   }
   const from = performance.now(), m = model({ ...d, g: d.g || NONE }, { ...o, turn: o.head, pose: o.pose || d.pose }), side = o.face ? 0 : m.side; if (o.stone) m.parts = m.parts.map(q => ({ ...q, c: mix(q.c, o.stone, .82), wrap: undefined, pic: undefined, gloss: 1.1, glow: 0 }));   // stone：變成一座雕像
-  ctx.drawImage(render(m.parts, W, H, { orb: m.orb, turn: o.turn || 0, tip: o.tip ?? 5, side, toon: o.toon, ...v }), 0, 0, W, H, x - w / 2 + side * h / v.size, y - h * foot, w, h);
+  ctx.drawImage(render(m.parts, W, H, { orb: m.orb, turn: o.turn || 0, tip: o.tip ?? 5, side, toon: o.toon ?? (d.who === 'pet' && DOGS[breed(d.wear)]?.toon ? Math.min(.05, Math.max(.012, 1.7 * v.size / H)) : 0), ...v }), 0, 0, W, H, x - w / 2 + side * h / v.size, y - h * foot, w, h);
   slow = performance.now() - from > 60 ? slow + 1 : 0; if (slow > 3) soft = .5;
 }
 // 快照：一圈 24 格，轉到哪格才做哪格，之後只貼圖

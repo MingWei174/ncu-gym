@@ -4,7 +4,7 @@ import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
 import { picture as town, townOf } from './map.js';
 import { MARKS, rewards } from './rewards.js';
-import { DRAW } from './marks.js';
+import { drawMark } from './marks.js';
 import { still } from './doll.js';
 import * as T from './town.js';
 import { dogName } from './wear.js';
@@ -40,7 +40,7 @@ export async function postcard(st, id, look, say) {
   await document.fonts.load('700 60px GoRound', name + where).catch(() => {});
   x.fillStyle = '#FFFDF8'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.rect(40, 40, 900, 920); x.clip(); const g = x.createLinearGradient(0, 40, 0, 960); g.addColorStop(0, '#A9DDF3'); g.addColorStop(.62, '#E3F4F7'); g.addColorStop(.62, '#97D187'); g.addColorStop(1, '#7FC173'); x.fillStyle = g; x.fillRect(40, 40, 900, 920);
   x.fillStyle = 'rgba(255,255,255,.8)'; for (const [a, b, r] of [[170, 190, 46], [230, 172, 60], [300, 196, 44], [720, 130, 38], [775, 116, 50], [832, 136, 36]]) { x.beginPath(); x.ellipse(a, b, r, r * .62, 0, 0, 7); x.fill(); }
-  T.put(x, T.sprite(`mark-${id}`, 250, 310, 125, 196, 3, 'day', DRAW[id]), 490, 560, 2.7); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still({ who: 'pet', wear: look.pet?.wear || {} }, { h: 270, turn: 16 }), 640, 930); x.restore();
+  drawMark(x, id, 490, 560, 2.7, 1.3, 'day', 3); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still({ who: 'pet', wear: look.pet?.wear || {} }, { h: 270, turn: 16 }), 640, 930); x.restore();
   text(name, 990, 160, 74); text(where, 990, 220, 38, '#675D7E'); text(`累積練了 ${days} 天，`, 990, 420, 44); text('我們走到這裡了。', 990, 482, 44); text(`${st.name || '果果'}和${dogName(look.pet?.wear)}`, 990, 580, 40, '#7A3B9A');
   x.strokeStyle = '#E0D9EB'; x.lineWidth = 3; for (const y of [660, 730, 800]) { x.beginPath(); x.moveTo(990, y); x.lineTo(1460, y); x.stroke(); }
   // 郵戳

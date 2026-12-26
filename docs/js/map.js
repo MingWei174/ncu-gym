@@ -13,8 +13,9 @@ import { GOODS } from './goods.js';
 import * as Ground from './grounds.js';
 import { garden } from './life.js';
 import { dayText, Moves } from './log.js';
-import { DRAW } from './marks.js';
+import { drawMark, markArt, stirs } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
+import { ROUNDS } from './union.js';
 import { sfx } from './sound.js';
 import { titleOf } from './titles.js';
 import { cry } from './wear.js';
@@ -146,7 +147,7 @@ export function drawTown(ctx, v, d, t) {
   function lifted() {
     const { id, x, y, t0, to } = held, k = ease((T0 - t0) / 200), q = [x + X, y + Y + (0 - 14 * k) * z], o = all.find(a => (a.b?.k || a.k || a.mark || a.good) === id), side = o?.lot ? 1 : 2; if (!o) return; q[0] = x * z + X; q[1] = y * z + Y - (side * A / 2 + 16 * k) * z;
     ctx.fillStyle = 'rgba(28,30,70,.28)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + (side * A / 2 + 20 * k) * z, 34 * side * z, 16 * side * z, 0, 0, 7); ctx.fill(); ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(1 + .05 * k, 1 + .05 * k); ctx.rotate(Math.sin(T0 / 130) * .018);
-    if (o.b) { T.under(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); show(T.building(o.b.part, o.b.lv, res, tn), [0, 0]); T.top(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); } else if (o.good) drawGood(ctx, o.good, 0, 0, z, t, tn, res); else show(S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]), [0, 0]); ctx.restore();
+    if (o.b) { T.under(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); show(T.building(o.b.part, o.b.lv, res, tn), [0, 0]); T.top(ctx, o.b.part, o.b.lv, 0, A / 2 * z, z, t, tn); } else if (o.good) drawGood(ctx, o.good, 0, 0, z, t, tn, res); else drawMark(ctx, o.mark, 0, 0, z, t, tn, res); ctx.restore();
     pill(ctx, q[0], q[1] + (side * A + 22) * z, to ? (to.swap ? '放開就交換位置' : '放開就放這裡') : '這裡不能放', to ? (to.swap ? '#F6A034' : '#2F9455') : '#8A2E2E', to?.swap ? '#2A2140' : '#FFFFFF', 13);
   }
   function good(o, [cx, cy]) {
@@ -176,8 +177,8 @@ export function drawTown(ctx, v, d, t) {
   }
   function mark(o, [cx, cy]) {
     const f = d.fx?.[`mark:${o.mark}`], k = f ? (T0 - f.t0) / 1000 : 9, q = at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
-    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = S(`mark-${o.mark}`, 250, 310, 125, 196, DRAW[o.mark]); hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
-    if (o.half) return build(c, q, o.half); show(c, [q[0], q[1] - up]);
+    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = o.half ? markArt(o.mark, res, tn) : drawMark(ctx, o.mark, q[0], q[1] - up, z, t, tn, res); hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
+    if (o.half) return build(c, q, o.half);
     if (k > .48 && k < 1.2) { const e = ease((k - .48) / .7); ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (64 + 46 * e) * z, cy + Math.sin(a) * (32 + 22 * e) * z, (12 - 6 * e) * z, 0, 7); ctx.fill(); } }
   }
   // 還沒解鎖、但進度過半的地標：照進度只蓋到一部分，外面搭鷹架，上面寫幾 %
@@ -223,8 +224,7 @@ export function Inside({ n, word, open, note, me, pet }) {
 }
 // 單獨一棟：圖鑑、記錄表單用
 export function House({ part, lv = 1, size = 76, dim }) {
-  const ref = useRef(); useEffect(() => { const go = () => { const c = T.building(part, lv, 2, 'day'), cv = ref.current, x = cv.getContext('2d'); const [, , X, Y] = T.lot(lv); cv.width = c.width; cv.height = c.height; x.save(); x.scale(2, 2); T.under(x, part, lv, X, Y + 24, 1, .4, 'day'); x.restore(); x.drawImage(c, 0, 0); x.scale(2, 2); T.top(x, part, lv, X, Y + 24, 1, .4, 'day'); }; go(); return T.back(ref.current, go); }, [part, lv]);
-  return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:${T.lot(lv).slice(0, 2).join('/')}`} aria-hidden="true"></canvas>`;
+  const [w, h, X, Y] = T.lot(lv); return html`<${Art} cls=${`house ${dim ? 'dim' : ''}`} size=${size} w=${w} h=${h} every=${1e9} deps=${[part, lv]} draw=${x => { T.under(x, part, lv, X, Y + 24, 1, .4, 'day'); x.drawImage(T.building(part, lv, 2, 'day'), 0, 0, w, h); T.top(x, part, lv, X, Y + 24, 1, .4, 'day'); }} />`;
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -340,15 +340,14 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     ${moving && html`<div class="hint">點一塊地，${moving.name}就搬過去<button class="link" onClick=${() => setMoving(null)}>取消</button></div>`}
     ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
     ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onMove=${relocate} onClose=${() => setPlace('')} />`}
-    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : `這幾天練${MUSCLES[cur.part]}蓋的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
-      ${[...cur.from].reverse().map(([d]) => html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
+    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : MUSCLES[cur.part] ? `這幾天練${MUSCLES[cur.part]}蓋的：` : '學生會扭蛋轉到的：'}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
+      ${[...cur.from].reverse().map(([d]) => cur.part === 'guild' ? html`<p key=${d}>第 ${+d.slice(8)} 輪　${ROUNDS[d.slice(8) - 1].name}</p>` : html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
       ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
 }
 
-// 單獨一個地標：圖鑑、介紹用。還沒解鎖就是影子
+// 單獨一個地標：圖鑑、介紹用。還沒解鎖就是影子；放大看的時候，會動的就讓它動
 export function Sight({ id, size = 120, dim }) {
-  const ref = useRef(); useEffect(() => { const go = () => { const c = T.sprite(`mark-${id}`, 250, 310, 125, 196, 2, 'day', DRAW[id]), cv = ref.current; cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); }; go(); return T.back(ref.current, go); }, [id]);
-  return html`<canvas ref=${ref} class=${`house ${dim ? 'dim' : ''}`} style=${`width:${size}px;aspect-ratio:250/310`} aria-hidden="true"></canvas>`;
+  return html`<${Art} cls=${`house ${dim ? 'dim' : ''}`} size=${size} w=${250} h=${310} every=${size > 150 && !dim && stirs(id) ? 40 : 1e9} deps=${[id]} draw=${(x, w, h, t) => drawMark(x, id, 125, 196, 1, t, 'day', 2)} />`;
 }
 const count = n => (n >= 1e4 ? `${Math.floor(n / 1e3) / 10} 萬` : n.toLocaleString());
 export const Goal = ({ f }) => html`<div class="goal"><div class="meter"><i style=${`width:${Math.min(100, f.n / f.goal * 100)}%`}></i></div><small class="num">${count(Math.min(f.n, f.goal))} / ${count(f.goal)} ${f.unit}</small></div>`;

@@ -1,0 +1,31 @@
+// 每月松果箱的花燈：一塊地的裝飾，十二種。花怎麼畫在 flora.js
+import { F, petal, PETAL, posy } from './flora.js';
+import { fr, glow, hump, rgba, rnd, TAU } from './fx.js';
+import * as T from './town.js';
+const { sin, cos, abs } = Math;
+const { P, disc, cyl, oval, line, shade, bush, col, lite, dark, SHADE, pen, lit } = T.kit;
+const leaf = (x, y, l, q, s = '#4F9A4A') => { const g = pen(); g.save(); g.translate(x, y); g.rotate(q); g.fillStyle = col(s); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .5, -l * .34, l, 0); g.quadraticCurveTo(l * .5, l * .3, 0, 0); g.fill(); g.strokeStyle = col(lite(s, .3)); g.lineWidth = 1; g.beginPath(); g.moveTo(1, 0); g.lineTo(l * .85, 0); g.stroke(); g.restore(); };
+const plinth = (n, c) => { disc(.5, .5, 0, .43, '#CBBFB2'); disc(.5, .5, 1, .38, '#EFE7DC'); for (let i = 0; i < 12; i++) { const q = i / 12 * TAU, [a, b] = P(.5 + cos(q) * .33, .5 + sin(q) * .33, 1); oval(a, b, 2.6, 1.8, lit() ? '#FFE9A8' : c, lit()); } cyl(.5, .5, .2, 1, 12, '#B7A08C', .17, lite('#B7A08C', .3)); const [a, b] = P(.5, .5, 6), g = pen(); oval(a, b + 9, 8, 7, c); g.fillStyle = '#FFFFFF'; g.font = '700 10px GoRound, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, a, b + 9.4); };
+const INK = ['#5FA98A', '#C4476E', '#E9859E', '#B93C86', '#D9482B', '#3A9E96', '#7A4AC0', '#C98A2A', '#C79214', '#C0607E', '#A82A3A', '#3F6FB0'];
+// 每個月的枝葉不一樣：一支莖、一根老枝、一池水、一排花、一叢桂花。B 是花開在哪 [左右, 高, 大小]
+const BUSHY = 'bushy', TWIG = 'twig', STEM = 'stem', POND = 'pond', TALL = 'tall', KIND = [STEM, TWIG, STEM, BUSHY, STEM, POND, TALL, BUSHY, STEM, BUSHY, BUSHY, TWIG];
+const B = { stem: [[0, 74, 25], [-21, 40, 11], [22, 47, 12]], twig: [[2, 84, 17], [-23, 62, 14], [22, 60, 15], [-9, 40, 9], [27, 84, 9]], bushy: [[0, 66, 23], [-25, 42, 15], [25, 44, 16], [2, 34, 12]], pond: [[0, 34, 27]], tall: [[0, 98, 8], [-6, 82, 12], [7, 63, 15], [-6, 39, 18]] };
+const trunk = { stem: () => { const [a, b] = P(.5, .5, 13); line([[a, b], [a - 3, b - 26], [a, b - 56]], '#4F9A4A', 5); line([[a - 2, b - 14], [a - 21, b - 27]], '#5BA856', 3); line([[a - 2, b - 20], [a + 22, b - 34]], '#5BA856', 3); leaf(a - 2, b - 8, 24, -2.5); leaf(a - 1, b - 6, 26, -.6); leaf(a - 2, b - 34, 18, -2.7, '#6DB860'); leaf(a, b - 40, 18, -.4, '#6DB860'); },
+  twig: () => { const [a, b] = P(.5, .5, 13), W = '#5E4238'; line([[a, b], [a - 5, b - 20], [a + 3, b - 42], [a + 2, b - 70]], W, 6); line([[a - 4, b - 22], [a - 23, b - 46]], W, 4); line([[a + 1, b - 34], [a + 22, b - 46], [a + 28, b - 70]], W, 4); line([[a - 4, b - 14], [a - 10, b - 26]], W, 3); },
+  bushy: () => { const [a, b] = P(.5, .5, 13); line([[a, b], [a, b - 18]], '#7A5A3A', 6); for (const [x, y, r] of [[-22, -20, 15], [22, -22, 16], [0, -24, 19], [-13, -42, 17], [14, -44, 17], [0, -58, 15]]) { oval(a + x, b + y + 2, r, r * .9, '#2F6E3C'); oval(a + x - 2, b + y - 1, r * .86, r * .76, '#4A9150'); } for (const [x, y, q] of [[-32, -26, -2.8], [33, -30, -.3], [-20, -56, -2.4], [22, -58, -.7]]) leaf(a + x * .7, b + y, 15, q, '#5FAE5C'); },
+  pond: () => { disc(.5, .5, 9, .4, '#8FB7C9'); disc(.5, .5, 11, .36, '#4FA9C4'); for (const [x, y, r] of [[.3, .34, 9], [.72, .4, 8], [.38, .74, 8], [.68, .7, 10]]) { const [a, b] = P(x, y, 12); oval(a, b, r, r * .52, '#3E8E4C'); oval(a - 1, b - 1, r * .8, r * .4, '#5FB264'); } },
+  tall: () => { const [a, b] = P(.5, .5, 13); line([[a, b], [a, b - 92]], '#5BA856', 4.6); for (const [y, l, q] of [[-6, 24, -2.7], [-9, 26, -.45], [-46, 16, -2.6], [-60, 14, -.5]]) leaf(a, b + y, l, q, '#4F9A4A'); } };
+// 荷花從側面看：後面一排、中間一排、前面一排花瓣
+const lotus = (c, x, y, r, t, op) => { for (const [n, wide, len, s1, s2] of [[7, 1.15, 1.25, '#FFD3E3', '#FF6FA6'], [5, .82, 1.12, '#FFE6EF', '#FF8AB8'], [4, 1.2, .84, '#FFF3F7', '#FF9DC2']]) for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) / ((n - 1) / 2 || 1); c.save(); c.translate(x + u * r * .22, y); c.rotate(u * wide * op); c.scale(r * len * (1 - .16 * abs(u)), r * len * (1 - .12 * abs(u))); const g = c.createLinearGradient(0, 0, 0, -1); g.addColorStop(0, s1); g.addColorStop(1, s2); c.fillStyle = g; c.beginPath(); PETAL.point(c, .27); c.fill(); c.strokeStyle = 'rgba(150,30,90,.25)'; c.lineWidth = .025; c.stroke(); c.restore(); } };
+const lamp = m => ({
+  base: () => { shade(.34, .34, .32, .32, 34); if (KIND[m] === POND) { cyl(.5, .5, .42, 0, 9, '#A9B8C2', .4, '#8FB7C9'); trunk.pond(); return; } plinth(m + 1, INK[m]); trunk[KIND[m]](); if (m === 11) { const [a, b] = P(.5, .5, 13), g = pen(); for (const [x, y, w] of [[-14, -37, 9], [12, -42, 9], [2, -72, 6]]) { g.fillStyle = col('#FFFFFF'); g.beginPath(); g.ellipse(a + x, b + y, w, 2.6, x < 0 ? .85 : x > 5 ? -.5 : 0, 0, 7); g.fill(); } } },
+  fin: o => {
+    const { c, S, z, t, dark: night } = o, [x, y] = S(.5, .5, KIND[m] === POND ? 12 : 0), warm = m === 7 || m === 8 || m === 11 ? '#FFD66B' : ['#FFF3B0', '#FF9DB8', '#FFB8CC', '#FF9AD6', '#FFA06A', '#FFB0D0', '#D9A6FF', '', '', '#FFC4D2', '#FF8A90'][m];
+    const op = .9 + .1 * sin(t * 1.1); if (night) glow(c, x, y, 62 * z, warm, .5);
+    if (KIND[m] === POND) { glow(c, x, y - 26 * z, 60 * z, warm, night ? .85 : .4); lotus(c, x, y - 6 * z, 36 * z, t, op); glow(c, x, y - 24 * z, 16 * z, '#FFF6C0', .75 + .2 * sin(t * 2)); for (let i = 0; i < 3; i++) { const k = fr(t * .35 + i / 3); c.strokeStyle = rgba('#FFFFFF', .7 * (1 - k)); c.lineWidth = 1.3 * z; c.beginPath(); c.ellipse(x, y, (18 + 30 * k) * z, (9 + 15 * k) * z, 0, 0, 7); c.stroke(); } }
+    else for (const [i, [dx, up, r]] of B[KIND[m]].entries()) { const X = x + (dx + sin(t * .9 + i) * 1.2) * z, Y = y - up * z; glow(c, X, Y, r * 2.1 * z, warm, night ? .85 : .34); posy(c, m, X, Y, r * z, t + i, op, i * .7); glow(c, X, Y, r * .6 * z, '#FFFFFF', .3 + .2 * sin(t * 2 + i)); }
+    for (let i = 0; i < 8; i++) { const k = fr(t * (.1 + rnd(i) * .06) + rnd(i + 4)), [a, b] = S(.5, .5, 92 * (1 - k)); petal(c, m, a + ((fr(i * .618) - .5) * 108 + sin(t * 1.5 + i) * 7) * z, b, 5.4 * z, t * 1.6 + i, hump(k * .9 + .05)); }
+    if (night) for (let i = 0; i < 6; i++) { const k = hump(t * .4 + i / 6), [a, b] = S(.5, .5, 30 + rnd(i) * 70); glow(c, a + (fr(i * .618 + .3) - .5) * 100 * z + sin(t + i) * 5 * z, b, 5 * z, '#FFF3B0', k); }
+  },
+});
+export const FLORA = Object.fromEntries(F.map((_, m) => [`fl${String(m + 1).padStart(2, '0')}`, lamp(m)]));

@@ -14,6 +14,7 @@ const fly = (c, x, y, k, s) => { for (const q of [-1, 1]) { blob(c, x + q * 4 * 
 const pup = (c, x, y, s = 1, k = '#C67C3E') => { blob(c, x, y, 5 * s, 4.8 * s, k); blob(c, x, y + 1.6 * s, 3 * s, 2.4 * s, '#FBE4C2'); for (const q of [-1, 1]) { blob(c, x + q * 3.4 * s, y - 5 * s, 1.4 * s, 2.8 * s, k, q * .3); blob(c, x + q * 1.8 * s, y - .6 * s, .8 * s, 1 * s, '#2A2140'); } };
 const sweep = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i)), drift = (o, x, y, n, wide, high, f) => { for (let i = 0; i < n; i++) { const k = fr(o.t * (.14 + rnd(i) * .1) + rnd(i + 9)), [a, b] = o.S(x, y, k * high); f(a + (rnd(i + 3) - .5) * wide * o.z + sin(o.t * 2 + i) * 4 * o.z, b, k, i); } };
 const macaron = (a, b, r, c) => { oval(a, b + r * .36, r, r * .44, dark(c, .14)); oval(a, b + r * .14, r * .96, r * .42, '#FFF6EA'); for (let i = 0; i <= 10; i++) { const q = i / 10 * PI; oval(a - cos(q) * r * .97, b + r * .08 + sin(q) * r * .4, 2.6, 2, lite(c, .25)); } oval(a, b - r * .08, r, r * .5, c); oval(a - r * .32, b - r * .26, r * .3, r * .1, lite(c, .6)); };
+export { ark, drift, fly, ln, loc, love, pg, pup, rr, sweep };
 
 export const JOYS = {
   // ---------- 裝飾 ----------

@@ -92,9 +92,9 @@ export function film(x, W, H, t, { me = { who: 'me', g: BODY, wear: { hat: 'band
 }
 // 放映機。kind：哪一段；data：主角是誰、打倒了誰這些；films.js 的每一段都是 { long 幾秒, buzz 什麼時候震一下, draw(畫布, 寬, 高, 秒, data) }
 const INTRO = { long: LONG, buzz: [[6.27, [20, 30, 60]]], draw: film };
-export default function Film({ kind = 'intro', data = {}, g, onClose }) {
+export default function Film({ kind = 'intro', data = {}, g, more, onClose }) {
   const box = useRef(), ref = useRef(), [bye, setBye] = useState(false), [on, setOn] = useState(sounding()), [mute, setMute] = useState(false), done = useRef(false), hush = useRef(null);
-  const end = () => { if (done.current) return; done.current = true; if (kind === 'intro') try { localStorage['gym-intro'] = 1; } catch { /* 存不了就下次再播 */ } hush.current?.(); setBye(true); setTimeout(() => { box.current?.close(); onClose(); }, 380); };
+  const end = all => { if (done.current) return; done.current = true; if (kind === 'intro') try { localStorage['gym-intro'] = 1; } catch { /* 存不了就下次再播 */ } hush.current?.(); setBye(true); setTimeout(() => { box.current?.close(); onClose(all === true); }, 380); };
   const flip = () => { const v = !loud(); setSound(v); setOn(v); if (!v) { hush.current?.(); hush.current = null; } };
   useEffect(() => {
     if (!ready()) { onClose(); return; }   // 畫不出立體的裝置就不播
@@ -108,5 +108,5 @@ export default function Film({ kind = 'intro', data = {}, g, onClose }) {
     kind === 'intro' ? play(INTRO) : import('./films.js').then(m => !gone && play(m.REELS[kind]), end); const t = setInterval(() => setMute(sounding() && !loud()), 600);
     return () => { gone = true; cancelAnimationFrame(raf); clearInterval(t); hush.current?.(); };
   }, []);
-  return html`<dialog ref=${box} class=${`intro ${bye ? 'bye' : ''}`} aria-label="動畫" onCancel=${e => { e.preventDefault(); end(); }}><canvas ref=${ref} aria-hidden="true"></canvas><div class="row"><button class="btn alt" aria-label=${on && !mute ? '關掉聲音' : '打開聲音'} onClick=${() => (mute ? setMute(false) : flip())}><${Icon} n=${on && !mute ? 'sound' : 'mute'} size=${22} />${mute ? '點一下有聲音' : ''}</button><button class="btn alt" onClick=${end}>跳過</button></div></dialog>`;
+  return html`<dialog ref=${box} class=${`intro ${bye ? 'bye' : ''}`} aria-label="動畫" onCancel=${e => { e.preventDefault(); end(); }}><canvas ref=${ref} aria-hidden="true"></canvas><div class="row"><button class="btn alt" aria-label=${on && !mute ? '關掉聲音' : '打開聲音'} onClick=${() => (mute ? setMute(false) : flip())}><${Icon} n=${on && !mute ? 'sound' : 'mute'} size=${22} />${mute ? '點一下有聲音' : ''}</button><button class="btn alt" onClick=${() => end()}>跳過</button>${more && html`<button class="btn alt" onClick=${() => end(true)}>全部跳過</button>`}</div></dialog>`;
 }

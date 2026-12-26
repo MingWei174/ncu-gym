@@ -43,6 +43,8 @@ const ICONS = {
   walk: 'M8 3.2c1.7 0 2.6 1.8 2.5 4.1-.1 2-.9 3.6-2.4 3.6S5.6 9.3 5.5 7.3C5.4 5 6.3 3.2 8 3.2zM6.4 13.3h3.4c0 1.7-.6 2.7-1.7 2.7s-1.7-1-1.7-2.7zM16 8c1.7 0 2.6 1.8 2.5 4.1-.1 2-1 3.6-2.5 3.6s-2.3-1.6-2.4-3.6C13.5 9.800 14.300 8 16 8zM14.300 18.100h3.400c0 1.700-.600 2.700-1.700 2.700s-1.700-1-1.700-2.700z',
   boss: 'M5.4 8.6C5.300 5.800 4.400 4.200 3.200 3.200c2.900.1 4.900 1.300 5.900 3a9.300 9.300 0 0 1 5.800 0c1-1.700 3-2.900 5.900-3-1.200 1-2.100 2.600-2.200 5.400M5.400 8.600a8 8 0 1 0 13.200 0M8.600 12.400l2.200 1.100M15.400 12.400l-2.200 1.100M9.300 17.200c1.700-1 3.700-1 5.400 0',
   spark: 'M12 3.200l2.300 6.500L20.800 12l-6.500 2.300L12 20.800l-2.300-6.500L3.200 12l6.500-2.300zM19 3.500v3M17.500 5h3',
+  pod: 'M4 12a8 8 0 0 1 16 0zM4 12a8 8 0 0 0 16 0M8 8.600a4.700 4.700 0 0 1 2.600-1.900',
+  lock: 'M6.500 10.800h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM8.200 10.800V8a3.800 3.800 0 0 1 7.600 0v2.800M12 14.200v2.400',
   ticket: 'M4 7.200A1.700 1.700 0 0 1 5.700 5.500h12.600A1.700 1.700 0 0 1 20 7.200v2.400a2.400 2.400 0 0 0 0 4.800v2.400a1.700 1.700 0 0 1-1.700 1.700H5.700A1.700 1.700 0 0 1 4 16.800v-2.400a2.400 2.400 0 0 0 0-4.800zM14.200 5.900v2M14.200 11v2M14.200 16.100v2',
   paper: 'M4.500 4.500h12v13a2 2 0 0 0 4 0V9.300h-4M4.500 4.500v13a2 2 0 0 0 2 2h12M7.800 8.300h5.400M7.800 11.700h5.400M7.800 15.100h3.200',
   swap: 'M7 4 3.500 7.500 7 11M3.500 7.500h13M17 13l3.500 3.500L17 20M20.500 16.500h-13',
@@ -77,22 +79,24 @@ export const listen = () => new Promise((ok, no) => { const r = new Voice(); r.l
 export const DEAF = { 'not-allowed': '要允許使用麥克風才能用說的', 'service-not-allowed': '這個版本的瀏覽器不能語音輸入，改用 Safari 或 Chrome 直接打開', network: '語音辨識要有網路', 'no-speech': '沒聽到聲音，再按一次' };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let used = 0; addEventListener('pointerdown', () => { used = performance.now(); }, true);   // 45 秒沒碰，裝飾的圖就畫慢一點，省電
+let used = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, () => { used = performance.now(); }, { capture: true, passive: true });   // 45 秒沒碰，裝飾的圖就畫慢一點，省電
+let frame = 0, spent = 0, late = 0;   // 這一格畫面大家一共花了幾毫秒；超過 10 就留到下一格，但每格至少讓一張還沒畫過的畫出來
 // 會動的插圖。w、h 是畫的單位，實際大小跟著版面，多大都清楚；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
-export function Art({ w, h, draw, deps = [], label, live, every = 40 }) {
-  const ref = useRef();
+export function Art({ w, h, draw, deps = [], label, live, every = 40, cls, size }) {
+  const ref = useRef(), now = useRef(); now.current = draw;   // 每次都用最新的畫法，換了背景不會停在舊的
   useEffect(() => {
-    const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true, seen = true, wait = every;
+    const cv = ref.current, ctx = cv.getContext('2d'); let raf, last = -1e9, dirty = true, seen = true, wait = every, was = 0;
     const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
-    const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; }); const off = back(cv, () => { dirty = true; });
+    const ro = new ResizeObserver(fit), io = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; }); const off = back(cv, () => { dirty = true; });
     const under = () => !cv.closest('dialog') && document.querySelector('dialog[open]');   // 有視窗蓋在上面，後面的圖先停，省電
     const still = () => calm.matches && !live;
-    const loop = t => { raf = requestAnimationFrame(loop); if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < (live || t - used < 45e3 ? wait : wait * 4) || under()))) return;   // 看不到就不畫，省電
-      last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); draw(ctx, w, h, still() ? .4 : t / 1000); wait = Math.max(every, (performance.now() - from) * 3); };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡
+    const loop = t => { raf = requestAnimationFrame(loop); if (t !== frame) { frame = t; spent = 0; } if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < (live || t - used < 45e3 ? wait : wait * 4) || under()))) return;   // 看不到就不畫，省電
+      if (spent > 10) { if (!dirty || late === t) return; late = t; }
+      last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); now.current(ctx, w, h, still() ? .4 : t / 1000); const ms = performance.now() - from; spent += ms; wait = Math.max(every, Math.min(was, ms) * 3); was = ms; };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡。連兩張都慢才算慢：第一張要準備材料，本來就比較久
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); off(); };
   }, deps);
-  return html`<canvas ref=${ref} style=${`aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
+  return html`<canvas ref=${ref} class=${cls} style=${`${size ? `width:${size}px;` : ''}aspect-ratio:${w}/${h}`} role=${label ? 'img' : null} aria-label=${label} aria-hidden=${label ? null : 'true'}></canvas>`;
 }
 
 // 每 10% 套一片槓片，由重到輕：紅、藍、黃、綠、白

@@ -1,6 +1,7 @@
 // 2D 特效：稱號的光環、抽獎的光、煙火。位置只跟時間有關，不用記狀態
 import { MORE } from './auras.js';
 import { drawSign, SIGNS } from './signs.js';
+import { TALK } from './talk.js';
 export const TAU = Math.PI * 2;
 const { sin, cos, abs, floor, PI } = Math;
 export const rnd = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
@@ -70,5 +71,5 @@ export function halo(c, title, w, t) {
 }
 export function aura(c, title, x, y, h, t, front) {
   if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, front };
-  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx])(o); c.restore();
+  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx] || TALK[title.fx])(o); c.restore();
 }

@@ -2,19 +2,20 @@
 import { G, hill, LOOP, ribbon, round, wave } from './cast.js';
 import { chain, egg, limb, mix, pic, ring } from './figure.js';
 
-const INK = '#2B2233', H0 = { skip: 0 }, B0 = { bow: 1, skip: 0 }, TAU = Math.PI * 2, two = f => [-1, 1].flatMap(f), many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
-const daisy = (m, s, c, d = '#F2B632', o = B0) => [...many(5, k => egg(G(m, Math.sin(k * 1.2566) * s * .5, Math.cos(k * 1.2566) * s * .5, 0, 0, 0, -k * 72), [s * .32, s * .44, s * .13], c, o)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d, o)];
-const starry = (m, s, c, o) => many(5, i => limb(m, [0, 0, 0], s * .36, [Math.sin(i * 1.2566) * s, Math.cos(i * 1.2566) * s, 0], s * .1, c, { S: [1, 1, .5], glow: .6, ...o }));
+export const INK = '#2B2233', H0 = { skip: 0 }, B0 = { bow: 1, skip: 0 }, TAU = Math.PI * 2, two = f => [-1, 1].flatMap(f), many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+export const daisy = (m, s, c, d = '#F2B632', o = B0) => [...many(5, k => egg(G(m, Math.sin(k * 1.2566) * s * .5, Math.cos(k * 1.2566) * s * .5, 0, 0, 0, -k * 72), [s * .32, s * .44, s * .13], c, o)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d, o)];
+export const starry = (m, s, c, o) => many(5, i => limb(m, [0, 0, 0], s * .36, [Math.sin(i * 1.2566) * s, Math.cos(i * 1.2566) * s, 0], s * .1, c, { S: [1, 1, .5], glow: .6, ...o }));
 // 繞著身體轉的小東西：q 是轉到第幾成，f 收到 [位置, 有多明顯]
-const orbit = (f, n, put, { r = 1.7, y = 2.2, up = .5, z = .9 } = {}) => many(n, i => { const a = (f.A.t / LOOP + i / n) * TAU; return put(G(f.A.base, Math.sin(a) * r, y + Math.sin(a * 2 + i) * up, Math.cos(a) * z, 0, a * 57.3 + 90), i, a); });
-const rising = (f, n, put, w = 1.7) => many(n, i => { const q = (f.A.t / LOOP + i / n) % 1, a = i * 2.4 + q * 1.2; return put(G(f.A.base, Math.sin(a) * w, .3 + q * 4.2, Math.cos(a) * .9), hill(q), i, q); });
-const collar = (f, c, r = .08, o) => ring(f.A.neck.m, [f.A.neck.x + .02, r, f.A.neck.z + .02], c, { gloss: .3, skip: 1, collar: 1, ...o });
+export const orbit = (f, n, put, { r = 1.7, y = 2.2, up = .5, z = .9 } = {}) => many(n, i => { const a = (f.A.t / LOOP + i / n) * TAU; return put(G(f.A.base, Math.sin(a) * r, y + Math.sin(a * 2 + i) * up, Math.cos(a) * z, 0, a * 57.3 + 90), i, a); });
+export const rising = (f, n, put, w = 1.7) => many(n, i => { const q = (f.A.t / LOOP + i / n) % 1, a = i * 2.4 + q * 1.2; return put(G(f.A.base, Math.sin(a) * w, .3 + q * 4.2, Math.cos(a) * .9), hill(q), i, q); });
+export const collar = (f, c, r = .08, o) => ring(f.A.neck.m, [f.A.neck.x + .02, r, f.A.neck.z + .02], c, { gloss: .3, skip: 1, collar: 1, ...o });
 // 頭上一點的皮膚：y 高度、a 繞一圈的角度，離頭 out
-const onHead = (f, y, a, out = 1) => { const [x, h, z] = f.A.hs, s = Math.sqrt(Math.max(.02, 1 - (y / h) ** 2)) * out; return G(f.A.head, Math.sin(a) * x * s, y, Math.cos(a) * z * s, -y * 50, a * 57.3); };
-const onBody = (f, y, a, out = 1) => { const [x, h, z] = f.A.bs, s = Math.sqrt(Math.max(.02, 1 - (y / h) ** 2)) * out; return G(f.A.body, Math.sin(a) * x * s, y, Math.cos(a) * z * s, -y * 40, a * 57.3); };
+export const onHead = (f, y, a, out = 1) => { const [x, h, z] = f.A.hs, s = Math.sqrt(Math.max(.02, 1 - (y / h) ** 2)) * out; return G(f.A.head, Math.sin(a) * x * s, y, Math.cos(a) * z * s, -y * 50, a * 57.3); };
+export const onBody = (f, y, a, out = 1) => { const [x, h, z] = f.A.bs, s = Math.sqrt(Math.max(.02, 1 - (y / h) ** 2)) * out; return G(f.A.body, Math.sin(a) * x * s, y, Math.cos(a) * z * s, -y * 40, a * 57.3); };
 
 // ---------- 耳朵：C 頭、k 左右、sw 現在晃幾度、D 哪一隻、S 壓扁和被帽子遮住的設定 ----------
 export const EARS = {
+  big: (C, k, sw, D, S) => { const m = G(C, k * .7, .56, -.04, -4, k * -10, k * -(20 + sw)); return [limb(m, [0, 0, 0], .46, [k * .14, .82, 0], .08, D.coat, S), limb(m, [0, .06, .22], .3, [k * .12, .64, .15], .06, D.inner, S)]; },
   cat: (C, k, sw, D, S) => { const m = G(C, k * .68, .62, -.02, -4, k * -10, k * -(15 + sw)), c = D.earc || D.coat; return [limb(m, [0, 0, 0], .42, [k * .1, .58, 0], .06, c, S), limb(m, [0, .02, .2], .25, [k * .08, .42, .14], .04, D.inner, S)]; },
   bun: (C, k, sw, D, S) => { const m = G(C, k * .4, .82, -.06, -6, 0, k * -(9 + sw)); return [limb(m, [0, 0, 0], .25, [k * .08, 1.05, 0], .2, D.coat, S), limb(m, [0, .1, .16], .13, [k * .07, .98, .14], .1, D.inner, S)]; },
   lop: (C, k, sw, D, S) => { const m = G(C, k * .56, .84, .04, 6, 0, k * (6 + sw)), Z = { ...S, S: [1, 1, .6] }, c = D.earc || D.coat; return [limb(m, [0, 0, 0], .25, [k * .52, .04, .06], .28, c, Z), limb(m, [k * .52, .04, .06], .28, [k * .74, -1.1, .3], .31, c, Z), limb(m, [k * .56, -.2, .3], .15, [k * .74, -1.05, .5], .19, D.inner, Z)]; },
@@ -25,6 +26,8 @@ export const EARS = {
 };
 // ---------- 尾巴：m 尾巴根，晃動已經算在裡面 ----------
 export const TAILS = {
+  ringt: (m, D, o) => chain(m, [[0, 0, 0, .24], [.6, .02, -.24, .34], [1.16, .42, -.3, .36], [1.36, 1.06, -.24, .3], [1.2, 1.5, -.16, .12]], D.coat, o).map((q, i) => (i % 4 > 1 ? { ...q, c: D.tailc } : q)),
+  scaly: (m, D) => { const P = [[0, -.06, -.06, .34], [.42, -.2, -.24, .32], [.84, -.24, -.4, .28], [1.22, -.14, -.52, .23], [1.54, .08, -.56, .18], [1.78, .38, -.52, .12]]; return P.flatMap(([x, y, z, r], i) => [egg(G(m, x, y, z, 0, 0, i * 9), [r * 1.1, r, r], D.tailc), ...[-1, 0, 1].map(j => egg(G(m, x + .08, y + r * .62, z + j * r * .8, j * 40, 0, -40 + i * 12), [r * .62, r * .7, r * .2], (i + j) % 2 ? D.tailc : mix(D.tailc, '#FFFFFF', .16), { gloss: .5 }))]); },
   none: () => [],
   stub: (m, D) => [egg(G(m, -.12, .04, -.2), [.34, .34, .3], D.tailc || '#FFFFFF')],
   cat: (m, D, o) => { const p = [[0, 0, 0, .16], [.62, -.12, -.2, .16], [1.14, .26, -.24, .155], [1.24, .9, -.2, .145], [1.0, 1.42, -.14, .12]], a = chain(m, p, D.coat, o); if (D.tailc) a.forEach((q, i) => { if (D.rings ? i % 4 > 1 && i > 4 : i > 14) q.c = D.tailc; }); return a; },
@@ -41,10 +44,10 @@ export const beak = (C, D, open) => { const c = D.beak, w = D.beakw || .27; retu
 export const whisker = (C, c, y = -.2) => two(k => [0, 1].map(i => limb(C, [k * .5, y - .09 * i, .98], .013, [k * 1.22, y + .08 - .24 * i, .82], .006, c, H0)));
 
 // 羊毛、貴賓狗：一顆一顆的捲毛，蓋在頭或身體上
-const fluff = (put, list, c, s, o = H0) => list.map(([y, a], i) => egg(put(y, a), [s * (1 + (i % 3) * .1), s * (1 + (i % 2) * .12), s * .8], i % 4 === 1 ? mix(c, '#FFFFFF', .25) : c, o));
-const rows = R => R.flatMap(([y, n, off = 0, from = 0, to = TAU]) => many(n, i => [[y, from + (i + off) / n * (to - from)]]));
-const horn = (f, k, pts, c, o) => chain(G(f.A.head, k * .5, .82, -.06), pts.map(([x, y, z, r]) => [k * x, y, z, r]), c, { gloss: .5, ...B0, ...o }, 4);
-const patchy = (key, base, dark, spots) => pic(`cow-${key}`, 512, 256, x => { x.fillStyle = base; x.fillRect(0, 0, 512, 256); x.fillStyle = dark; for (const [a, b, r, s] of spots) for (const X of [a - 512, a, a + 512]) { x.beginPath(); for (let i = 0; i <= 24; i++) { const q = i / 24 * TAU, d = r * (1 + .2 * Math.sin(q * 3 + s) + .1 * Math.sin(q * 5 + s * 2)); x.lineTo(X + Math.cos(q) * d, b + Math.sin(q) * d * .8); } x.fill(); } });
+export const fluff = (put, list, c, s, o = H0) => list.map(([y, a], i) => egg(put(y, a), [s * (1 + (i % 3) * .1), s * (1 + (i % 2) * .12), s * .8], i % 4 === 1 ? mix(c, '#FFFFFF', .25) : c, o));
+export const rows = R => R.flatMap(([y, n, off = 0, from = 0, to = TAU]) => many(n, i => [[y, from + (i + off) / n * (to - from)]]));
+export const horn = (f, k, pts, c, o) => chain(G(f.A.head, k * .5, .82, -.06), pts.map(([x, y, z, r]) => [k * x, y, z, r]), c, { gloss: .5, ...B0, ...o }, 4);
+export const patchy = (key, base, dark, spots) => pic(`cow-${key}`, 512, 256, x => { x.fillStyle = base; x.fillRect(0, 0, 512, 256); x.fillStyle = dark; for (const [a, b, r, s] of spots) for (const X of [a - 512, a, a + 512]) { x.beginPath(); for (let i = 0; i <= 24; i++) { const q = i / 24 * TAU, d = r * (1 + .2 * Math.sin(q * 3 + s) + .1 * Math.sin(q * 5 + s * 2)); x.lineTo(X + Math.cos(q) * d, b + Math.sin(q) * d * .8); } x.fill(); } });
 
 export const KIN = {
   // ---- 貓 ----

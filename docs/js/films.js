@@ -6,7 +6,8 @@ import { drawCrew } from './crew.js';
 import { aura, glow, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { GOODS } from './goods.js';
 import { cel, dash, dots, focus, INK, lim, mini, out, seg, shout, spring } from './intro.js';
-import { DRAW } from './marks.js';
+import { drawMark } from './marks.js';
+import { MORE_REELS } from './films2.js';
 import * as T from './town.js';
 
 const { sin, cos, PI, min, max, floor, abs, hypot } = Math, unit = (W, H) => min(W / 390, H / 760), PARTY = ['#7A3B9A', '#FF6B8B', '#FFFFFF', '#3BA776', '#F6872E', '#5CC8FF'];
@@ -94,7 +95,7 @@ function mate(x, W, H, t, { me, pet, id, name, line, hue = ['#7A3B9A', '#B07CD8'
 }
 // ---- 地標蓋好 ----
 function build(x, W, H, t, { id, name, where, crew = [] }) {
-  const u = unit(W, H), X = W / 2, Y = H * .66, s = 1.72 * u, up = t > 1.95, q = t - 1.95, land = GOODS[id], put = () => (land ? drawGood(x, id, X, Y, s, t, 'day', 3) : T.put(x, T.sprite(`mark-${id}`, 250, 310, 125, 196, 3, 'day', DRAW[id]), X, Y, s)), g = x.createLinearGradient(0, 0, 0, H);
+  const u = unit(W, H), X = W / 2, Y = H * .66, s = 1.72 * u, up = t > 1.95, q = t - 1.95, land = GOODS[id], put = () => (land ? drawGood(x, id, X, Y, s, t, 'day', 3) : drawMark(x, id, X, Y, s, t, 'day', 3)), g = x.createLinearGradient(0, 0, 0, H);
   up ? (g.addColorStop(0, '#1E1A5A'), g.addColorStop(.55, '#6A3F9A'), g.addColorStop(1, '#F08A6E')) : (g.addColorStop(0, '#8FD6F5'), g.addColorStop(1, '#E6F7D8')); x.fillStyle = g; x.fillRect(0, 0, W, H); if (up) { for (let i = 0; i < 40; i++) starry(x, rnd(i) * W, rnd(i + 40) * H * .5, (2 + rnd(i + 7) * 5) * u, '#FFFFFF', .5 + .5 * sin(t * 3 + i)); rays(x, X, Y - 90 * u, H * .7, 18, t * .2, '#FFF3C4', .55); }
   x.fillStyle = up ? '#3E7A4E' : '#97D187'; x.beginPath(); x.ellipse(X, Y + 90 * u, W * .9, 180 * u, 0, 0, 7); x.fill(); x.fillStyle = up ? '#4E9A5E' : '#A9DE9A'; x.beginPath(); x.ellipse(X, Y + 46 * u, 210 * u, 74 * u, 0, 0, 7); x.fill();
   const hits = [.1, .38, .66, .94, 1.08, 1.22], hit = hits.reduce((a, h) => (t > h ? max(a, 1 - (t - h) * 8) : a), 0);
@@ -126,4 +127,6 @@ function title(x, W, H, t, { me, title: n, rank }) {
 export const REELS = {
   foe: { name: '魔王登場', long: 5, buzz: [[1, 40], [1.4, 50], [1.8, 70], [2.2, [60, 40, 160]]], draw: foe }, win: { name: '打倒魔王', long: 5.5, buzz: [[1.5, [120]], [2.98, 50]], draw: win }, best: { name: '新紀錄', long: 4.6, buzz: [[.8, 30], [.98, 40], [1.3, 30], [1.48, 40], [2, [90, 40, 90]]], draw: best }, level: { name: '升級', long: 4.2, buzz: [[1.85, [40, 40, 140]]], draw: level },
   mate: { name: '新夥伴', long: 4.8, buzz: [[.25, 30], [.47, 30], [.69, 30], [1.6, [40, 40, 90]]], draw: mate }, build: { name: '地標蓋好了', long: 5, buzz: [[.1, 20], [.38, 20], [.66, 20], [.94, 20], [1.95, 80]], draw: build }, pull: { name: '拔出來', long: 3.1, buzz: [[.1, 60], [.62, 80], [1.18, [30, 30, 60]]], draw: pull }, title: { name: '頒稱號', long: 4.7, buzz: [[1.68, [60, 40, 160]]], draw: title },
+  ...MORE_REELS,
 };
+export { boom, doll, fit, flash, label, party, puff, strip, unit, wash, words };   // films2.js 也用同一套筆
