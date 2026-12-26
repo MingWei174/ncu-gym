@@ -61,6 +61,7 @@ export function areas(x) {
 const rand = n => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); }, mod = (a, b) => ((a % b) + b) % b;
 const FALL = {   // [幾個, 往右、往下每秒幾像素, 怎麼畫(x, 大小, 第幾個, 秒)]
   petal: [44, 26, 34, (x, s, i, t) => { x.rotate(t * .9 + i); x.fillStyle = i % 3 ? '#F9C3D5' : '#FFFFFF'; x.beginPath(); x.ellipse(0, 0, 5 * s, 2.8 * s * Math.abs(Math.cos(t * 1.4 + i)) + .6, 0, 0, 7); x.fill(); }],
+  flame: [44, 22, 36, (x, s, i, t) => { x.rotate(t * .9 + i); x.fillStyle = ['#F4553A', '#FF7A3C', '#FFA24A', '#E0342E'][i % 4]; x.beginPath(); x.ellipse(0, 0, 5.4 * s, 3 * s * Math.abs(Math.cos(t * 1.4 + i)) + .6, 0, 0, 7); x.fill(); }],
   leaf: [34, 30, 40, (x, s, i, t) => { x.rotate(t * 1.1 + i * 2); x.scale(1, .35 + .65 * Math.abs(Math.cos(t * 1.7 + i))); x.fillStyle = ['#E58A35', '#C4512E', '#F2B04A'][i % 3]; x.beginPath(); for (let k = 0; k < 10; k++) { const q = k * .628, r = (k % 2 ? 2.6 : 6.4) * s; x.lineTo(Math.cos(q) * r, Math.sin(q) * r); } x.fill(); }],
   snow: [70, 8, 38, (x, s, i, t) => { x.translate(Math.sin(t + i) * 7, 0); x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.arc(0, 0, 2.6 * s, 0, 7); x.fill(); }],
   bubble: [36, 4, -36, (x, s, i, t) => { x.translate(Math.sin(t * 1.3 + i) * 6, 0); const r = 5.4 * s; x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 1.3; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(-r * .36, -r * .36, r * .22, 0, 7); x.fill(); }],

@@ -1,53 +1,77 @@
-// 學生會扭蛋的規則：不限時間，一共十二輪，一輪三十顆：五個大獎、五個中獎、二十個小獎。五個大獎都轉到了，下一輪就開
+// 兩台扭蛋機的規則：學生會（union）和畢聯會（alumn），都不限時間、各十二輪，一輪三十顆：五個大獎、五個中獎、二十個小獎（有三輪是六個中獎）
+// 五個大獎都轉到了，下一輪就開；學生會十二輪都集滿，畢聯會才開。代幣兩台共用
 // 存檔跟松果賞放在一起：st.draw = { union0001: { 7: 'duck', 37: 'ncugirl' } }，第幾顆是什麼；特別獎記在那一顆的號碼加 30
 import { boss, intake, monday, quests, weekly, ymd } from './core.js';
+import { logins } from './login.js';
 
 const many = (id, n) => Array(n).fill(id);
-export const SIZE = 30, PRICE = 120, LUCK = .005, SURE = 120, SINCE = '2026-12-26';
-export const SPECIALS = ['bsketc', 'ncugirl', 'ncuboy'];   // 特別獎：每一顆另外有 0.5% 會多掉一個，三個都有了就不再掉
-export const PIECES = [1, 1, 1, 1, 2, 2, 4, 4, 8, 8, 16, 16];   // 學生會館每一輪給幾份。加起來 64，十二輪都轉到，剛好蓋到第 7 級
+export const SIZE = 30, PRICE = 120, LUCK = .005, SINCE = '2026-12-26';
+// 每一台：特別獎（每一顆另外有 0.5% 會多掉一個，都有了就不再掉）、轉幾顆一定有一個、只有這台轉得到的房子
+export const BOX = {
+  union: { name: '學生會扭蛋', specials: ['bsketc', 'ncugirl', 'ncuboy'], sure: 120, house: 'guild', home: '學生會館' },
+  alumn: { name: '畢聯會扭蛋', specials: ['bgradu', 'ncumu', 'ncuen', 'gradk'], sure: 90, house: 'gradh', home: '畢聯會館' },
+};
+export const SPECIALS = Object.values(BOX).flatMap(b => b.specials), boxAt = house => Object.keys(BOX).find(m => BOX[m].house === house);   // 這棟房子是哪一台的；一般的房子沒有
+export const PIECES = [1, 1, 1, 1, 2, 2, 4, 4, 8, 8, 16, 16];   // 特殊的房子每一輪給幾份。加起來 64，十二輪都轉到，剛好蓋到第 7 級
 // 夥伴帶著自己的姿勢來；特別獎的兩個人連飾品也一起帶來
-export const WITH = { duck: ['ppaddl'], foxy: ['pspeec'], batty: ['phangr'], frogy: ['ppuddl'], hedge: ['pcurls'], sloth: ['ppullo'], ncugirl: ['pvsign', 'kapob'], ncuboy: ['pentry', 'herof'] };
-// 每一輪 [名字, 一句話, 大獎（第一個一定是學生會館）, 中獎, 看板的三個顏色, 字的顏色]
+export const WITH = { duck: ['ppaddl'], foxy: ['pspeec'], batty: ['phangr'], frogy: ['ppuddl'], hedge: ['pcurls'], sloth: ['ppullo'], ncugirl: ['pvsign', 'kapob'], ncuboy: ['pentry', 'herof'], goose: ['pcharge'], owly: ['pextend'], oxie: ['povert'], otter: ['pfloat'], ncumu: ['ptubeu', 'gtube'], ncuen: ['pbearh', 'gbear'] };
+// 每一輪 [名字, 一句話, 大獎（第一個一定是特殊的房子）, 中獎（學生會第 2、3、8 輪多一個高級稱號；畢聯會最後一個是限定的衣服）, 看板的三個顏色, 字的顏色]
+const rows = m => ([name, say, big, mid, bg, ink], i) => ({ m, n: i + 1, key: `${m}00${String(i + 1).padStart(2, '0')}`, name, say, big: [BOX[m].house, ...big], mid, bg, ink });
 export const ROUNDS = [
-  ['新生週', '剛搬進宿舍，路都還不認得，湖邊的鴨子先認識你了。', ['guild', 'duck', 'breadb', 'wlarc', 'freshk'], ['wellz', 'pack', 'hoodie', 'pselfie', 'lamps'], ['#FFF4D9', '#FFCF6B', '#F28A2E'], '#8A3F12'],
-  ['社團博覽會', '走一圈拿到三十張傳單，每一個都說零經驗可。', ['guild', 'foxy', 'votes', 'clubt', 'arfair'], ['uke', 'headp', 'varsity', 'pguitar', 'neon'], ['#FFEDE3', '#FF9E7A', '#C93A5A'], '#7A1F3C'],
-  ['宿舍之夜', '十二點熄大燈，小燈一盞一盞亮起來。', ['guild', 'dormy', 'basin', 'washr', 'bdorm'], ['pajam', 'paws', 'teddy', 'pjuggle', 'claw'], ['#EDE4FF', '#A98BE8', '#4A3A92'], '#33236E'],
-  ['期中考週', '圖書館最後一個位子上，放著一瓶水和一本不知道是誰的書。', ['guild', 'batty', 'lampy', 'studd', 'arseat'], ['phones', 'lab', 'firef', 'pzen', 'teles'], ['#FFF6D6', '#8E7BD0', '#3A2F6E'], '#2F2560'],
-  ['校慶運動會', '最後一棒接到的時候，全系都站起來了。', ['guild', 'relay', 'baton', 'stand', 'pfinis'], ['jersey', 'skate', 'medal', 'pcartw', 'cupft'], ['#FFF0E2', '#FF9A62', '#D2432F'], '#8E2A1A'],
-  ['梅雨季', '中壢的雨下了三個禮拜，傘換過四個主人。', ['guild', 'frogy', 'lotus', 'umbrl', 'rainyk'], ['rainc', 'frog', 'paras', 'pmwalk', 'fishp'], ['#E8F6F4', '#8FCBD6', '#3F7FA6'], '#1F5574'],
-  ['湖畔約會', '說好只走一圈，最後走了五圈。', ['guild', 'pierm', 'picnc', 'benchl', 'arlake'], ['dress', 'pearl', 'baskt', 'plove', 'swing'], ['#FFF0F6', '#F7A8C8', '#6A7FD0'], '#8A2F62'],
-  ['期末地獄', '六科擠在同一個禮拜，便利貼貼到牆壁滿出來。', ['guild', 'hedge', 'memos', 'allpa', 'bdead'], ['hwand', 'shell', 'vr', 'pdab', 'vendm'], ['#FFE6DA', '#F2705A', '#7A1F2E'], '#6E1626'],
-  ['寒訓宿營', '晚上十一點，隊呼喊到隔壁山頭都聽得見。', ['guild', 'bonfi', 'duty', 'tentc', 'pchant'], ['cowbt', 'tools', 'camra', 'ppoppr', 'camp'], ['#FFF1D2', '#F2A24A', '#3F6B4A'], '#24462E'],
-  ['演唱會', '前面的人比較高，後面的人聲音比較大。', ['guild', 'fesst', 'ledsg', 'speak', 'tconc'], ['amp', 'glow', 'bling', 'pspin', 'stage'], ['#FFE4F4', '#E07AD8', '#4A2A9A'], '#3A1F7E'],
-  ['專題實習', '教授說小改一下就好，所以重寫了。', ['guild', 'sloth', 'pillw', 'servr', 'ardemo'], ['astro', 'pulse', 'jetpk', 'phero', 'robot'], ['#E6F4FF', '#7FB8EE', '#2A4C8A'], '#1C3A72'],
-  ['畢業典禮', '帽子飛上去的時候，四年一起掉下來。', ['guild', 'hallg', 'garln', 'capsp', 'ncuk'], ['grad', 'gown', 'sash', 'ptrophy', 'bubble'], ['#FFF8E0', '#F2B632', '#7A3B9A'], '#52226E'],
-].map(([name, say, big, mid, bg, ink], i) => ({ n: i + 1, key: `union00${String(i + 1).padStart(2, '0')}`, name, say, big, mid, bg, ink }));
-const SMALL = ['x4', ...many('s1', 2), 'g10', ...many('g5', 2), ...many('c300', 3), ...many('c200', 4), ...many('c100', 7)];
+  ['新生週', '剛搬進宿舍，路都還不認得，湖邊的鴨子先認識你了。', ['duck', 'breadb', 'wlarc', 'freshk'], ['wellz', 'pack', 'hoodie', 'pselfie', 'lamps'], ['#FFF4D9', '#FFCF6B', '#F28A2E'], '#8A3F12'],
+  ['社團博覽會', '走一圈拿到三十張傳單，每一個都說零經驗可。', ['foxy', 'votes', 'clubt', 'arfair'], ['uke', 'headp', 'varsity', 'pguitar', 'neon', 'sweetc'], ['#FFEDE3', '#FF9E7A', '#C93A5A'], '#7A1F3C'],
+  ['宿舍之夜', '十二點熄大燈，小燈一盞一盞亮起來。', ['dormy', 'basin', 'washr', 'bdorm'], ['pajam', 'paws', 'teddy', 'pjuggle', 'claw', 'wokk'], ['#EDE4FF', '#A98BE8', '#4A3A92'], '#33236E'],
+  ['期中考週', '圖書館最後一個位子上，放著一瓶水和一本不知道是誰的書。', ['batty', 'lampy', 'studd', 'arseat'], ['phones', 'lab', 'firef', 'pzen', 'teles'], ['#FFF6D6', '#8E7BD0', '#3A2F6E'], '#2F2560'],
+  ['校慶運動會', '最後一棒接到的時候，全系都站起來了。', ['relay', 'baton', 'stand', 'pfinis'], ['jersey', 'skate', 'medal', 'pcartw', 'cupft'], ['#FFF0E2', '#FF9A62', '#D2432F'], '#8E2A1A'],
+  ['梅雨季', '中壢的雨下了三個禮拜，傘換過四個主人。', ['frogy', 'lotus', 'umbrl', 'rainyk'], ['rainc', 'frog', 'paras', 'pmwalk', 'fishp'], ['#E8F6F4', '#8FCBD6', '#3F7FA6'], '#1F5574'],
+  ['湖畔約會', '說好只走一圈，最後走了五圈。', ['pierm', 'picnc', 'benchl', 'arlake'], ['dress', 'pearl', 'baskt', 'plove', 'swing'], ['#FFF0F6', '#F7A8C8', '#6A7FD0'], '#8A2F62'],
+  ['期末地獄', '六科擠在同一個禮拜，便利貼貼到牆壁滿出來。', ['hedge', 'memos', 'allpa', 'bdead'], ['hwand', 'shell', 'vr', 'pdab', 'vendm', 'failk'], ['#FFE6DA', '#F2705A', '#7A1F2E'], '#6E1626'],
+  ['寒訓宿營', '晚上十一點，隊呼喊到隔壁山頭都聽得見。', ['bonfi', 'duty', 'tentc', 'pchant'], ['cowbt', 'tools', 'camra', 'ppoppr', 'camp'], ['#FFF1D2', '#F2A24A', '#3F6B4A'], '#24462E'],
+  ['演唱會', '前面的人比較高，後面的人聲音比較大。', ['fesst', 'ledsg', 'speak', 'tconc'], ['amp', 'glow', 'bling', 'pspin', 'stage'], ['#FFE4F4', '#E07AD8', '#4A2A9A'], '#3A1F7E'],
+  ['專題實習', '教授說小改一下就好，所以重寫了。', ['sloth', 'pillw', 'servr', 'ardemo'], ['astro', 'pulse', 'jetpk', 'phero', 'robot'], ['#E6F4FF', '#7FB8EE', '#2A4C8A'], '#1C3A72'],
+  ['畢業典禮', '帽子飛上去的時候，四年一起掉下來。', ['hallg', 'garln', 'capsp', 'ncuk'], ['grad', 'gown', 'sash', 'ptrophy', 'bubble'], ['#FFF8E0', '#F2B632', '#7A3B9A'], '#52226E'],
+].map(rows('union'));
+export const GRADS = [
+  ['畢業照', '攝影師數到三，有一半的人剛好眨眼。', ['goose', 'stair', 'selfi', 'bfilm'], ['beret', 'round', 'bow', 'padjus', 'propb'], ['#EAF4FF', '#8FC3F2', '#3F6FC0'], '#1F4478'],
+  ['學分審查', '系辦說還差兩學分。體育也算嗎？體育也算。', ['owly', 'cred2', 'lagsc', 'credk'], ['card', 'glasses', 'book', 'pboard', 'forms'], ['#FFF3DA', '#F2C063', '#B4622A'], '#7A3F12'],
+  ['畢業專題展', '展板凌晨四點才貼好，早上十點就要拆。', ['expoh', 'poste', 'gdemo', 'gmfil'], ['goggles', 'cardi', 'holo', 'drone', 'badge'], ['#E9F8F2', '#7FD0B4', '#2A7F78'], '#14544F'],
+  ['就業博覽會', '西裝是借的，夢想是自己的。', ['oxie', 'tower', 'suitr', 'hirek'], ['tote', 'watch', 'pbow', 'coint', 'suitj'], ['#EAF0F8', '#9FB4D6', '#34507F'], '#213660'],
+  ['畢業旅行', '行程表排了三頁，最後大家都躺在沙灘上。', ['otter', 'beach', 'vanny', 'gsea'], ['lei', 'flwrg', 'hula', 'bbeac', 'swimr'], ['#E2FBFF', '#6FD3E2', '#F2925A'], '#0F5F78'],
+  ['畢業舞會', '借來的禮服，自己的舞步。', ['ballr', 'punch', 'bprom', 'gmglt'], ['princ', 'glass', 'disco', 'ptwirl', 'maskb'], ['#FCE6FF', '#C77BE8', '#3A1F7E'], '#5A2490'],
+  ['謝師宴', '老師說，他每次都有看到你在睡覺。', ['feast', 'carna', 'cake4', 'gthank'], ['chef', 'corsg', 'flowc', 'lovem', 'corsa'], ['#FFEDE6', '#F58B7E', '#A8323E'], '#7E2030'],
+  ['最後一堂課', '老師把麥克風關掉，說就到這裡。沒有人先站起來。', ['lastc', 'chalk', 'glast', 'bellk'], ['sailo', 'pleat', 'pnap', 'pshy', 'schbg'], ['#F3F6E4', '#A9C08A', '#3E6B52'], '#28503C'],
+  ['搬出宿舍', '四年前一個行李箱進來，四年後十二個紙箱出去。', ['boxes', 'truck', 'bempt', 'gempt'], ['overl', 'slides', 'cargo', 'catsl', 'boxht'], ['#FFF1DC', '#E0A96A', '#7E5238'], '#5E3820'],
+  ['畢業前夜', '繞著湖走了四圈，沒有人說要回去。', ['lantn', 'swanb', 'tlast', 'gnigh'], ['stick', 'treeh', 'bnigh', 'scarf', 'lantb'], ['#E6E4FF', '#8C86D9', '#2A2766'], '#2B2768'],
+  ['拋帽子', '三、二、一。都丟上去了，沒有人記得哪一頂是自己的。', ['capfl', 'capba', 'phoen', 'tflam'], ['pjump', 'ballo', 'party', 'fwork', 'tassl'], ['#FFF0DE', '#FF8E5A', '#C4303A'], '#8E1F28'],
+  ['後會有期', '火車開了。群組裡有人問：下次什麼時候回來？', ['statn', 'tcaps', 'btrai', 'gplat'], ['rail', 'bclou', 'psalute', 'beanie', 'suitc'], ['#FBE9F0', '#C79BD6', '#4A3A86'], '#3C2B74'],
+].map(rows('alumn'));
+const EVERY = [...ROUNDS, ...GRADS]; export const rounds = m => (m ? { union: ROUNDS, alumn: GRADS }[m] : EVERY), roundOf = key => EVERY.find(r => r.key === key);
+const SMALL = { union: ['x4', ...many('s1', 2), 'g10', ...many('g5', 2), ...many('c300', 3), ...many('c200', 4), ...many('c100', 7)], alumn: ['x4', ...many('s1', 2), 'g20', ...many('g10', 2), ...many('c500', 2), ...many('c300', 4), ...many('c200', 8)] };
 // 這一輪的三種賞 [代號, 名稱, 獎品]
-export const tiers = r => [['A', '大獎', r.big], ['B', '中獎', r.mid], ['C', '小獎', SMALL]];
-export const tierOf = (r, id) => (SPECIALS.includes(id) ? 'S' : r.big.includes(id) ? 'A' : r.mid.includes(id) ? 'B' : 'C');
+export const tiers = r => [['A', '大獎', r.big], ['B', '中獎', r.mid], ['C', '小獎', SMALL[r.m].slice(0, SIZE - r.big.length - r.mid.length)]];   // 有三輪的中獎多一個稱號，最後面的 100 金幣就少一份
+export const tierOf = (r, id) => (BOX[r.m].specials.includes(id) ? 'S' : r.big.includes(id) ? 'A' : r.mid.includes(id) ? 'B' : 'C');
 const box = (st, r) => Object.entries(st.draw[r.key] || {}).filter(([no]) => +no <= SIZE).map(([, id]) => id);
 export const count = (st, r) => box(st, r).length;
 // 還在機器裡的：每一種賞剩哪些
 export const inside = (st, r) => { const out = box(st, r); return tiers(r).map(([k, name, ids]) => ({ k, name, ids, left: ids.filter(id => { const i = out.indexOf(id); if (i < 0) return true; out.splice(i, 1); return false; }) })); };
 export const cleared = (st, r) => { const got = box(st, r); return r.big.every(id => got.includes(id)); };
-export const isOpen = (st, r) => ROUNDS.slice(0, r.n - 1).every(x => cleared(st, x));
-export const turns = st => ROUNDS.reduce((n, r) => n + count(st, r), 0);
-export const gotten = st => SPECIALS.filter(id => ROUNDS.some(r => Object.values(st.draw[r.key] || {}).includes(id)));
-export const until = st => { const n = gotten(st).length; return n > 2 ? 0 : Math.max(1, SURE * (n + 1) - turns(st)); };   // 再幾顆一定有特別獎
-export const pieces = st => ROUNDS.filter(r => box(st, r).includes('guild')).map(r => r.n);
+export const isOpen = (st, r) => EVERY.slice(0, EVERY.indexOf(r)).every(x => cleared(st, x));   // 前面的都集滿才開；畢聯會第 1 輪排在學生會第 12 輪後面
+export const nowOn = st => EVERY.find(r => isOpen(st, r) && !cleared(st, r)) || EVERY.at(-1);   // 現在轉到哪一輪
+export const turns = (st, m) => rounds(m).reduce((n, r) => n + count(st, r), 0);   // 不說是哪一台，就兩台加起來
+export const gotten = (st, m) => BOX[m].specials.filter(id => rounds(m).some(r => Object.values(st.draw[r.key] || {}).includes(id)));
+export const until = (st, m) => { const n = gotten(st, m).length, b = BOX[m]; return n >= b.specials.length ? 0 : Math.max(1, b.sure * (n + 1) - turns(st, m)); };   // 再幾顆一定有特別獎
+export const pieces = (st, m) => rounds(m).filter(r => box(st, r).includes(BOX[m].house)).map(r => r.n);
 
-// 學生會代幣：一個轉一次，從紀錄算。用完才花金幣；之後練出新的代幣，金幣會自己退回來
+// 扭蛋代幣：一個轉一次，兩台都能用，從紀錄算。用完才花金幣；之後練出新的代幣，金幣會自己退回來
 export function tokens(st, now = Date.now()) {
   const on = d => d >= SINCE, days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal).length, get = weekly(st);
   let full = 0, beat = 0; for (let w = monday(+new Date(SINCE + 'T12:00')); w <= now; w = monday(w + 7.5 * 864e5)) { if (quests(st, w, get).every(q => q.done)) full++; beat += boss(st, w, get).list.filter(b => !b.left).length; }
-  const from = [['一開始送', 10], [`練一天 1 個（${days} 天）`, days], [`蛋白質吃夠 2 天 1 個（${fed} 天）`, Math.floor(fed / 2)], [`三個週任務都完成，那週 3 個（${full} 週）`, full * 3], [`打倒一隻魔王 1 個（${beat} 隻）`, beat]], free = from.reduce((n, [, k]) => n + k, 0), used = turns(st);
+  const from = [['一開始送', 10], [`練一天 1 個（${days} 天）`, days], [`蛋白質吃夠 2 天 1 個（${fed} 天）`, Math.floor(fed / 2)], [`三個週任務都完成，那週 3 個（${full} 週）`, full * 3], [`打倒一隻魔王 1 個（${beat} 隻）`, beat], ['每日登入送的', logins(st, now).key]], free = from.reduce((n, [, k]) => n + k, 0), used = turns(st);
   return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free) };
 }
 // 轉一顆：先決定、先存檔，再播動畫。回傳第幾顆、是什麼、有沒有多掉特別獎。rnd 給測試用
 export function turn(st, r, rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) {
   const left = inside(st, r).flatMap(x => x.left); if (!left.length || !isOpen(st, r)) return null;
-  const mine = st.draw[r.key] ||= {}, want = SPECIALS.filter(id => !gotten(st).includes(id)), any = a => a[Math.floor(rnd() * a.length)]; let no = 1; while (mine[no]) no++;
-  const last = want.length && until(st) === 1, id = mine[no] = any(left), extra = want.length && (rnd() < LUCK || last) ? mine[SIZE + no] = any(want) : ''; return { no, id, extra };
+  const mine = st.draw[r.key] ||= {}, want = BOX[r.m].specials.filter(id => !gotten(st, r.m).includes(id)), any = a => a[Math.floor(rnd() * a.length)]; let no = 1; while (mine[no]) no++;
+  const last = want.length && until(st, r.m) === 1, id = mine[no] = any(left), extra = want.length && (rnd() < LUCK || last) ? mine[SIZE + no] = any(want) : ''; return { no, id, extra };
 }

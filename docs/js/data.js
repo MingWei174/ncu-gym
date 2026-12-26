@@ -5,7 +5,7 @@ export const MUSCLES = { chest: '胸', back: '背', legs: '腿', shoulder: '肩'
 // 松鼠鎮：練哪個部位蓋哪種房子。顏色也用在記錄表單的部位按鈕
 export const HALL = {
   chest: ['臥推館', '#E2574C'], back: ['攀岩塔', '#4C86D9'], legs: ['腿力神殿', '#3BA776'], shoulder: ['扛水塔', '#E0A21F'],
-  arms: ['打鐵舖', '#D9782F'], core: ['瑜伽館', '#2FB0A6'], cardio: ['風車', '#E878A6'], tree: ['橡樹', '#5FB169'], kcal: ['暖胃小館', '#9B7BD8'], guild: ['學生會館', '#C9489A'],
+  arms: ['打鐵舖', '#D9782F'], core: ['瑜伽館', '#2FB0A6'], cardio: ['風車', '#E878A6'], tree: ['橡樹', '#5FB169'], kcal: ['暖胃小館', '#9B7BD8'], guild: ['學生會館', '#C9489A'], gradh: ['畢聯會館', '#6A35A0'],
 };
 
 export const EQUIP = {

@@ -6,6 +6,7 @@ import { SETS } from './goods.js';
 import { CUTE } from './cute.js';
 import { GALA } from './gala.js';
 import { KEEPS } from './keeps.js';
+import { ROBES } from './robes.js';
 import { MORE } from './more.js';
 import { bust, fade, POSES, poseId } from './poses.js';
 import { ZODIAC } from './zodiac.js';
@@ -31,6 +32,9 @@ const scales = (f, rows, c, d) => rows.flatMap(([y, n, r, s], i) => Array.from({
 // 松鼠的毛色：[毛, 深色的地方, 肚子和臉頰, 要不要發亮]。限定的會慢慢變色，所以是「轉到第幾成」→ 顏色
 const FURS = [['nut', '原本的橘棕色', 0, ['#C67C3E', '#8E5228', '#FBE4C2']], ['ash', '銀灰', 600, ['#9AA0AE', '#5E6475', '#F1F2F6']], ['choc', '黑巧克力', 600, ['#7A5138', '#4A2E20', '#E9CFA6']], ['peach', '蜜桃', 900, ['#F2A68F', '#C9705F', '#FFF0E4']], ['mint', '薄荷', 900, ['#8FCDB4', '#4F9A80', '#F2FFF8']], ['snowy', '雪白', 1200, ['#F3EFEA', '#C4BBB4', '#FFFFFF']], ['inky', '夜行黑', 1200, ['#514A5E', '#332E3E', '#B9B2C6']], ['goldy', '純金', -90, ['#F2B632', '#B87A12', '#FFF3C4', 1.1]],
   ['frost', '極光', 0, p => [mix('#8FD3EE', '#C9A6F2', .5 + .5 * Math.sin(p * 6.2832)), mix('#4C86D9', '#7A5BC8', .5 + .5 * Math.sin(p * 6.2832)), '#F4FBFF', .5], 'snow'], ['ruby', '紅金', 0, ['#D2453A', '#F2B632', '#FFF0D2', .7], 'lion'], ['sakc', '櫻花粉', 0, ['#F6B8CB', '#D97F9C', '#FFF7FA'], 'bloom'],
+  // 登入滿一年：從清晨的粉紫慢慢亮成正午的金色
+  ['gmfil', '老底片', 0, p => { const q = .5 - .5 * Math.cos(p * 6.2832); return [mix('#DDB684', '#6E5A74', q), mix('#80563A', '#2E2436', q), '#FFF0CC', 1.1]; }, 'alumn'], ['gmglt', '鏡球', 0, p => { const q = p * 6.2832; return [mix(mix('#CDBBF6', '#FFB9E2', .5 + .5 * Math.sin(q * 2)), '#BEEBFF', .5 + .5 * Math.cos(q * 3)), mix('#7A58C4', '#B0509A', .5 + .5 * Math.sin(q * 2)), '#FFFFFF', 1.9]; }, 'alumn'],
+  ['gmsun', '晨曦', 0, p => { const q = .5 - .5 * Math.cos(p * 6.2832); return [mix('#F58FA8', '#FFC64A', q), mix('#9A5BC8', '#F07A2E', q), '#FFF6DC', 1.3]; }, 'login'],
   // 每月松果箱的誕生石：一個月一種，會反光
   ['gm01', '石榴石', 0, ['#A3203A', '#5C0E20', '#F9CFCB', 1.2], 'pine'], ['gm02', '紫水晶', 0, ['#9460D2', '#5A2C96', '#EFE0FC', 1.2], 'pine'], ['gm03', '海藍寶', 0, ['#7FD3E0', '#3790A8', '#F0FCFF', 1.2], 'pine'], ['gm04', '鑽石', 0, p => [mix('#DCEBF8', '#F4E6FA', .5 + .5 * Math.sin(p * 6.2832)), mix('#9DB9D8', '#C2A9DC', .5 + .5 * Math.sin(p * 6.2832)), '#FFFFFF', 1.4], 'pine'],
   ['gm05', '祖母綠', 0, ['#1E9C64', '#0B5A39', '#D8F7E5', 1.2], 'pine'], ['gm06', '珍珠', 0, p => [mix('#F8ECE6', '#E9E4F6', .5 + .5 * Math.sin(p * 6.2832)), mix('#D8B9BC', '#B9B4D8', .5 + .5 * Math.sin(p * 6.2832)), '#FFFFFF', 1.3], 'pine'], ['gm07', '紅寶石', 0, ['#E01F52', '#8A0A32', '#FFDDE5', 1.3], 'pine'], ['gm08', '橄欖石', 0, ['#A9CC38', '#66861A', '#F7FBDC', 1.2], 'pine'],
@@ -127,7 +131,7 @@ export function pants(f, c, d, long, tall = 1.5) {
 }
 // 代號 → 東西。第一批（ROWS）漲價：金幣 2.5 倍、鑽石 2 倍；was 是以前的價錢，那時候買的還是算那個數
 const item = old => ([id, name, slot, price, colors, make, more = {}]) => { const up = old && slot !== 'dog', p = Math.abs(price), now = up ? (price > 0 ? Math.round(p / 4) * 10 : p * 2) : p; return [id, { id, name, slot, coin: price > 0 ? now : 0, gem: price < 0 ? now : 0, was: p, free: !price && !more.limit, colors, make, ...more }]; };
-export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...CUTE.map(r => { const e = item()(r); e[1].cute = 1; return e; }), ...MORE.map(item()), ...GALA.map(item()), ...ZODIAC.map(item()), ...KEEPS.map(item()),
+export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...CUTE.map(r => { const e = item()(r); e[1].cute = 1; return e; }), ...MORE.map(item()), ...GALA.map(item()), ...ZODIAC.map(item()), ...KEEPS.map(item()), ...ROBES.map(item()),
   ...FURS.map(([id, name, price, v, limit]) => item()([id, name, 'coat', price, [typeof v === 'function' ? ['#8FD3EE', '#C9A6F2'] : [v[0], v[2]]], () => [], { limit }])),
   ...Object.values(POSES).map(p => item()([`p${p.id}`, p.name, 'pose', p.price, [['#7A3B9A', '#F6A034']], () => [], { pose: p.id, who: p.who, limit: p.limit }])),
   ...BACKS.map(b => item()([b.id, b.name, 'bg', b.price, [['#7A3B9A', '#F6A034']], () => [], { rare: b.rare, limit: b.limit, feat: b.feat }])), ...Object.entries(SETS).slice(1).map(([id, [name, price, limit]]) => item()([id, name, 'stick', price, [['#7A3B9A', '#F6A034']], () => [], { limit }]))]);
@@ -137,7 +141,7 @@ export const BASE = { me: { bottom: 'shorts.0', feet: 'sneaker.0', coat: 'nut.0'
 // 穿搭：{部位: '代號.第幾個顏色'}，加上沒穿時的預設；松鼠的褲子不能空著
 export const outfit = (who, wear = {}) => {
   const w = { ...BASE[who], ...wear }; if (who === 'me' && !w.bottom) w.bottom = BASE.me.bottom;
-  if (who === 'pet') { if (!DOGS[breed(w)]) w.dog = BASE.pet.dog; if (breed(w) !== 'iron' && wear.neck == null) w.neck = ''; }   // 槓片吊牌是阿鐵的，別隻有自己的項圈
+  if (who === 'pet') { if (!DOGS[breed(w)]) w.dog = BASE.pet.dog; if (breed(w) !== 'iron' && wear.neck == null) w.neck = DOGS[breed(w)].neck || ''; }   // 槓片吊牌是阿鐵的，別隻有自己的項圈；阿央沒特別脫掉的話就圍著他的圍巾
   w.pose = `p${poseId(String(w.pose || '').split('.')[0].slice(1), kindOf(who, w))}.0`;   // 沒選，或這隻狗不會這個姿勢，就用牠自己的
   return w;
 };
@@ -154,5 +158,5 @@ export function dress(f, wear) {
 export function model(d, { t = 0, act = 1, pose, face, grip, ...o } = {}) {
   const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), p = ((t % LOOP) + LOOP) % LOOP / LOOP; if (grip) delete wear.hand;
   const P = fade(POSES[poseId(pose || wear.pose.slice(1, -2), kind)].f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
-  return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side };
+  return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side, back: P.back };   // back：背後的光，用平面畫，單位跟身體一樣
 }

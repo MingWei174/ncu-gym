@@ -89,6 +89,14 @@ test('請假卡：連續 4 週送一張、最多 2 張，沒練的那週自動�
   const late = R.tally(st({ sessions: times(3, i => ses(day(i * 7), [set('squat')])) }), +new Date(day(21) + 'T20:00')); assert.equal(late.run, 3, '這週還沒過完，不算斷掉');
 });
 
+test('第七批成就：炸物、同一份課表、遮名字、十乘十，各數各的', () => {
+  const eat = (...names) => ({ goal: 80, items: names.map(name => ({ name, p: 5, kcal: 100 })) }), f = s => R.rewards(s, NOW).f, day = i => `2026-10-${String(i).padStart(2, '0')}`;
+  assert.deepEqual([f(st({ food: { [day(1)]: eat('雞胸', '燙青菜'), [day(3)]: eat('無糖綠茶', '茶葉蛋'), [day(4)]: eat('氣炸雞胸') } })).clean, f(st({ food: { [day(1)]: eat('炸雞排'), [day(2)]: eat('珍珠奶茶'), [day(3)]: eat('水餃') } })).clean], [3, 1], '沒記的日子跳過，氣炸和無糖不算');
+  const x = f(st({ food: { [day(1)]: eat('番茄炒蛋', '蛋糕', '水果', '荷包蛋') } })); assert.deepEqual([x.green, x.eggs, x.plate], [2, 2, 4]); assert.deepEqual([f(st({ name: '王○明' })).mask, f(st({ name: '王小明' })).mask], [1, 0]);
+  const four = ['bench', 'squat', 'lat', 'row'].map(id => set(id)), s = f(st({ sessions: [ses(day(1), four), ses(day(3), [...four].reverse()), ses(day(5), four.slice(0, 3)), ses(day(7), four.slice(0, 3))] })); assert.equal(s.twin, 1, '至少四種動作才算'); assert.equal(s.setsum, 14);
+  assert.deepEqual([10, 9].map(n => f(st({ sessions: [ses(day(1), Array(n).fill({ ex: 'bench', kg: 40, reps: 10 }))] })).tens), [1, 0]);
+});
+
 test('從中大的梗變來的成就：連續、重複、隔很久、請假卡，各數各的', () => {
   const n = (s, id) => feat(s, id).n, DAY0 = 864e5, one = (d, id = 'bench', kg = 60, k = 3) => ses(C.ymd(d), times(k, () => ({ ex: id, kg, reps: 8 })), { end: null });
   // 連續寫日記：中間斷掉就重算；心情差的日子有練才算

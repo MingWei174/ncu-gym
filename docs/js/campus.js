@@ -18,7 +18,7 @@ s D o O O O o .
 const NAME = { s: 'site', o: 'lots', G: 'gym', P: 'plaza', g: 'gate', T: 'field', C: 'court', L: 'lake', O: 'oval', A: 'avenue', H: 'hall', D: 'dorm', k: 'pond' };
 const letter = (i, j) => PLAN[j - J0]?.[i - I0] ?? '.';
 export const inside = (i, j) => letter(i, j) !== '.';
-const REACH = 14, every = []; for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) every.push([i, j]);
+const REACH = 16, every = []; for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) every.push([i, j]);
 export const CAMPUS = every.filter(([i, j]) => inside(i, j));
 // 環校道路：繞著校園外面一圈平滑的路。從中心往每個方向看，校園伸到多遠，路就在那外面一點
 export const MID = [PITCH * .5 + 1, PITCH * 1.4 + 1];
@@ -54,6 +54,7 @@ export function homes(marks) {
   const out = {}, used = new Set(), take = (id, b) => { out[id] = b; used.add(b.join()); };
   for (const [id] of marks) if (HERE[id]) take(id, HERE[id]);
   const [cx, cy] = [.5, 1.4], free = BLOCKS.filter(b => !inside(...b)).map(b => { const i = b[0] - cx, j = b[1] - cy; return { b, q: Math.atan2(-(i + j) / 2, i - j) * 180 / Math.PI, d: Math.hypot(i, j) }; });
-  for (const [id, where] of marks) if (!out[id]) { const way = WAY[where] ?? 90, cost = f => Math.abs((f.q - way + 540) % 360 - 180) / 14 + f.d; take(id, free.filter(f => !used.has(f.b.join())).reduce((a, f) => (cost(f) < cost(a) ? f : a)).b); }
+  // 地圖從 14 格放大到 16 格以前就有的 130 座，只在舊的範圍裡挑，才不會自己搬家
+  for (const [n, [id, where]] of marks.entries()) if (!out[id]) { const way = WAY[where] ?? 90, cost = f => Math.abs((f.q - way + 540) % 360 - 180) / 14 + f.d; take(id, free.filter(f => !used.has(f.b.join()) && (n > 129 || Math.max(...f.b.map(Math.abs)) < 15)).reduce((a, f) => (cost(f) < cost(a) ? f : a)).b); }
   return out;
 }

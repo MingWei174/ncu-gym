@@ -1,7 +1,7 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
-import { pieces, PIECES } from './union.js';
+import { BOX, boxAt, pieces, PIECES } from './union.js';
 import { FOE, FOES, GIANTS, ROTA, WORLDS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
 
 export const DAY = 864e5;
@@ -21,7 +21,7 @@ export const fresh = () => ({
   town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {}, ai: {} }, unseen: false, chat: false,
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
-  read: {}, meets: {}, paired: {}, visits: {},   // 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
+  read: {}, meets: {}, paired: {}, visits: {}, login: {},   // login：哪幾天打開過（login.js）。 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
@@ -329,7 +329,7 @@ export const brief = sets => { const n = new Map(); for (const x of sets) n.set(
 
 // ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹，熱量剛剛好的日子開一間小館 ----------
 // 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
-export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (EATEN[part] || part === 'guild' ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館只有扭蛋轉得到
+export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (EATEN[part] || boxAt(part) ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館和畢聯會館只有扭蛋轉得到
 export const fair = (k, goal) => goal > 0 && k >= goal * .6 && k <= goal * 1.05;   // 熱量剛剛好：沒有超過目標，也不是餓肚子或只記了一餐
 const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
 function deeds(st) {
@@ -337,7 +337,7 @@ function deeds(st) {
   for (const s of all(st)) for (const x of s.sets) { const e = EX[x.ex]; if (e) { const k = `${ymd(s.start)}|${e.main}`; by[k] = (by[k] || 0) + (e.load === 'min' ? x.reps / 7 : 1); } }
   // 種下去的樹會留著：之後體重變了、目標提高，也不會回頭砍掉
   for (const [d, f] of Object.entries(st.food)) { const e = intake(f.items), keep = k => f.items.length && (k in at || k in into), k = `${d}|tree`, q = `${d}|kcal`; if ((goal && e.p >= goal) || keep(k)) by[k] = 1; if (d < today && (fair(e.k, want) || keep(q))) by[q] = 1; }   // 熱量要等那天過完才算數
-  for (const n of pieces(st)) by[`2000-01-${String(n).padStart(2, '0')}|guild`] = PIECES[n - 1];   // 沒有日期的東西，用第幾輪當日期
+  Object.keys(BOX).forEach((m, i) => { for (const n of pieces(st, m)) by[`2000-0${i + 1}-${String(n).padStart(2, '0')}|${BOX[m].house}`] = PIECES[n - 1]; });   // 沒有日期的東西，用哪一台、第幾輪當日期
   return by;
 }
 export const decos = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'deco').map(id => ({ k: `deco|${id}`, deco: id, at: st.town.at[`deco|${id}`] }));
@@ -347,7 +347,7 @@ export function town(st) {
   for (const k in by) {
     let r = k; for (let i = 0; i < 99 && by[into[r]]; i++) r = into[r];
     const b = out[r] ||= { k: r, part: r.split('|')[1], at: at[r], n: 0, from: [] };
-    b.n += b.part === 'guild' ? by[k] : 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
+    b.n += boxAt(b.part) ? by[k] : 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
   }
   return Object.values(out).map(b => ({ ...b, lv: Math.min(topOf(b.part), 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
 }
@@ -850,6 +850,7 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
+  for (const [k, v] of Object.entries(d.login || {})) if (DAYS_.test(k) && n(v, 1, 24)) st.login[k] = Math.round(v);
   for (const who of ['me', 'pet', 'ai']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v)))); if (!d.wear?.ai) st.wear.ai = helper(st);
   for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,2})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };

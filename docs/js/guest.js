@@ -17,8 +17,8 @@ export function unpack(text) {
   let d; try { d = JSON.parse(text); } catch { return null; } if (d?.v !== 1) return null;
   const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []).filter(Array.isArray), spot = new Set(), free = n => Number.isInteger(n) && n >= 0 && n < 5000 && !spot.has(n) && !!spot.add(n), used = new Set(), at = {}, marks = [], land = [];
   const list = arr(d.list, 1500).filter(([p, lv, n]) => HALL[p] && Number.isInteger(lv) && lv > 0 && lv <= topOf(p) && free(n)).map(([part, lv, n], i) => ({ k: `g|${i}`, part, lv, at: n }));
-  const deco = arr(d.decos, 80).filter(([id, n]) => GOODS[id]?.slot === 'deco' && free(n)).map(([id, n]) => ({ k: `deco|${id}`, deco: id, at: n }));
-  for (const [id, i, j] of arr(d.open, 200)) { if (!(MARKS[id] || GOODS[id]?.slot === 'land') || at[id] || !Number.isInteger(i) || !Number.isInteger(j) || !canSit(i, j) || used.has(`${i},${j}`)) continue; at[id] = [i, j]; used.add(`${i},${j}`); (MARKS[id] ? marks : land).push(id); }
+  const deco = arr(d.decos, 200).filter(([id, n]) => GOODS[id]?.slot === 'deco' && free(n)).map(([id, n]) => ({ k: `deco|${id}`, deco: id, at: n }));
+  for (const [id, i, j] of arr(d.open, 400)) { if (!(MARKS[id] || GOODS[id]?.slot === 'land') || at[id] || !Number.isInteger(i) || !Number.isInteger(j) || !canSit(i, j) || used.has(`${i},${j}`)) continue; at[id] = [i, j]; used.add(`${i},${j}`); (MARKS[id] ? marks : land).push(id); }
   const bed = arr(d.bed, 24).filter(([m, n]) => /^\d{4}-\d\d$/.test(m) && n > 0 && n <= 930).map(([m, n]) => ({ d: `${m}-01`, n: Math.floor(n), hues: hues(`${m}-01`) })), n = bed.reduce((a, x) => a + x.n, 0);
   return { list, decos: deco, marks, land, soon: [], at, garden: { list: bed, n, huge: Math.min(60, Math.floor(n / HUGE)) }, crew: (Array.isArray(d.crew) ? d.crew : []).filter(id => CREW[id]).slice(0, 12), theme: THEMES[d.theme] ? d.theme : '' };
 }

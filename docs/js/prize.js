@@ -2,7 +2,8 @@
 // 存檔只記「哪一箱的第幾張抽到什麼」：st.draw = { snow2612: { 7: 'g5' } }
 import { SIGNS } from './signs.js';
 import { intake, monday, quests, weekly, ymd } from './core.js';
-import { PRICE, ROUNDS, tokens, WITH } from './union.js';
+import { logins } from './login.js';
+import { boxAt, PRICE, rounds, tokens, WITH } from './union.js';
 
 export const GIFT = 3, STAMPS = [[10, 'g5'], [20, 's1'], [30, 'g15'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
 const many = (id, n) => Array(n).fill(id);
@@ -88,8 +89,9 @@ export function drawn(st) {
     for (const id of ids) add(id, ev.rows.find(r => r[2].includes(id))?.[1]); if (ids.length >= size(ev)) add(ev.last, 60);
     if (ev.id !== 'pine' && !ev.star) for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
   }
-  for (const r of ROUNDS) for (const id of Object.values(st.draw[r.key] || {})) if (id !== 'guild') for (const x of [id, ...WITH[id] || []]) add(x, 10);   // 學生會扭蛋
+  for (const r of rounds()) for (const id of Object.values(st.draw[r.key] || {})) if (!boxAt(id)) for (const x of [id, ...WITH[id] || []]) add(x, 10);   // 學生會、畢聯會扭蛋
   for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
+  for (const id of logins(st).got) if (!/^[gkx]\d/.test(id)) add(id);   // 登入里程碑送的東西；鑽石、代幣、寶箱各自在別的地方算
   return { got, coin, gem, seed, dupes };
 }
 // 有的東西：買的、抽到的、寶箱開到的
