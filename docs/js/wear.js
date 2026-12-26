@@ -9,6 +9,7 @@ import { KEEPS } from './keeps.js';
 import { ROBES } from './robes.js';
 import { MORE } from './more.js';
 import { bust, fade, POSES, poseId } from './poses.js';
+import { VOWS } from './vows.js';
 import { ZODIAC } from './zodiac.js';
 
 export const SLOTS = { dog: '角色', coat: '毛色', pose: '姿勢', hat: '頭上', face: '臉上', neck: '脖子', top: '上衣', bottom: '褲子', feet: '鞋子', waist: '腰', wrist: '手腕', hand: '手上', back: '背後', bg: '背景', stick: '貼圖' };
@@ -131,7 +132,7 @@ export function pants(f, c, d, long, tall = 1.5) {
 }
 // 代號 → 東西。第一批（ROWS）漲價：金幣 2.5 倍、鑽石 2 倍；was 是以前的價錢，那時候買的還是算那個數
 const item = old => ([id, name, slot, price, colors, make, more = {}]) => { const up = old && slot !== 'dog', p = Math.abs(price), now = up ? (price > 0 ? Math.round(p / 4) * 10 : p * 2) : p; return [id, { id, name, slot, coin: price > 0 ? now : 0, gem: price < 0 ? now : 0, was: p, free: !price && !more.limit, colors, make, ...more }]; };
-export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...CUTE.map(r => { const e = item()(r); e[1].cute = 1; return e; }), ...MORE.map(item()), ...GALA.map(item()), ...ZODIAC.map(item()), ...KEEPS.map(item()), ...ROBES.map(item()),
+export const ITEMS = Object.fromEntries([...ROWS.map(item(1)), ...CUTE.map(r => { const e = item()(r); e[1].cute = 1; return e; }), ...MORE.map(item()), ...GALA.map(item()), ...ZODIAC.map(item()), ...KEEPS.map(item()), ...ROBES.map(item()), ...VOWS.map(item()),
   ...FURS.map(([id, name, price, v, limit]) => item()([id, name, 'coat', price, [typeof v === 'function' ? ['#8FD3EE', '#C9A6F2'] : [v[0], v[2]]], () => [], { limit }])),
   ...Object.values(POSES).map(p => item()([`p${p.id}`, p.name, 'pose', p.price, [['#7A3B9A', '#F6A034']], () => [], { pose: p.id, who: p.who, limit: p.limit }])),
   ...BACKS.map(b => item()([b.id, b.name, 'bg', b.price, [['#7A3B9A', '#F6A034']], () => [], { rare: b.rare, limit: b.limit, feat: b.feat }])), ...Object.entries(SETS).slice(1).map(([id, [name, price, limit]]) => item()([id, name, 'stick', price, [['#7A3B9A', '#F6A034']], () => [], { limit }]))]);
@@ -145,6 +146,7 @@ export const outfit = (who, wear = {}) => {
   w.pose = `p${poseId(String(w.pose || '').split('.')[0].slice(1), kindOf(who, w))}.0`;   // 沒選，或這隻狗不會這個姿勢，就用牠自己的
   return w;
 };
+export const beats = d => { const w = outfit(d.who, d.wear); return POSES[poseId(d.pose || w.pose.slice(1, -2), kindOf(d.who, w))].long || 1; };   // 這個姿勢一圈是平常的幾倍長
 export const breed = wear => String(wear?.dog || 'iron').split('.')[0];
 export const kindOf = (who, wear) => (who === 'me' ? 'me' : DOGS[breed(wear)] ? breed(wear) : 'iron');
 export const cry = wear => DOGS[breed(wear)]?.voice || 'bark';   // 牠怎麼叫，聲音在 sound.js
@@ -156,7 +158,7 @@ export function dress(f, wear) {
 }
 // 整隻：穿搭、毛色、姿勢都算好。d：{ who: 'me' 或 'pet', g 肌肉量, wear }；act 0 到 1 是姿勢做多少；pose 指定別的姿勢；face 只畫頭；grip：手上另外拿東西（佈景用）
 export function model(d, { t = 0, act = 1, pose, face, grip, ...o } = {}) {
-  const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), p = ((t % LOOP) + LOOP) % LOOP / LOOP; if (grip) delete wear.hand;
-  const P = fade(POSES[poseId(pose || wear.pose.slice(1, -2), kind)].f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
-  return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side, back: P.back };   // back：背後的光，用平面畫，單位跟身體一樣
+  const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), act1 = POSES[poseId(pose || wear.pose.slice(1, -2), kind)], T = LOOP * (act1.long || 1), p = ((t % T) + T) % T / T; if (grip) delete wear.hand;
+  const P = fade(act1.f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
+  return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side, back: P.back, front: P.front };   // back、front：背後和前面的光，用平面畫，單位跟身體一樣
 }

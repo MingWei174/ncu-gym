@@ -1,3 +1,4 @@
+import { GIFTS } from './gifts.js';
 import { THEMES } from './themes.js';
 // 松鼠鎮可以買的東西：deco 是一塊地的裝飾，land 是一整個街廓的大型建築。畫法在 decor.js，這裡只有名字、價錢和介紹
 // [代號, 名稱, 種類, 金幣, 鑽石, 介紹, 果果說的話, 限時活動]
@@ -188,6 +189,7 @@ const ROWS = [
   // ---- 每日登入送的 ----
   ['mornb', '早安郵筒', 'deco', 0, 0, '每隔幾秒彈出一封信，打開是一顆小太陽。上面那隻鳥每天都比你早到。', '信上只寫了兩個字：早安。每天都一樣，我每天都看。', 'login'],
   ['sunlh', '百日燈塔', 'land', 0, 0, '紅白條紋的燈塔，光束一整晚都在掃，海鷗繞著塔頂飛。', '有人連續來了一百天，所以這盞燈不能關。', 'login'],
+  ...GIFTS,   // 石破花開的，一共 96 樣
 ];
 export const GOODS = Object.fromEntries(ROWS.map(([id, name, slot, coin, gem, note, says, limit]) => [id, { id, name, slot, coin, gem, note, says, limit }]));
 // 佈景主題也在這裡買：整個小鎮一起換

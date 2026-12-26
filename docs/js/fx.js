@@ -1,8 +1,10 @@
 // 2D 特效：稱號的光環、抽獎的光、煙火。位置只跟時間有關，不用記狀態
 import { MORE } from './auras.js';
 import { BRAG } from './brag.js';
+import { OMEN } from './omens.js';
 import { drawSign, SIGNS } from './signs.js';
 import { TALK } from './talk.js';
+import { WINGS } from './wings.js';
 export const TAU = Math.PI * 2;
 const { sin, cos, abs, floor, PI } = Math;
 export const rnd = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
@@ -71,6 +73,6 @@ export function halo(c, title, w, t) {
   c.strokeStyle = q; c.lineWidth = w * .075; c.beginPath(); c.arc(R, R, r, 0, 7); c.stroke(); const n = top ? 12 : 8; for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + t * .25, k = .5 + .5 * sin(t * 2 + i * 2.1); starry(c, R + cos(a) * r, R + sin(a) * r, w * (.035 + .045 * k), '#FFFFFF', .6 + .4 * k); }
 }
 export function aura(c, title, x, y, h, t, front) {
-  if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, front };
-  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx] || TALK[title.fx] || BRAG[title.fx])(o); c.restore();
+  if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, m: title.m, front };
+  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx] || TALK[title.fx] || BRAG[title.fx] || OMEN[title.fx] || WINGS[title.fx])(o); c.restore();
 }

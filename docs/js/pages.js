@@ -16,9 +16,11 @@ import { Money, Roles } from './shop.js';
 import * as S from './social.js';
 import { chart, KIND } from './stats.js';
 import * as T from './town.js';
-import { RANK } from './titles.js';
+import { GEM7, SINS, STEP, VOWS } from './seven.js';
+import { RANK, titleOf } from './titles.js';
 import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, Sheet, speak, Trend, vibrate, Voice } from './ui.js';
 import { sfx } from './sound.js';
+import { drawOath } from './wings.js';
 import { breed, cry, ITEMS } from './wear.js';
 
 // ---------- 圖表 ----------
@@ -43,10 +45,11 @@ export function Charts({ st, go }) {
 const LORE = ['cares', 'posts', 'excus', 'broke', 'bento', 'ninet', 'labra', 'stayi', 'polls', 'volun', 'recei', 'black', 'trips'];   // 中大的梗，其他的在隱藏成就
 export function Feats({ st, up, rw, go, say, look, aim, open }) {
   const [tab, setTab] = useState(aim === 'title' ? 'title' : 'feat');
-  const secret = rw.feats.filter(f => f.hint), stops = rw.feats.filter(f => f.name.startsWith('環島')), sets = rw.feats.filter(f => f.region), ncu = inRegion('中大'), mine = rw.feats.filter(f => ncu.includes(f.id)), far = rw.feats.filter(f => f.mark && !f.hint && !mine.includes(f) && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark && !f.hint && !f.region && !LORE.includes(f.id)), { next } = rw, ref = useRef();
+  const secret = rw.feats.filter(f => f.hint), stops = rw.feats.filter(f => f.name.startsWith('環島')), sets = rw.feats.filter(f => f.region), ncu = inRegion('中大'), mine = rw.feats.filter(f => ncu.includes(f.id)), far = rw.feats.filter(f => f.mark && !f.hint && !mine.includes(f) && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark && !f.hint && !f.region && !LORE.includes(f.id) && !(f.id in rw.f.seven.lv)), { next } = rw, ref = useRef();
   useEffect(() => { ref.current?.querySelector('.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
   const row = f => html`<div class=${`feat ${f.done ? 'done' : ''}`}><span class="badge" data-lv=${f.lv}>${f.mark ? html`<${Sight} id=${f.id} size=${52} dim=${!f.lv} />` : f.dog ? html`<${Face} d=${{ who: 'pet', wear: { dog: `${f.dog}.0` } }} size=${52} />` : html`<${Icon} n="cup" size=${26} />`}</span><div><div class="row between"><b>${f.name}${f.goals.length > 1 && f.lv ? ` ${'ⅠⅡⅢⅣⅤⅥⅦ'[f.lv - 1]}` : ''}</b><span class="gems">${f.done ? '完成' : html`<${Gem} size=${15} />+${f.gems[f.lv]}`}</span></div><small>${f.how}${f.mark ? `，蓋${MARKS[f.id][0].replace(/^(?=\w)/, ' ')}` : f.dog ? `，${ITEMS[f.dog].name}就會來` : ''}</small>${!f.done && html`<${Goal} f=${f} />`}</div></div>`;
-  const tabs = html`<div class="seg" role="group" aria-label="看哪一種">${[['feat', '成就'], ['title', `稱號 ${rw.titles.filter(t => t.got).length}/${rw.titles.length}`]].map(([k, t]) => html`<button aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}</button>`)}</div>`;
+  const tabs = html`<div class="seg" role="group" aria-label="看哪一種">${[['feat', '成就'], ['seven', '罪與德'], ['title', `稱號 ${rw.titles.filter(t => t.got).length}/${rw.titles.length}`]].map(([k, t]) => html`<button aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}</button>`)}</div>`;
+  if (tab === 'seven') return html`<section>${tabs}</section><${Seven} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
   if (tab === 'title') return html`<section>${tabs}<p>比成就難很多，達成就自動拿到。戴上以後，名字旁邊有名牌、腳下有光環，朋友在地圖上和你的頁面都看得到。</p></section><${Titles} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
   return html`<section>${tabs}<${DailyCard} st=${st} open=${() => open('daily')} /></section><section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
       <div class="route" ref=${ref}>${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
@@ -56,12 +59,26 @@ export function Feats({ st, up, rw, go, say, look, aim, open }) {
     <section><h2>中大的地標</h2>${mine.map(row)}</section><section><h2>練出來的地標</h2><p class="soft">每個部位、每種習慣各有一座，進度過半就會在地圖上搭鷹架。</p>${far.map(row)}</section><section><h2>其他成就</h2>${rest.map(row)}<p class="soft">達成就自動拿到，不用按領取。</p></section>
     <section><h2>隱藏成就</h2><p class="soft">拿到之前只有提示。</p>${secret.map(f => (f.lv ? row(f) : html`<div class="feat"><span class="badge" data-lv="0"><b>？</b></span><div><b>？？？</b><small>提示：${f.hint}</small></div></div>`))}</section>`;
 }
+// 七宗罪 × 七美德：主圖的兩片翅膀就是進度，一宗一片；下面十四張可以打開看七階和兩個稱號
+const ARC = Array.from({ length: 7 }, (_, i) => { const p = q => { const a = (-90 + q * 360 / 7) * Math.PI / 180; return `${(32 + 29 * Math.cos(a)).toFixed(2)} ${(32 + 29 * Math.sin(a)).toFixed(2)}`; }; return `M${p(i + .09)}A29 29 0 0 1 ${p(i + .91)}`; }), HEPTA = Array.from({ length: 7 }, (_, i) => { const a = (-90 + i * 360 / 7) * Math.PI / 180; return `${(32 + 23.5 * Math.cos(a)).toFixed(2)},${(32 + 23.5 * Math.sin(a)).toFixed(2)}`; }).join(' ');
+const Sigil = ({ s, lv }) => html`<svg class="sigil" viewBox="0 0 64 64" aria-hidden="true">${ARC.map((d, i) => html`<path d=${d} class=${i < lv ? 'on' : ''} />`)}${s.side === 'sin' ? html`<polygon points=${HEPTA} />` : html`<circle cx="32" cy="32" r="23" />`}<path class="art" d=${s.art} transform="translate(18.5 18.5) scale(1.125)" /></svg>`;
+function Seven({ st, up, rw, say, look }) {
+  const { lv } = rw.f.seven, sum = l => l.reduce((n, s) => n + lv[s.id], 0), a = sum(SINS), b = sum(VOWS), wear = t => { const off = st.title === t.id; up(s => { s.title = off ? '' : t.id; }); vibrate(20); say(off ? '稱號拿下來了' : `戴上「${t.name}」了`); };
+  const word = !a && !b ? '照平常的樣子練、吃、休息，翅膀自己會長。' : Math.abs(a - b) < 5 ? '兩邊的翅膀差不多大，這樣飛得最穩。' : a > b ? '黑色的那邊比較大。練得兇，也要休息。' : '白色的那邊比較大。偶爾瘋一次也可以。';
+  const card = s => { const f = rw.feats.find(f => f.id === s.id), n = lv[s.id], pair = [[4, `${s.id}a`], [7, `${s.id}b`]].map(([k, id]) => [k, titleOf(id)]); return html`<details key=${s.id} class=${`orow ${n ? 'has' : ''}`} style=${`--a:${s.ink[0]};--b:${s.ink[1]}`}><summary><${Sigil} s=${s} lv=${n} /><div><div class="row between"><b>${s.name}</b><small>${n ? `第${STEP[n - 1]}階` : '還沒開始'}</small></div><p>${s.line}</p><small>${s.how}</small>${!f.done && html`<${Goal} f=${f} />`}</div></summary>
+    <ol>${s.goals.map((g, i) => html`<li class=${i < n ? 'on' : ''}><b>${STEP[i]}</b><span class="num">${num(g)} ${s.unit}</span><small class="row"><${Gem} size=${12} />${GEM7[i]}</small></li>`)}</ol>${pair.map(([k, t]) => html`<div class="row between oname" key=${t.id}><span><small>第${STEP[k - 1]}階的稱號</small><${Plate} t=${t} /></span>${n >= k ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => wear(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<small class="num">還差 ${num(s.goals[k - 1] - Math.min(f.n, s.goals[k - 1]))} ${s.unit}</small>`}</div>`)}</details>`; };
+  const whole = id => { const t = rw.titles.find(t => t.id === id); return html`<div class="row between oname"><span><small>${t.how}</small><${Plate} t=${t} /></span>${t.got ? html`<button class=${`btn ${st.title === id ? 'alt' : ''}`} onClick=${() => wear(t)}>${st.title === id ? '拿下來' : '戴上'}</button>` : html`<small class="num">${t.n}/${t.goal}</small>`}</div>`; };
+  return html`<section class="oath"><${Art} w=${460} h=${330} live every=${40} deps=${[JSON.stringify([lv, st.wear, st.lead])]} label=${`左邊是罪的翅膀，${a} 階；右邊是德的翅膀，${b} 階`} draw=${(x, w, h, t) => drawOath(x, w, h, t, lv, (c, X, Y, H) => T.put(c, still(look.me, { h: H, t, res: 2 }), X, Y))} /><div class="row between"><p><b>罪</b> <span class="num">${a}<small>/49</small></span></p><p><b>德</b> <span class="num">${b}<small>/49</small></span></p></div><p>${word}</p></section>
+    <section class="sins"><h2>七宗罪</h2><p class="soft">狂熱、極限，還有一點反差。都是玩笑話，累了就停，沒有人會扣你分。</p>${SINS.map(card)}${whole('s7all')}</section>
+    <section class="vows"><h2>七美德</h2><p class="soft">自律、穩定，慢慢來。罪和德給的鑽石一樣多。</p>${VOWS.map(card)}${whole('v7all')}</section>
+    <section><h2>罪與德</h2>${whole('x7all')}<p class="soft">一條線有七階，走到底要兩三年。都是從你以前到現在的紀錄算的，不用另外按什麼。朋友看得到你戴的稱號，看不到這一頁。</p></section>`;
+}
 // 稱號：每張都是自己的角色站在那個特效裡。還沒拿到的一樣看得到，才知道在拚什麼
 function Titles({ st, up, rw, say, look }) {
   const put = t => { const off = st.title === t.id; up(s => { s.title = off ? '' : t.id; }); vibrate(20); say(off ? '稱號拿下來了' : `戴上「${t.name}」了`); };
-  return [5, 4, 3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2>${r === 4 ? html`<p class="soft">集滿一個星座的八件限定，名字和特效才會打開。背後那張星圖就是那個星座。</p>` : r === 5 ? html`<p class="soft">十二個星座全部集滿才有，全鎮最高級的稱號。</p>` : ''}<div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
+  return [5, 4, 3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2>${r === 4 ? html`<p class="soft">集滿一個星座的八件限定，名字和特效才會打開。背後那張星圖就是那個星座。</p>` : r === 5 ? html`<p class="soft">全鎮最高級的稱號：十二個星座全部集滿，或是七宗罪和七美德全部走到第七階。</p>` : ''}<div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
       <${Art} w=${170} h=${190} every=${50} deps=${[t.id, JSON.stringify(st.wear.me)]} label=${`${t.name}的特效`} draw=${(x, w, h, s) => { if (t.sign && !t.got) { x.fillStyle = '#FFE27A'; x.font = '700 84px Rounded, sans-serif'; x.textAlign = 'center'; return x.fillText('？', w / 2, h * .62 + 5 * Math.sin(s * 2)); } aura(x, t, w / 2, h - 34, 104, s, 0); T.put(x, still(look.me, { h: 142, res: 2, turn: -12 }), w / 2, h - 34); aura(x, t, w / 2, h - 34, 104, s, 1); }} />
-      <${Plate} t=${t.sign && !t.got ? { ...t, name: '？？？' } : t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} /><small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}</div>`)}</div></section>`);
+      <${Plate} t=${t.sign && !t.got ? { ...t, name: '？？？' } : t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} />${t.gem > 0 && html`<small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}`}</div>`)}</div></section>`);
 }
 
 // ---------- 跟阿鐵聊天 ----------

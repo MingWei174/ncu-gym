@@ -15,6 +15,7 @@ import { garden } from './life.js';
 import { dayText, Moves } from './log.js';
 import { drawMark, markArt, stirs } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
+import { homeAt, ofKey, SIDES, sideOf, STEPS } from './duet.js';
 import { BOX, boxAt, rounds } from './union.js';
 import { sfx } from './sound.js';
 import { titleOf } from './titles.js';
@@ -251,7 +252,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (was.kind === data.boss.id && data.boss.left < was.hp) W.fx.boss = { t0: performance.now() + 100, n: was.hp - data.boss.left };
     const sights = marks.filter(id => !was.is[`mark:${id}`]), fresh = list.filter(b => !was.is[b.k]), grown = list.filter(b => was.is[b.k] && b.lv > was.is[b.k] && !W.fx[b.k]);
     fresh.slice(0, 12).forEach((b, i) => { W.fx[b.k] = { kind: 'new', t0: t + i * 260 }; }); grown.forEach(b => { W.fx[b.k] = { kind: 'up', t0: t }; });
-    const bought = [...data.land, ...decos.map(b => b.deco)].filter(id => !was.is[`good:${id}`]); if (bought.length) { bought.slice(0, 6).forEach((id, i) => { W.fx[`good:${id}`] = { t0: t + 300 + i * 300 }; }); visit(bought[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return say(`${bought.map(id => GOODS[id].name).join('、')}蓋好了。長按可以拖著搬家`); }
+    const bought = [...data.land, ...decos.map(b => b.deco)].filter(id => !was.is[`good:${id}`]); if (bought.length) { bought.slice(0, 6).forEach((id, i) => { W.fx[`good:${id}`] = { t0: t + 300 + i * 300 }; }); visit(bought[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return void setTimeout(() => document.querySelector('dialog[open]') || say(`${bought.map(id => GOODS[id].name).join('、')}蓋好了。長按可以拖著搬家`), 120); }   // 還在開獎就先不說，字才不會蓋在獎品上
     if (sights.length) return film('build', { id: sights[0] }, () => { sights.slice(0, 6).forEach((id, i) => { W.fx[`mark:${id}`] = { t0: performance.now() + 500 + i * 300 }; }); visit(sights[0]); say(sights.length > 1 ? `解鎖 ${sights.length} 個地標：${sights.map(id => MARKS[id][0]).join('、')}` : `解鎖地標：${MARKS[sights[0]][0]}`); });
     const one = fresh[0] || grown[0]; if (!one) return;
     look(one); setTimeout(() => vibrate(30), 800);
@@ -259,7 +260,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   }, [sig, away, data.boss?.left, later]);
 
   const join = () => {
-    if (!twin) return say(cur.lv >= C.topOf(cur.part) ? '已經是最高級了' : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
+    if (!twin) return say(cur.lv >= C.topOf(cur.part) ? '已經是最高級了' : homeAt(cur.part) ? `不用合成，再抽到 ${STEPS[cur.lv] - cur.n} 份就升到 Lv.${cur.lv + 1}` : `還要另一棟 Lv.${cur.lv} 的${nameOf(cur.part)}才能合成`);
     const t = performance.now(); W.ghosts = [{ part: twin.part, lv: twin.lv, from: map.lots[twin.at], to: map.lots[cur.at], t0: t }]; W.fx[cur.k] = { kind: 'up', t0: t + 400 };
     up(s => { C.merge(s, cur.k, twin.k); }); setTimeout(() => { vibrate([20, 60, 40]); sfx('merge'); }, 400); say(`合成 Lv.${cur.lv + 1} 的${nameOf(cur.part)}`);
   };
@@ -344,8 +345,8 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     ${moving && html`<div class="hint">點一塊地，${moving.name}就搬過去<button class="link" onClick=${() => setMoving(null)}>取消</button></div>`}
     ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
     ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onMove=${relocate} onClose=${() => setPlace('')} />`}
-    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : MUSCLES[cur.part] ? `這幾天練${MUSCLES[cur.part]}蓋的：` : `${BOX[boxAt(cur.part)].name}轉到的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
-      ${[...cur.from].reverse().map(([d]) => boxAt(cur.part) ? html`<p key=${d}>第 ${+d.slice(8)} 輪　${rounds(boxAt(cur.part))[d.slice(8) - 1].name}</p>` : html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
+    ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : MUSCLES[cur.part] ? `這幾天練${MUSCLES[cur.part]}蓋的：` : homeAt(cur.part) ? `石破花開抽到的，一共 ${cur.n} 份：` : `${BOX[boxAt(cur.part)].name}轉到的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? homeAt(cur.part) ? `再抽到 ${STEPS[cur.lv] - cur.n} 份，就升到 Lv.${cur.lv + 1}。` : `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
+      ${homeAt(cur.part) ? Object.entries(st.draw).filter(([k]) => SIDES[sideOf(k)]?.house === cur.part).map(([k, d]) => [ofKey(k), Object.values(d).filter(id => id === cur.part).length]).filter(([, n]) => n).map(([p, n]) => html`<p key=${p.key}>${p.y} 年 ${p.m + 1} 月　${n} 份</p>`) : [...cur.from].reverse().map(([d]) => boxAt(cur.part) ? html`<p key=${d}>第 ${+d.slice(8)} 輪　${rounds(boxAt(cur.part))[d.slice(8) - 1].name}</p>` : html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
       ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
 }
 

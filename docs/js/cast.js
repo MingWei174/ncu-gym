@@ -3,6 +3,7 @@ import { at, chain, egg, limb, mix, mul, pic, ring, spot } from './figure.js';
 import { human } from './human.js';
 import { beak, EARS, KIN, TAILS, whisker } from './kin.js';
 import { KITH } from './kith.js';
+import { MUSES } from './muse.js';
 import { add, dir, dot, unit } from './rig.js';
 
 export const LOOP = 2.4, W = Math.PI * 2 / LOOP;   // 所有動作都是 2.4 秒一圈的倍數，做成快照輪播才接得起來
@@ -94,7 +95,7 @@ export const DOGS = {
     gear: f => { const p = f.A.t / LOOP, h = f.A.head, b = { bow: 1, skip: 0 }, W = '#FFFDF6', zig = (m, r, z, y, n) => Array.from({ length: n }, (_, i) => { const at = q => { const a = q / n * 6.2832; return [Math.sin(a) * r, y + (q % 2 ? .07 : -.07), Math.cos(a) * z]; }; return limb(m, at(i), .04, at(i + 1), .04, W, { gloss: .6, skip: 1 }); }); return [...zig(f.A.root, f.A.bs[0] + .04, f.A.bs[2] + .05, .62, 20), ...f.A.arms.flatMap(a => { const m = a.F.map((v, i) => a.E[i] + (v - a.E[i]) * .62); return [egg(G(f.A.root, ...m), [a.w + .05, .06, a.w + .05], W, { gloss: .6 })]; }), ...[['#E2382E', 1.52], ['#2F8E5B', 1.12]].map(([c, y]) => egg(G(f.A.root, 0, y, f.A.bs[2] + .08), [.12, .12, .07], c, { gloss: 1.2, skip: 1 })),
       egg(G(h, .06, .74, 0, 0, 0, -8), [1.0, .2, .96], W, b), ...chain(G(h, .06, .8, 0, 0, 0, -8), [[0, 0, 0, .8], [.1, .44, -.06, .56], [.42, .74, -.14, .32], [.86, .66 + .05 * wave(p, 2), -.12, .16]], '#D8302A', b, 4), egg(G(h, 1.04, .62 + .05 * wave(p, 2), -.12), [.22, .22, .22], W, b), limb(f.A.root, [-.3, 1.94, f.A.bs[2] + .02], .13, [.02, 1.86, f.A.bs[2] + .14], .06, '#2F8E5B', { skip: 1, collar: 1 }), limb(f.A.root, [.34, 1.94, f.A.bs[2] + .02], .13, [.02, 1.86, f.A.bs[2] + .14], .06, '#2F8E5B', { skip: 1, collar: 1 }), egg(G(f.A.root, .02, 1.86, f.A.bs[2] + .18), [.09, .09, .07], '#F2B632', { gloss: 1.2, skip: 1, collar: 1 }),
       ...[0, 1, 2, 3].map(i => { const q = (p + i / 4) % 1, a = i * 1.9 + q; return egg(G(f.A.base, Math.sin(a) * 1.7, 4.2 - q * 4, Math.cos(a) * .9), [.06 * hill(q) + .01, .06 * hill(q) + .01, .05 * hill(q) + .01], '#FFFFFF', { glow: 1 }); })]; } },
-  ...KIN, ...KITH,
+  ...KIN, ...KITH, ...MUSES,
 };
 
 // o：turn 左右看、nod 抬頭低頭、tilt 歪頭（度）；t 秒；talk、blink 0 到 1；wag 尾巴搖多快；kind 哪一隻；pose 現在這一刻的姿勢（poses.js 算好的）

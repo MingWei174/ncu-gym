@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../docs/js/core.js';
+import * as D from '../docs/js/duet.js';
+import { LORE } from '../docs/js/gifts.js';
+import { ARTS } from '../docs/js/arts.js';
 import * as K from '../docs/js/campus.js';
 import { DOGS } from '../docs/js/cast.js';
 import { FOES, GIANTS, ROTA, WORLDS } from '../docs/js/data.js';
@@ -121,6 +124,7 @@ test('2027 整年的活動：不重疊、每一箱都對得起來，限定的東
   for (let m = 0; m < 12; m++) { const e = P.pine(+new Date(2027, m, 9)); for (const r of e.rows.slice(1, 3)) { assert.equal(all[r[2][0]]?.limit, 'pine', r[2][0]); seen.add(r[2][0]); } }
   for (const [m, b] of Object.entries(U.BOX)) { const here = [...U.rounds(m).flatMap(r => (m === 'alumn' ? [...r.big, r.mid.at(-1)] : r.big)), ...b.specials]; for (const id of [...here, ...here.flatMap(id => U.WITH[id] || [])]) if (all[id]) { assert.equal(all[id].limit, m, id); seen.add(id); } }
   for (const [, id] of LG.PATH) if (all[id]) { assert.equal(all[id].limit, 'login', id); seen.add(id); }
+  for (const s of Object.keys(D.SIDES)) for (let m = 0; m < 12; m++) { const p = D.poolAt(s, 2027, m), pics = p.rare.filter(id => /^[gf]a[ab]/.test(id)); assert.equal(new Set([...p.hide, ...p.rare]).size, 16, p.key); for (const id of [...p.hide, ...p.rare, p.stand]) if (all[id]) { assert.equal(all[id].limit, s, id); seen.add(id); } else assert.ok(pics.includes(id) ? ARTS.some(a => a.id === id) : titleOf(id)?.m === m, `${p.key} 沒有 ${id}`); }
   assert.deepEqual(Object.values(all).filter(i => i.limit && !['world', 'chest'].includes(i.limit) && !seen.has(i.id)).map(i => i.id), [], '這些限定的沒有地方抽');
   for (const id of new Set([...Object.values(all).map(i => i.limit).filter(Boolean), 'feat'])) { const [name, art, ...ink] = SEAL[id] || []; assert.ok(name?.length > 1 && name.length < 4 && art.length && ink.length === 2 && ink.every(c => /^#[0-9A-F]{6}$/i.test(c)), `限定標籤少了 ${id}`); }
   const cash = e => e.rows.flatMap(r => r[2]).filter(id => id[0] === 'c' && /^c\d+$/.test(id)).reduce((n, id) => n + +id.slice(1), 0) / P.size(e); for (let m = 0; m < 12; m++) { const e = P.pine(+new Date(2027, m, 9)); assert.equal(P.size(e), 40); assert.equal(e.price, 200); assert.ok(cash(e) + [...e.rows.flatMap(r => r[2]), e.last].filter(id => /^g\d+$/.test(id)).reduce((n, id) => n + +id.slice(1), 0) * R.RATE / 40 <= e.price, '鑽石換成金幣也不能賺錢'); for (const id of [e.rows[0][2][0], e.rows.at(-1)[2][0]]) assert.ok(all[id] && !all[id].limit, id); } for (const e of P.RUNS) assert.ok(cash(e) < e.price);
@@ -189,14 +193,14 @@ test('星座賞：一個月一個星座接著換，集滿八件解開稱號，�
   for (const e of year.slice(1, 12)) s.draw[e.key] = Object.fromEntries(SIGNS[e.id].gifts.map((g, i) => [i + 1, g])); r = R.rewards(s, NOW); assert.ok(r.titles.find(t => t.id === 'zodik').got, '黃道之主'); assert.ok(R.owns(s, 'bzodia'), '超華麗背景');
 });
 
-test('夥伴：五十六隻都有介紹、有自己的姿勢、有地方可以拿', () => {
-  const ids = Object.keys(DOGS), dex = file('../docs/js/dex.js'); assert.equal(ids.length + 1, 56, '加上果果'); assert.deepEqual(ids.filter(id => !new RegExp(`\\['${id}', '`).test(dex)), [], '少了介紹'); assert.deepEqual(ids.filter(id => !Object.values(POSES).some(p => p.who === id)), [], '少了專屬姿勢');
+test('夥伴：八十隻都有介紹、有自己的姿勢、有地方可以拿', () => {
+  const ids = Object.keys(DOGS), dex = file('../docs/js/dex.js'); assert.equal(ids.length + 1, 80, '加上果果'); assert.deepEqual(ids.filter(id => !new RegExp(`\\['${id}', '`).test(dex) && !LORE.some(l => l[0] === id && l.every(Boolean))), [], '少了介紹'); assert.deepEqual(ids.filter(id => !Object.values(POSES).some(p => p.who === (DOGS[id].of || id))), [], '少了專屬姿勢');
   for (const id of ids.slice(1)) { const i = ITEMS[id]; assert.ok(i.cost || i.coin || i.gem || i.limit || i.feat, `${id} 沒有地方拿`); if (i.feat) assert.ok(R.rewards(st(), NOW).feats.some(f => f.id === i.feat[0]), `${id} 的成就`); }
   const s = st({ sessions: times(6, i => ({ ...ses(day(i), [set('bench')]), start: +new Date(`${day(i)}T21:10`), end: +new Date(`${day(i)}T22:00`) })) }); assert.ok(R.owns(s, 'wolf'), '晚上練五天'); assert.ok(!R.owns(st(), 'wolf'));
 });
 
 test('稱號：一開始都沒有，代號可以放進好友看得到的欄位', () => {
-  assert.equal(R.rewards(st(), NOW).titles.filter(t => t.on || t.lv).length, 0); assert.ok(TITLES.every(t => /^[a-z0-9]{2,12}$/.test(t.id) && t.goal > 0 && t.gem > 0)); assert.equal(titleOf('yeark.0').id, 'yeark'); assert.equal(titleOf('nope'), null);
+  assert.equal(R.rewards(st(), NOW).titles.filter(t => t.on || t.lv).length, 0); assert.ok(TITLES.every(t => /^[a-z0-9]{2,12}$/.test(t.id) && t.goal > 0 && (t.m == null ? t.gem > 0 : !t.gem))); assert.equal(titleOf('yeark.0').id, 'yeark'); assert.equal(titleOf('nope'), null);
 });
 
 test('給朋友看的穿搭：符合安全規則、不超過 200 字，稱號和插圖不會被擠掉', () => {

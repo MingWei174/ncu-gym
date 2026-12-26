@@ -1,4 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
+import { CAP, copies, homeAt, levelOf, SIDES, sideOf } from './duet.js';
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
 import { BOX, boxAt, pieces, PIECES } from './union.js';
@@ -330,7 +331,7 @@ export const brief = sets => { const n = new Map(); for (const x of sets) n.set(
 
 // ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹，熱量剛剛好的日子開一間小館 ----------
 // 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
-export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (EATEN[part] || boxAt(part) ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館和畢聯會館只有扭蛋轉得到
+export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (homeAt(part) ? 8 : EATEN[part] || boxAt(part) ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館和畢聯會館只有扭蛋轉得到；曜辰殿和令月閣到 8 級
 export const fair = (k, goal) => goal > 0 && k >= goal * .6 && k <= goal * 1.05;   // 熱量剛剛好：沒有超過目標，也不是餓肚子或只記了一餐
 const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
 function deeds(st) {
@@ -339,6 +340,7 @@ function deeds(st) {
   // 種下去的樹會留著：之後體重變了、目標提高，也不會回頭砍掉
   for (const [d, f] of Object.entries(st.food)) { const e = intake(f.items), keep = k => f.items.length && (k in at || k in into), k = `${d}|tree`, q = `${d}|kcal`; if ((goal && e.p >= goal) || keep(k)) by[k] = 1; if (d < today && (fair(e.k, want) || keep(q))) by[q] = 1; }   // 熱量要等那天過完才算數
   Object.keys(BOX).forEach((m, i) => { for (const n of pieces(st, m)) by[`2000-0${i + 1}-${String(n).padStart(2, '0')}|${BOX[m].house}`] = PIECES[n - 1]; });   // 沒有日期的東西，用哪一台、第幾輪當日期
+  Object.keys(SIDES).forEach((s, i) => { const n = copies(st, s); if (n) by[`2001-0${i + 1}-01|${SIDES[s].house}`] = n; });   // 石破花開的房子一池只有一棟，抽到幾份就疊幾份
   return by;
 }
 export const decos = st => [...mine(st)].filter(id => GOODS[id]?.slot === 'deco').map(id => ({ k: `deco|${id}`, deco: id, at: st.town.at[`deco|${id}`] }));
@@ -348,9 +350,9 @@ export function town(st) {
   for (const k in by) {
     let r = k; for (let i = 0; i < 99 && by[into[r]]; i++) r = into[r];
     const b = out[r] ||= { k: r, part: r.split('|')[1], at: at[r], n: 0, from: [] };
-    b.n += boxAt(b.part) ? by[k] : 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
+    b.n += boxAt(b.part) || homeAt(b.part) ? by[k] : 2 ** (grade(by[k]) - 1); b.from.push([k.split('|')[0], Math.ceil(by[k])]);
   }
-  return Object.values(out).map(b => ({ ...b, lv: Math.min(topOf(b.part), 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
+  return Object.values(out).map(b => ({ ...b, lv: homeAt(b.part) ? levelOf(b.n) : Math.min(topOf(b.part), 1 + Math.floor(Math.log2(b.n))), from: b.from.sort() })).sort((a, b) => a.k.localeCompare(b.k));
 }
 // 舊的存檔沒有分助理：以前陪在旁邊的那隻，就是現在的 AI 助理；牠已經去代表你的話，換阿鐵來
 const helper = st => (st.lead ? {} : { ...st.wear.pet });
@@ -889,7 +891,7 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.diary || {})) if (DAYS_.test(k) && n(v?.mood, 1, 5)) st.diary[k] = { mood: Math.round(v.mood), text: s(v.text, 200) };
   for (const [id, v] of Object.entries(d.met || {})) if (ID.test(id) && DAYS_.test(v)) st.met[id] = v;
   for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);
-  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
+  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, sideOf(k) ? CAP : 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
@@ -897,7 +899,7 @@ export function readBackup(text) {
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
   for (const [k, v] of Object.entries(d.login || {})) if (DAYS_.test(k) && n(v, 1, 24)) st.login[k] = Math.round(v);
   for (const who of ['me', 'pet', 'ai']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v)))); if (!d.wear?.ai) st.wear.ai = helper(st);
-  for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,2})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
+  for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,3})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
   for (const [k, v] of Object.entries(d.swap || {})) if (/^\d{12,14}$/.test(k) && n(v, 1, 1e5)) st.swap[k] = Math.round(v);
   for (const [k, v] of Object.entries(d.world || {})) if (DAYS_.test(k) && n(v, 0, 3) != null) st.world[k] = Math.round(v);

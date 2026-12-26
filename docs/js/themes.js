@@ -2,6 +2,7 @@
 // grass 鎮外、lawn 草地、lot 建地、road 路、kerb 路緣、dash 虛線、brick 磚、water [深, 淺]、leaf 樹的顏色 [針葉, 針葉深, 闊葉暗, 闊葉, 闊葉亮, 樹叢]
 // night 永遠是晚上；glow 路邊的線自己發光，不會跟著變暗；shine 樹有打燈，晚上也是亮的
 // trees：樹換成別的東西；fall：天上飄的東西；wash：整片罩一層顏色 [上, 下]；ui：選單的 [底色, 按下去]
+import { SKINS } from './gifts.js';
 const BASE = { grass: '#84C57C', lawn: '#97D187', lot: '#AADD99', blade: '#86C678', road: '#A6A8BA', kerb: '#F5EEE1', dash: '#E4E2EE', brick: '#DBA48D', water: ['#5DB8DC', '#8ED9EE'], leaf: ['#2F8E6B', '#2A8463', '#4E9F5E', '#5FB169', '#7CCB7D', '#4FA76A'], bloom: '#F6A8C4' };
 const T = (name, note, coin, limit, x) => ({ name, note, coin, limit, ...BASE, ...x });
 export const THEMES = {
@@ -39,4 +40,5 @@ export const THEMES = {
   tpour: T('午後雷陣雨', '雨一直下，樹全部變成撐開的傘。路是濕的，走起來會反光。', 7000, '', { grass: '#6FAE94', lawn: '#85C0A4', lot: '#A2D3BC', blade: '#6BA98E', road: '#6E7A9A', kerb: '#C9DCEA', dash: '#E6F2FA', brick: '#8A96B8', water: ['#4C8FBE', '#A4D6EE'], leaf: ['#E2574C', '#4C86D9', '#F2B632', '#F28AA8', '#8F7BE8', '#4FB8A0'], bloom: '#8F9BEA', trees: 'brolly', fall: 'rain', wash: ['rgba(90,120,170,.24)', 'rgba(255,255,255,0)'], ui: ['#2F5688', '#4C86C4'] }),
   twork: T('永遠在施工', '樹全部換成三角錐，路畫滿了黃線，灰塵一直飄。沒有人知道哪一天會好。', 9000, '', { grass: '#CDB98C', lawn: '#DCCB9F', lot: '#EADDB8', blade: '#BFA978', road: '#565B70', kerb: '#F07A34', dash: '#FFD23C', brick: '#C96A4A', water: ['#7FA8B8', '#B9D6DE'], leaf: ['#F07A34', '#F2963E', '#E8622A', '#F58A44', '#F2A24A', '#E9A21F'], bloom: '#FFD23C', trees: 'kegel', fall: 'dust', wash: ['rgba(230,190,120,.2)', 'rgba(255,255,255,0)'], ui: ['#8A4A12', '#E07A24'] }),
   tink: T('水墨', '只剩黑、白和一點紅。安靜得聽得到自己的呼吸。', 0, 'world', { grass: '#E9E5DA', lawn: '#F2EFE6', lot: '#FAF8F1', blade: '#C9C4B6', road: '#C4BFB2', kerb: '#8A867C', dash: '#EFECE2', brick: '#B5AFA2', water: ['#9CA3A6', '#C6CBCB'], leaf: ['#4C4F50', '#383B3C', '#6B6E6E', '#8C8F8E', '#B3B6B4', '#5A5D5D'], fall: 'mist', wash: ['rgba(240,236,224,.24)', 'rgba(255,255,255,0)'], ui: ['#2E2E30', '#A8342A'] }),
+  ...Object.fromEntries(SKINS.map(([id, name, note, limit, x]) => [id, T(name, note, 0, limit, x)])),   // 石破花開的二十四個，在 gifts.js
 };

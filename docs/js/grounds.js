@@ -1,6 +1,9 @@
 // 地面：環校道路、田徑場、球場、游泳池、棒球場、中大湖、大草坪、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
 // x 是已經轉成世界座標的畫筆：1 = 一塊地的寬，圓形畫出來會自己變成躺平的
 import { AREAS, CAMPUS, inside, LOOP, PITCH as U, ROAD as W, toLoop } from './campus.js';
+import { petal } from './flora.js';
+import { gem } from './facet.js';
+import { BLOOMS } from './moons.js';
 import { theme, tint } from './town.js';
 
 const rect = (x, c, a, b, w, h, r = .08) => { x.fillStyle = tint(c); x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); }, dot = (x, c, a, b, r, s = r, q = 0) => { x.fillStyle = tint(c); x.beginPath(); x.ellipse(a, b, r, s, q, 0, 7); x.fill(); };
@@ -97,10 +100,13 @@ const FALL = {   // [幾個, 往右、往下每秒幾像素, 怎麼畫(x, 大小
   candy: [26, 10, 42, (x, s, i, t) => { x.rotate(t + i); const c = ['#F2607D', '#5FB4EE', '#FFC94A', '#9B6BD8'][i % 4]; x.fillStyle = c; x.beginPath(); x.arc(0, 0, 3.8 * s, 0, 7); x.fill(); for (const k of [-1, 1]) { x.beginPath(); x.moveTo(k * 3.4 * s, 0); x.lineTo(k * 8 * s, -3 * s); x.lineTo(k * 8 * s, 3 * s); x.fill(); } x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(-1.2 * s, -1.2 * s, 1.1 * s, 0, 7); x.fill(); }],
   bat: [11, 46, 4, (x, s, i, t) => { x.translate(0, Math.sin(t * 1.8 + i) * 12); const f = Math.sin(t * 11 + i) * 5 * s; x.fillStyle = '#2A1B3D'; x.beginPath(); x.moveTo(0, 2 * s); x.quadraticCurveTo(-5 * s, -2 * s, -12 * s, -f); x.quadraticCurveTo(-8 * s, 3 * s, -4 * s, 3 * s); x.quadraticCurveTo(0, 6 * s, 4 * s, 3 * s); x.quadraticCurveTo(8 * s, 3 * s, 12 * s, -f); x.quadraticCurveTo(5 * s, -2 * s, 0, 2 * s); x.fill(); }],
   note: [34, 5, -26, (x, s, i, t) => { x.translate(Math.sin(t * 1.1 + i) * 9, 0); x.rotate(.2 * Math.sin(t * 1.6 + i)); const c = ['#FF7AC8', '#7AE4FF', '#FFE27A', '#B79AFF', '#8FFFC0'][i % 5]; x.globalAlpha = .55 + .45 * Math.abs(Math.sin(t * 1.3 + i)); if (i % 4 === 3) { x.fillStyle = c; x.beginPath(); for (let q = 0; q < 8; q++) { const r = (q % 2 ? 1.2 : 5.4) * s; x.lineTo(Math.cos(q * .785) * r, Math.sin(q * .785) * r); } x.fill(); return; } x.fillStyle = x.strokeStyle = c; x.lineWidth = 1.7 * s; x.beginPath(); x.ellipse(0, 6 * s, 3.8 * s, 2.8 * s, -.3, 0, 7); x.fill(); x.beginPath(); x.moveTo(3.2 * s, 5 * s); x.lineTo(3.2 * s, -8 * s); x.quadraticCurveTo(8 * s, -5 * s, 7 * s, 0); x.stroke(); }],
+  // 石破花開的主題：th.m 是幾月，飄那個月的碎石或花瓣
+  ores: [30, 4, -20, (x, s, i, t, th) => { x.translate(Math.sin(t * .8 + i) * 8, 0); x.globalAlpha = .4 + .6 * Math.abs(Math.sin(t * .9 + i)); if (i % 3) gem(x, th.m, 0, 0, (2.6 + rand(i) * 3) * s, t * .6 + i); else { x.fillStyle = '#FFFFFF'; x.beginPath(); for (let q = 0; q < 8; q++) { const r = (q % 2 ? 1 : 4.4) * s; x.lineTo(Math.cos(q * .785) * r, Math.sin(q * .785) * r); } x.fill(); } }],
+  florid: [44, 24, 32, (x, s, i, t, th) => { x.scale(1, .45 + .55 * Math.abs(Math.cos(t * 1.3 + i))); petal(x, BLOOMS[th.m].f, 0, 0, 5.6 * s, t * .9 + i, .95); }],
   mist: [7, 12, 0, (x, s, i) => { x.scale(2.4 + rand(i), .5); const g = x.createRadialGradient(0, 0, 4, 0, 0, 90 * s); g.addColorStop(0, 'rgba(250,248,240,.5)'); g.addColorStop(1, 'rgba(250,248,240,0)'); x.fillStyle = g; x.fillRect(-90 * s, -90 * s, 180 * s, 180 * s); }],
 };
 export function sky(x, w, h, t, cx, cy, th = theme()) {
   if (th.wash) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, th.wash[0]); g.addColorStop(1, th.wash[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); }
   const f = FALL[th.fall]; if (!f) return; const [n, vx, vy, draw] = f, W2 = w + 80, H2 = h + 80;
-  for (let i = 0; i < n; i++) { const near = .55 + rand(i + 7) * .75; x.save(); x.translate(mod(rand(i) * W2 + (t * vx - cx * .6) * near, W2) - 40, mod(rand(i + 50) * H2 + (t * vy - cy * .6) * near, H2) - 40); draw(x, near, i, t); x.restore(); }
+  for (let i = 0; i < n; i++) { const near = .55 + rand(i + 7) * .75; x.save(); x.translate(mod(rand(i) * W2 + (t * vx - cx * .6) * near, W2) - 40, mod(rand(i + 50) * H2 + (t * vy - cy * .6) * near, H2) - 40); draw(x, near, i, t, th); x.restore(); }
 }

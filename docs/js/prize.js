@@ -2,6 +2,7 @@
 // 存檔只記「哪一箱的第幾張抽到什麼」：st.draw = { snow2612: { 7: 'g5' } }
 import { SIGNS } from './signs.js';
 import { intake, monday, quests, weekly, ymd } from './core.js';
+import { duetSpent, SIDES, sideOf } from './duet.js';
 import { logins } from './login.js';
 import { boxAt, PRICE, rounds, tokens, WITH } from './union.js';
 
@@ -90,6 +91,7 @@ export function drawn(st) {
     if (ev.id !== 'pine' && !ev.star) for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
   }
   for (const r of rounds()) for (const id of Object.values(st.draw[r.key] || {})) if (!boxAt(id)) for (const x of [id, ...WITH[id] || []]) add(x, 10);   // 學生會、畢聯會扭蛋
+  for (const [k, d] of Object.entries(st.draw)) { const s = SIDES[sideOf(k)]; if (s) for (const id of Object.values(d)) if (id !== s.house && !/^k\d/.test(id)) { add(id, 10); if (id.startsWith(s.who)) got.add(s.stand); } }   // 石破花開：人物帶著平常站的姿勢來
   for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
   for (const id of logins(st).got) if (!/^[gkx]\d/.test(id)) add(id);   // 登入里程碑送的東西；鑽石、代幣、寶箱各自在別的地方算
   return { got, coin, gem, seed, dupes };
@@ -101,4 +103,4 @@ export const veiled = st => Object.fromEntries(Object.keys(st.draw).flatMap(key 
 // 一次撕好幾張，照號碼一張一張抽：前面剛抽到的，後面再抽到就算重複。dup 是換成幾顆鑽石
 export function pulls(st, ev, nos, rnd) { const s = structuredClone(st); return nos.flatMap(no => { const own = mine(s), id = tear(s, ev, no, rnd); return id ? [{ no, id, dup: own.has(id) ? ev.rows.find(r => r[2].includes(id))[1] : 0 }] : []; }); }
 // 花在抽獎的金幣。過期的活動也要算，所以從存檔的箱子反推是哪一次
-export const spent = st => Object.keys(st.draw).map(boxOf).filter(Boolean).reduce((n, ev) => n + tickets(st, ev).paid * ev.price, tokens(st).paid * PRICE);
+export const spent = st => Object.keys(st.draw).map(boxOf).filter(Boolean).reduce((n, ev) => n + tickets(st, ev).paid * ev.price, tokens(st).paid * PRICE + duetSpent(st));

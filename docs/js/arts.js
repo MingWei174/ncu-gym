@@ -1,5 +1,6 @@
 // 手繪風的紀念插圖。圖檔在 docs/art/，看得到才下載。條件都從紀錄算
 import { html } from '../vendor/preact-htm.js';
+import { PRINTS } from './gifts.js';
 import { owns } from './rewards.js';
 
 const has = id => (st, rw) => owns(st, id, rw);   // 一次問八十張，所以把算好的 rw 傳進去，不要每一張重算一次
@@ -89,6 +90,7 @@ export const ARTS = [
   ['castl', '七級的房子', '整棟的鄰居', '合成出 Lv.7 的房子', '一樓在練，二樓在吃，三樓在泡澡，四樓說你們小聲一點。', (st, rw) => rw.f.top >= 7],
   ['overt', '魔王也要下班', '帳單蝙蝠、末班車炸彈、夾娃娃機和羊', '打贏過 30 種不同的魔王', '白天在路上擋你，晚上排隊吃麵。老闆說：今天算你們半價。', (st, rw) => rw.f.foes.size >= 30],
   ['lasts', '最後一個印章', '果果和吐司', '收集 120 座地標', '蓋下去的時候沒有聲音。牠們看了很久的海，然後翻到第一頁，從頭再看一次。', (st, rw) => rw.f.marks >= 120],
+  ...PRINTS.map(a => [...a, has(a[0])]),   // 石破花開的四十八張
 ].map(([id, name, who, how, text, got]) => ({ id, name, who, how, text, got }));
 
 // 一張有白邊、貼著紙膠帶的卡片

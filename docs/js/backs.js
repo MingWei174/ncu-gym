@@ -1,4 +1,7 @@
 // 背景：站在角色後面、會動的一整片，好友點開你就看得到。越難拿到的越誇張。x 是畫筆，畫面固定 460 × 260
+import { AIRS } from './airs.js';
+import { SKY } from './gifts.js';
+import { two } from './moons.js';
 import { drawSign, heaven, SIGNS } from './signs.js';
 import { GRADBG } from './gradbg.js';
 import { gradSketch } from './gradsk.js';
@@ -128,6 +131,8 @@ export const BACKS = [
   ['bdayni', '一天二十四小時', 4, 0, 'login', 'dayni'], ['bdorm', '宿舍十二點', 3, 0, 'union', 'dormn'], ['bdead', '死線倒數', 3, 0, 'union', 'deadl'], ['bsketc', '素描中大', 4, 0, 'union', 'sketc'],
   ['bgradu', '畢業那天', 4, 0, 'alumn', 'gradu'], ['bfilm', '四年膠捲', 3, 0, 'alumn', 'film'], ['bprom', '舞會之夜', 3, 0, 'alumn', 'prom'], ['bempt', '搬空的房間', 4, 0, 'alumn', 'empty'], ['btrai', '離開的列車', 4, 0, 'alumn', 'train'],
 ].map(([id, name, rare, price, how, draw]) => ({ id, name, rare, price, limit: typeof how === 'string' ? how : undefined, feat: Array.isArray(how) ? how : undefined, draw: DRAW[draw] }));
+// 石破花開的二十四個，跟抽獎頁的展示台是同一張
+for (const s in SKY) SKY[s].forEach((name, m) => BACKS.push({ id: (s === 'onyx' ? 'bst' : 'bfl') + two(m), name, rare: 3, price: 0, limit: s, draw: AIRS[s][m] }));
 const OF = Object.fromEntries(BACKS.map(b => [b.id, b])); export const backOf = v => OF[String(v || '').split('.')[0]];
 // 給 Stage 當背景用：畫面不管多大，都照 460 × 260 蓋滿
 export const backdrop = v => { const b = backOf(v); return b && ((x, w, h, t) => { const k = Math.max(w / W, h / H); x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); x.translate((w - W * k) / 2, (h - H * k) / 2); x.scale(k, k); b.draw(x, t); x.restore(); }); };
