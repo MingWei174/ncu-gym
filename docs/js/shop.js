@@ -11,7 +11,8 @@ import { fits, pickPose } from './poses.js';
 import { ymd } from './core.js';
 import { coming, gradeName, gradeOf, onNow, starNow, STARS, titled } from './prize.js';
 import { BOX, rounds, WITH } from './union.js';
-import { buy, face, facing, goodsOf, keyOf, owns, RATE, rewards, roleOf, WAGE, wear } from './rewards.js';
+import { prizeOn, WEEK } from './login.js';
+import { BONUS, buy, face, facing, goodsOf, keyOf, owns, RATE, rewards, roleOf, WAGE, wear } from './rewards.js';
 import { DOGS } from './cast.js';
 import { SIGNS } from './signs.js';
 import { sfx } from './sound.js';
@@ -25,7 +26,7 @@ export const Money = ({ rw }) => html`<span class="money"><${Coin} />${num(rw.co
 export const Roles = ({ st, up, g, role = 'me', r = rewards(st) }) => html`<div class="leads" role="group" aria-label=${role === 'ai' ? 'AI 助理' : '代表你的角色'}>${['me', ...Object.keys(DOGS).filter(id => owns(st, id, r))].map(id => { const on = facing(st, role) === id; return html`<button key=${id} aria-pressed=${on} onClick=${() => { up(s => face(s, id, role)); vibrate(12); sfx('wear'); }}><${Face} d=${on ? roleOf(st, role, g) : id === 'me' ? { who: 'me', g, wear: st.wear.me } : { who: 'pet', wear: { dog: `${id}.0` } }} size=${60} /><b>${nameOf(id)}</b></button>`; })}</div>`;
 const nameOf = id => (id === 'me' ? '果果' : DOGS[id]?.name || '阿鐵');
 export const RARE = ['', '一般', '稀有', '史詩', '傳說'];
-const Price = ({ i }) => (i.feat ? html`<span class="lim feat">成就</span>` : i.limit ? html`<${Limit} id=${i.limit} />` : i.gem ? html`<${Gem} size=${16} />${i.gem}` : html`<${Coin} size=${16} />${num(i.coin)}`);
+const Price = ({ i }) => (i.feat ? html`<${Limit} id="feat" />` : i.limit ? html`<${Limit} id=${i.limit} />` : i.gem ? html`<${Gem} size=${16} />${i.gem}` : html`<${Coin} size=${16} />${num(i.coin)}`);
 // 更衣室：一排置物櫃和一個圓台。圓台往右、站高一點，左上的錢包和下面那排按鈕才不會蓋到頭和鞋子
 function lockers(x, w, h) {
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#C9B1DE'); g.addColorStop(1, '#EADDF4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -78,5 +79,5 @@ export function Shop({ st, up, say, g, rw, fit, setFit, go, film }) {
     <section><div class="chips">${Object.entries(town ? TOWN : SLOTS).filter(([k]) => town || k !== 'coat' || body === 'me').map(([k, t]) => html`<button class="chip" aria-pressed=${k === slot} onClick=${() => setFit({ who, slot: k, on: '' })}>${t}</button>`)}</div>
       ${slot === 'pose' && html`<p class="soft">${ai ? `${nameOf(own)}會用這個姿勢站在地圖上，也會在聊天的時候做給你看。` : `${nameOf(own)}會用這個姿勢站在地圖上、名片裡和朋友面前。`}${own === 'me' ? '' : '有些姿勢只有牠會，換一個角色會看到別的。'}</p>`}
       <div class=${`rack ${theme || slot === 'bg' ? 'pics2' : town ? 'wide' : ''}`}>${dog && html`<button key="me" class=${gogo ? 'on' : ''} onClick=${() => look(gogo ? '' : 'me')}><${Art} w=${100} h=${104} every=${1e9} deps=${[JSON.stringify(st.wear.me)]} draw=${(x, w, h) => tuck(x, { who: 'me', g, wear: st.wear.me }, w, h)} /><b>果果</b><small>${own === 'me' ? (ai ? '助理' : '代表你') : html`<${Icon} n="ok" size=${13} />有了`}</small></button>`}${list.map(x => { const n = all.indexOf(x), v = id === x.id && !town ? now : town ? x.id : `${x.id}.0`, has = owns(st, x.id), is = has && !town && worn.startsWith(x.id + '.'); return html`<button key=${x.id + who + own} class=${id === x.id ? 'on' : ''} onClick=${() => look(id === x.id && on ? '' : v)}>${theme ? html`<${Mini} id=${x.id} />` : town ? html`<${Good} id=${x.id} size=${isLand(x.id) ? 138 : 112} />` : html`<${Thumb} who=${dog ? 'pet' : body} g=${g} base=${dog ? {} : body === 'pet' ? { dog: `${own}.0` } : { coat: st.wear.me.coat }} slot=${slot} v=${v} i=${n} />`}<b>${x.name}</b><small>${has ? (is || (theme && st.theme === x.id) ? (dog ? (ai ? '助理' : '代表你') : slot === 'pose' || slot === 'bg' || theme ? '用這個' : '穿著') : html`<${Icon} n="ok" size=${13} />有了`) : html`<${Price} i=${x} />`}</small></button>`; })}</div></section>
-    <section><h2>金幣和鑽石怎麼來</h2><p>金幣不夠，也可以點最上面的錢包，用鑽石換。</p><p>金幣：練一天 ${WAGE.day}，每組再加 ${WAGE.set}（一天最多算 ${WAGE.cap} 組）；蛋白質吃夠一天 ${WAGE.protein}；熱量剛剛好一天 ${WAGE.kcal}；每走 1,000 步 ${WAGE.steps}；寫一天日記 ${WAGE.diary}；完成一個週任務 ${WAGE.quest}；魔王每打掉一段血 ${WAGE.phase}，打贏再 ${WAGE.boss}；隊伍打贏魔王 ${WAGE.team}。</p><p>鑽石：<button class="link" onClick=${() => go('feats')}>成就和稱號</button>、每贏一次魔王 1 顆、隊伍贏一次 2 顆，還有<button class="link" onClick=${() => go('event')}>松果賞</button>。</p><p class="soft">都是從你的紀錄算出來的，不能用錢買。刪掉紀錄會一起扣回去。</p></section>`;
+    <section><h2>金幣和鑽石怎麼來</h2><p>金幣不夠，也可以點最上面的錢包，用鑽石換。</p><p>金幣：每天打開 App ${WEEK[0]} 起，連續越多天越多；練一天 ${WAGE.day}，每組再加 ${WAGE.set}（一天最多算 ${WAGE.cap} 組）；蛋白質吃夠一天 ${WAGE.protein}；熱量剛剛好一天 ${WAGE.kcal}；每走 1,000 步 ${WAGE.steps}；寫一天日記 ${WAGE.diary}；完成一個週任務 ${WAGE.quest}；魔王每打掉三分之一的血 ${WAGE.step}，打倒再 ${WAGE.link}；隊伍打贏魔王 ${WAGE.team}；每天第一次去朋友的小鎮 ${WAGE.visit}；跟朋友約好一起練 ${WAGE.pair}。</p><p>鑽石：<button class="link" onClick=${() => go('feats')}>成就和稱號</button>、連續登入第 7 天 ${prizeOn(7).gem} 顆、打倒一隻魔王 ${BONUS.boss} 顆、隊伍贏一次 ${BONUS.team} 顆，還有寶箱和<button class="link" onClick=${() => go('event')}>松果賞</button>。</p><p class="soft">都是從你的紀錄算出來的，不能用錢買。刪掉紀錄會一起扣回去。</p></section>`;
 }

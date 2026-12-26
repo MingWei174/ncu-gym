@@ -5,7 +5,7 @@ import { intake, monday, quests, weekly, ymd } from './core.js';
 import { logins } from './login.js';
 import { boxAt, PRICE, rounds, tokens, WITH } from './union.js';
 
-export const GIFT = 3, STAMPS = [[10, 'g5'], [20, 's1'], [30, 'g15'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
+export const GIFT = 5, STAMPS = [[10, 'g5'], [20, 's1'], [30, 'g15'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
 const many = (id, n) => Array(n).fill(id);
 // 一箱的內容 [賞, 已經有的話換成幾顆鑽石, 獎品清單]。g5 是 5 顆鑽石，c200 是 200 金幣，s1 是彩虹種子，其他是東西的代號
 // S 是隱藏賞，整箱只有一張。東西有 12 件以上開 60 張，不然 50 張，剩下的格子用金幣補滿
@@ -57,16 +57,16 @@ export const titled = ev => `${ev.from.slice(0, 4)} ${ev.name}`;
 export const gradeName = gr => ({ S: '隱藏賞', last: '最後賞' }[gr] || (gr ? `${gr} 賞` : ''));
 const boxOf = key => (key.startsWith('pine') ? pine(+new Date(`20${key.slice(4, 6)}-${key.slice(6)}-15T12:00`)) : RUNS.find(e => e.key === key) || STARS.find(e => e.key === key));
 
-// 免費籤從紀錄算：活動期間練一天 1 張；蛋白質吃夠又走滿 6,000 步的那天多 1 張。用完才花金幣；之後又練出新的免費籤，金幣會自己退回來
+// 免費籤從紀錄算：活動期間練一天 1 張，蛋白質吃夠、走滿 6,000 步各 2 天 1 張。用完才花金幣；之後又練出新的免費籤，金幣會自己退回來
 export function tickets(st, ev) {
   const on = d => d >= ev.from && d < ev.to, used = Object.keys(st.draw[ev.key] || {}).length, walk = Object.keys(st.steps).filter(d => on(d) && st.steps[d] >= 6e3);
-  const days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal), both = fed.filter(d => walk.includes(d)).length;
+  const days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal);
   const crate = Object.values(st.chest).filter(v => /^t\d/.test(v) && v.slice(2) === ev.key).reduce((n, v) => n + +v[1], 0);   // 魔王寶箱開到的籤
-  if (ev.star) {   // 星座賞的籤跟松果賞分開算：練兩天一張、三個週任務都完成的那週兩張
+  if (ev.star) {   // 星座賞的籤跟松果賞分開算：練一天一張、三個週任務都完成的那週兩張
     const get = weekly(st); let full = 0; for (let w = monday(+new Date(ev.from + 'T12:00')); ymd(w) < ev.to; w = monday(w + 7.5 * 864e5)) if (ymd(w) >= ev.from && w <= Date.now() && quests(st, w, get).every(q => q.done)) full++;
-    const from = [['一開始送', 3], [`練 2 天 1 張（${days} 天）`, Math.floor(days / 2)], [`三個週任務都完成，那週 2 張（${full} 週）`, full * 2]], free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
+    const from = [['一開始送', 3], [`練一天 1 張（${days} 天）`, days], [`三個週任務都完成，那週 2 張（${full} 週）`, full * 2]], free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
   }
-  const from = [...(ev.id === 'pine' ? [['每個月送', 2], [`練 3 天 1 張（${days} 天）`, Math.floor(days / 3)]] : [['活動一開始送', GIFT], ...(ev.from < '2027' ? [[`練一天 2 張（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 張（${fed.length} 天）`, fed.length], [`走滿 6,000 步一天 1 張（${walk.length} 天）`, walk.length]] : [[`練一天 1 張（${days} 天）`, days], [`蛋白質吃夠，而且走滿 6,000 步，一天 1 張（${both} 天）`, both]])]), ['魔王的寶箱開到', crate]];
+  const from = [...(ev.id === 'pine' ? [['每個月送', 5], [`練 2 天 1 張（${days} 天）`, Math.floor(days / 2)]] : [['活動一開始送', GIFT], ...(ev.from < '2027' ? [[`練一天 2 張（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 張（${fed.length} 天）`, fed.length], [`走滿 6,000 步一天 1 張（${walk.length} 天）`, walk.length]] : [[`練一天 1 張（${days} 天）`, days], [`蛋白質吃夠 2 天 1 張（${fed.length} 天）`, Math.floor(fed.length / 2)], [`走滿 6,000 步 2 天 1 張（${walk.length} 天）`, Math.floor(walk.length / 2)]])]), ['魔王的寶箱開到', crate]];
   const free = from.reduce((n, [, k]) => n + k, 0); return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free), left: size(ev) - used };
 }
 // 還在箱子裡的獎

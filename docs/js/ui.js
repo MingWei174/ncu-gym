@@ -1,6 +1,7 @@
 // 共用小元件：圖示、槓片進度、加減按鈕、圖表、彈窗
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { hm } from './core.js';
+import { SEAL } from './badge.js';
 import { back, lighten } from './town.js';
 
 // 圓頭線條，跟 Logo 同一套粗細
@@ -60,8 +61,8 @@ export const Icon = ({ n, size = 24 }) => html`<svg width=${size} height=${size}
 export const Coin = ({ size = 20 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#D98A1C" /><circle cx="12" cy="11.4" r="10.2" fill="#F6B73C" /><circle cx="12" cy="11.4" r="7.7" fill="#FFD36B" /><path d="M8.2 8.8v5.2M15.8 8.8v5.2M6.4 10v2.8M17.6 10v2.8M8.2 11.4h7.6" stroke="#A8620E" stroke-width="1.9" stroke-linecap="round" /></svg>`;
 export const Gem = ({ size = 20 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 3.6h11.2L22.4 9.6 12 21.4 1.6 9.6z" fill="#4C9BE8" /><path d="M6.4 3.6 12 9.6l5.6-6zM1.6 9.6h20.8L12 21.4z" fill="#79BDF5" /><path d="M7.6 9.6h8.8L12 21.4z" fill="#B7DDFB" /><path d="M6.4 3.6h11.2L12 9.6z" fill="#D8EEFF" /></svg>`;
 
-// 限時活動的標籤，每個活動長得不一樣（樣子在 style.css 的 .lim）
-export const Limit = ({ id }) => html`<span class=${`lim ${id}`}>限定</span>`;
+// 限定標籤：寫是哪裡來的，左邊的章和顏色在 badge.js
+export const Limit = ({ id, say }) => { const [name, art, a, b] = SEAL[id]; return html`<span class="lim" style=${`--l1:${a};--l2:${b}`}><svg viewBox="0 0 24 24" aria-hidden="true">${(Array.isArray(art) ? art : [[art, 0]]).map(([d, q]) => html`<path d=${d} transform=${q ? `rotate(${q} 12 12)` : null} />`)}</svg>${say || `${name}限定`}</span>`; };
 // 稱號的名牌：t 是 titles.js 的一筆
 export const Plate = ({ t }) => (t ? html`<span class=${`plate r${t.rank} ${t.name.length > 7 ? 'long' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>${t.name}</span>` : null);
 
@@ -127,13 +128,13 @@ export function Cam({ onOpen, onBad, px = 1280, cls = '', children }) {
 // 拍照直接用上面的相機：手機切去相機 App 時，記憶體不夠會把網頁關掉（Chrome 會說「記憶體不足」），拍好的照片就不見了。相機打不開才切出去拍。
 // 選照片另外一顆：只寫 accept="image/*"，新的 Android 會直接開相簿，沒有相機可以按。電腦只放一顆
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-export function Shot({ busy, wait = '辨識中', big, onFile }) {
+export function Shot({ busy, wait = '辨識中', big, album, onFile }) {   // album：只選圖，不放拍照
   const [cam, setCam] = useState(false), [bad, setBad] = useState(!navigator.mediaDevices?.getUserMedia), video = useRef();
   const pick = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) onFile(f); }, cls = big ? 'btn big' : 'btn alt';
   const snap = () => { const v = video.current; if (!v?.videoWidth) return; const cv = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }); cv.getContext('2d').drawImage(v, 0, 0); cv.toBlob(b => { setCam(false); onFile(new File([b], 'photo.jpg', { type: b.type })); }, 'image/jpeg', .9); };
   if (busy) return html`<p class=${`${cls} wait`} role="status">${wait}</p>`;
   if (cam) return html`<div><${Cam} cls="free" px=${1920} onOpen=${v => { video.current = v; }} onBad=${() => { setCam(false); setBad(true); }} /><div class="shutter"><span></span><button type="button" class="snap" aria-label="拍下來" onClick=${snap}></button><button type="button" class="link" onClick=${() => setCam(false)}>取消</button></div></div>`;
-  return html`<div class="shot">${TOUCH && (bad ? html`<label class=${cls} tabindex="0" onClick=${lighten}>拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>` : html`<button type="button" class=${cls} onClick=${() => setCam(true)}>拍照</button>`)}<label class=${TOUCH && big ? 'btn big alt' : cls} tabindex="0" onClick=${lighten}>${TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
+  return html`<div class="shot">${TOUCH && !album && (bad ? html`<label class=${cls} tabindex="0" onClick=${lighten}>拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>` : html`<button type="button" class=${cls} onClick=${() => setCam(true)}>拍照</button>`)}<label class=${TOUCH && big && !album ? 'btn big alt' : cls} tabindex="0" onClick=${lighten}>${album ? '選一張截圖' : TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
 }
 export function Sheet({ title, head, onClose, cls = '', side, children }) {
   const ref = useRef();

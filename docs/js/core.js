@@ -20,6 +20,7 @@ export const fresh = () => ({
   classes: {}, exam: 'auto', easy: {}, wins: {}, eased: {}, online: false, tpl: [], hush: false, ai: false,
   town: { at: {}, into: {}, spot: {} }, own: {}, wear: { me: {}, pet: {}, ai: {} }, unseen: false, chat: false,
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
+  move: {}, aim: {},   // 健康 App 的活動時間、熱量、距離（哪一天），和三個圈的目標；步數一樣放在 steps
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
   read: {}, meets: {}, paired: {}, visits: {}, login: {},   // login：哪幾天打開過（login.js）。 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
@@ -669,13 +670,24 @@ export const intake = items => Object.fromEntries(['k', 'p', 'f', 'c'].map(x => 
 // 記一餐、改一樣、刪一樣（x 是 null）、換到別天。那天的蛋白質目標在第一次記的時候定下來
 export function eat(st, day, ...items) { const f = (st.food[day] ||= { items: [] }); f.goal ||= proteinGoal(st); f.items.push(...items.map(i => ({ ...i }))); }
 export function fixFood(st, day, at, x, to = day) { const f = st.food[day]; if (!f?.items[at]) return; if (x && to === day) return void (f.items[at] = x); f.items.splice(at, 1); if (!f.items.length) delete st.food[day]; if (x) eat(st, to, x); }
-// 資料庫每列：[名稱, 俗名, 生熟, 大卡, 蛋白質, 脂肪, 碳水]，都是每 100 克
-export function findFood(list, q, n = 12) {
-  const k = q.trim().toLowerCase();
-  if (!k) return [];
-  const rank = f => { const a = f[0].toLowerCase(), b = f[1].split('、'); return a === k || b.includes(k) ? 0 : a.startsWith(k) ? 1 : a.includes(k) ? 2 : f[1].includes(k) ? 3 : 9; };
-  return list.map(f => [rank(f), f]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1][0].length - b[1][0].length).slice(0, n).map(x => x[1]);
+// 食物表一列是 [名字, 別名, 份量或生熟, 大卡, 蛋白質, 脂肪, 碳水, 哪一種]。哪一種：2 自己吃過的、1 外食的一份（dishes.json）、沒有就是每 100 克的食材（foods.json）
+// 別名用、隔開；後面的 | 接的是分類（早餐、超商），要整個一樣才算，會整類照順序列出來
+// 同一樣東西大家寫法不同，先換成同一種寫法再比：整個一樣 > 開頭一樣 > 裡面有 > 縮寫（珍奶）> 有一半的字一樣
+const SAME = [[/蕃/g, '番'], [/臺/g, '台'], [/鹹酥/g, '鹽酥'], [/[爌控炕]肉/g, '焢肉'], [/魯(?=肉|蛋|味)/g, '滷'], [/割包|虎咬豬/g, '刈包'], [/飯盒|飯包/g, '便當'], [/鮮乳|牛奶/g, '鮮奶'], [/咖[喱哩]/g, '咖哩'], [/比薩/g, '披薩'], [/土司/g, '吐司']], neat = new Map();
+const tidy = s => { if (!neat.has(s)) neat.set(s, SAME.reduce((a, [x, y]) => a.replace(x, y), s.toLowerCase().replace(/[\s（）()，,.．。]/g, ''))); return neat.get(s); };
+const twos = s => Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2));
+const SIZE = /[大中小]杯|(冰|熱)(?=拿鐵|美式|紅茶|綠茶|奶茶|咖啡|豆漿|鮮奶)|[去少微]冰|正常冰|加大|[一二兩三半\d.]+ *(份|碗|杯|個|盤|顆|塊|支|片|包|瓶|克|g|ml)/g;   // 份量是下一步選的，找的時候先拿掉
+function alike(k, words, a) {
+  const more = Math.min(20, Math.abs(a.length - k.length)); if (a === k) return 100; if (a.startsWith(k)) return 80 - more; if (a.includes(k)) return 60 - more; if (words.length > 1 && words.every(w => a.includes(w))) return 62 - more; if (k.length < 2) return 0;
+  if (a.length > 1 && k.includes(a)) return Math.min(58, 30 + a.length * 4); let i = 0; for (const c of a) if (c === k[i]) i++; if (i === k.length) return 48 - more; const two = twos(k), same = two.filter(x => a.includes(x)).length / two.length; return same >= .5 ? 20 + same * 14 : 0;
 }
+// 回傳 [分數, 那一列]，45 分以上才算真的找到，其他只是比較像。吃過的最前面，再來是外食，生的食材排後面
+export function rankFood(list, q) {
+  const raw = q.toLowerCase(), cut = raw.replace(SIZE, ''), use = tidy(cut) ? cut : raw, k = tidy(use), ks = [...new Set([k, k.replace(/餐盒/g, '便當')])], words = use.trim().split(/\s+/).map(tidy).filter(Boolean); if (!k) return [];
+  const near = a => Math.max(...ks.map(x => alike(x, words, tidy(a))));
+  return list.map((f, i) => { const [names, kinds = ''] = f[1].split('|'), s = Math.max(near(f[0]), near(f[0].replace(/[（(].*/, '')) - 1, ...names.split('、').map(a => a && near(a) - 2), kinds.split('、').includes(k) ? 92 - i / 1e3 : 0); return [s < 20 ? 0 : s + (f[7] === 2 ? (s >= 45 ? 60 : 0) : f[7] ? 7 : f[2] === '生' ? -30 : 0), f]; }).filter(x => x[0] > 12).sort((a, b) => b[0] - a[0]);
+}
+export const findFood = (list, q, n = 16) => rankFood(list, q).slice(0, n).map(x => x[1]);
 // 吃過的東西，常吃的排前面；掃過的條碼也從這裡認，超商標示只要輸入一次
 export function eaten(st, code) {
   const by = {};
@@ -692,10 +704,42 @@ export function readProduct(d) {
 }
 // 剪貼簿、捷徑傳來的文字裡找步數：1,234、1234 步、8.4 之類的小數不算
 export const readSteps = text => { const n = String(text).replace(/(\d),(?=\d{3})/g, '$1').match(/(?<![\d.])\d{2,6}(?![\d.])/g)?.map(Number).filter(x => x >= 10 && x <= 2e5); return n?.length ? Math.max(...n) : 0; };
-// 健康 App 截圖的每日步數：只收最近 60 天、合理的數字，同一天只留一筆，新的排前面
+// 等太久就當作失敗。AI 和下載偶爾會一直不回，沒有這個畫面就卡在「辨識中」
+export const within = (job, sec, say) => { let t; return Promise.race([job, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('timeout'), { late: 1, say })), sec * 1e3); })]).finally(() => clearTimeout(t)); };
+
+// ---------- 每天的活動：健康 App 上的步數、活動時間、熱量、距離 ----------
+// 步數放 st.steps，其他放 st.move[哪一天]。[名稱, 單位, 最小, 最大, 小數幾位]
+export const MOVE = { steps: ['步數', '步', 1, 2e5, 0], min: ['活動時間', '分鐘', 1, 1440, 0], kcal: ['活動消耗', '大卡', 1, 1e4, 0], burn: ['總消耗', '大卡', 100, 2e4, 0], km: ['距離', '公里', .01, 300, 2] }, RINGS = ['steps', 'min', 'kcal'];
+const fitMove = (k, v) => { const [, , lo, hi, p] = MOVE[k], n = v === '' || v == null ? NaN : +(+v).toFixed(p); return n >= lo && n <= hi ? n : null; };
+export const aimOf = st => ({ steps: 6000, min: 90, kcal: 500, ...st.aim });
+export const moveAt = (st, d) => ({ ...(st.steps[d] && { steps: st.steps[d] }), ...st.move[d] });
+// x 裡有的欄位才改，空的就是刪掉
+export function putMove(st, d, x) {
+  const m = { ...st.move[d] }; for (const k in MOVE) if (k in x) { const v = fitMove(k, x[k]), o = k === 'steps' ? st.steps : m, at = k === 'steps' ? d : k; v == null ? delete o[at] : o[at] = v; }
+  Object.keys(m).length ? st.move[d] = m : delete st.move[d]; for (const k of RINGS) { const v = fitMove(k, x.goal?.[k]); if (v) st.aim[k] = v; }
+}
+const TAG = { steps: /步數|^steps$/i, min: /(活動|運動)(時間|分鐘)|中高強度|active(time|min)/i, kcal: /活動消耗|(動態|活動)(能量|熱量|卡路里)|active(cal|energy)/i, burn: /總計?(燃燒|消耗|熱量|卡路里)|(消耗|燃燒)的(熱量|卡路里)|totalcal/i, km: /距離|distance/i }, UNIT = { steps: 's', min: 'm', kcal: 'c', burn: 'c', km: 'k' };
+// 截圖上的每一行字 { t, x, y, w, h }（都用圖的寬度當 1，tall 是高度）整理成一天的活動。先看標籤旁邊、下面的數字，沒有標籤的再看單位；兩個熱量，多的那個是總消耗
+export function readMove(lines, tall = 1, now = Date.now()) {
+  const L = lines.map(l => ({ ...l, t: String(l.t).replace(/\s+/g, ''), X: l.x + l.w / 2, Y: l.y + l.h / 2 })).filter(l => l.t && l.Y > tall * .04), out = {}, goal = {}, at = {}, num = s => +s.replace(/,/g, ''), N = '\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?';
+  const vals = L.flatMap(l => {
+    if (/\d:\d\d|\d月|^\/|bpm|%|[~～]|\d{4}[/.-]\d/i.test(l.t)) return []; const hour = l.t.match(/(\d+)(?:小時|hr?)(?:(\d+)(?:分|m))?/i), m = l.t.match(new RegExp(`(${N})(?:/(${N}))?(.*)$`)); if (!m) return [];
+    return [{ l, v: hour ? hour[1] * 60 + +(hour[2] || 0) : num(m[1]), g: m[2] && num(m[2]), u: hour ? 'm' : /公里|km/i.test(m[3]) ? 'k' : /大|卡|cal/i.test(m[3]) ? 'c' : /分|min/i.test(m[3]) ? 'm' : /步/.test(m[3]) ? 's' : '' }];
+  });
+  const set = (k, c) => { const v = fitMove(k, c.v); if (v == null || k in out) return; out[k] = v; at[k] = c.l; c.used = 1; if (c.g) goal[k] = c.g; };
+  const near = vals.flatMap(c => L.flatMap(l => Object.keys(TAG).filter(k => TAG[k].test(l.t) && (!c.u || c.u === UNIT[k])).map(k => {
+    const dx = c.l.X - l.X, dy = c.l.Y - l.Y; let cost = c.l === l ? 0 : c.l.x > l.X && Math.abs(dy) < Math.max(l.h, c.l.h) * .9 ? .02 + Math.abs(dy) * 3 + (c.l.x - l.x - l.w) * .1 : dy > 0 && dy < .16 && Math.abs(dx) < .15 ? dy + Math.abs(dx) * .6 : dy < 0 && dy > -.12 && Math.abs(dx) < .12 ? .1 - dy + Math.abs(dx) * .6 : 9; return { k, c, cost };
+  }))).filter(p => p.cost < 9).sort((a, b) => a.cost - b.cost); for (const { k, c } of near) if (!c.used) set(k, c);
+  const rest = vals.filter(c => !c.used), big = [...rest].sort((a, b) => b.l.h - a.l.h); for (const c of rest) if (c.u === 'k') set('km', c); else if (c.u === 'm') set('min', c); for (const c of rest.filter(c => c.u === 'c').sort((a, b) => b.v - a.v)) set('burn' in out || (c.v < 900 && !('kcal' in out)) ? 'kcal' : 'burn', c);
+  const s = big.find(c => !c.used && 'ms'.includes(c.u || 's') && c.u !== 'm' && Number.isInteger(c.v) && c.v >= 50); if (s) set('steps', s); if (out.kcal > out.burn) [out.kcal, out.burn] = [out.burn, out.kcal];
+  for (const l of L) { const m = l.t.match(/^\/([\d,]+)$/), k = m && RINGS.find(k => at[k] && Math.abs(at[k].X - l.X) < .12 && l.Y > at[k].Y && l.Y - at[k].Y < .18); if (k) goal[k] = num(m[1]); }
+  if (!Object.keys(out).length) return null; const text = L.map(l => l.t).join(' '), m = text.match(/(\d{1,2})月(\d{1,2})日/) || text.match(/\d{4}[/.-](\d{1,2})[/.-](\d{1,2})/), y = new Date(now).getFullYear(); let d = /昨天|昨日/.test(text) ? ymd(now - DAY) : ''; if (m && m[1] > 0 && m[1] < 13 && m[2] > 0 && m[2] < 32) { d = `${y}-${two(+m[1])}-${two(+m[2])}`; if (d > ymd(now)) d = `${y - 1}${d.slice(4)}`; }
+  return { ...out, ...(Object.keys(goal).length && { goal }), d };
+}
+// AI 讀的健康截圖：一天一列。只收最近 60 天、合理的數字，同一天只留一筆，新的排前面
 export function readDays(text, now = Date.now()) {
-  const lo = ymd(now - 60 * DAY), hi = ymd(now), by = {}; for (const r of JSON.parse(text)) { const n = Math.round(+r?.n); if (/^\d{4}-\d\d-\d\d$/.test(r?.date) && r.date >= lo && r.date <= hi && n >= 1 && n <= 2e5) by[r.date] = n; }
-  return Object.entries(by).sort().reverse().slice(0, 14).map(([d, n]) => ({ d, n }));
+  const lo = ymd(now - 60 * DAY), hi = ymd(now), by = {}; for (const r of JSON.parse(text)) { const x = Object.fromEntries(Object.keys(MOVE).map(k => [k, fitMove(k, r?.[k])]).filter(([, v]) => v != null)); if (/^\d{4}-\d\d-\d\d$/.test(r?.date) && r.date >= lo && r.date <= hi && Object.keys(x).length) by[r.date] = x; }
+  return Object.entries(by).sort().reverse().slice(0, 14).map(([d, x]) => ({ d, ...x }));
 }
 export function readMeal(text) {
   return JSON.parse(text).slice(0, 12).map(x => ({ name: String(x.name || '').slice(0, 16), g: amount(x.grams, 3000), k: amount(x.kcal, 5000), p: amount(x.protein, 300), f: amount(x.fat, 500) ?? 0, c: amount(x.carbs, 1000) ?? 0 })).filter(x => x.name && x.k != null && x.p != null);
@@ -841,6 +885,7 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.town?.spot || {})) if (ID.test(id) && /^-?\d{1,2},-?\d{1,2}$/.test(v)) st.town.spot[id] = v;
   for (const [id, v] of Object.entries(d.own || {})) if (ID.test(id)) st.own[id] = n(v, 1, 1e5) || 1;   // 記的是當時付多少；1 是舊版買的
   for (const [k, v] of Object.entries(d.steps || {})) if (DAYS_.test(k) && n(v, 1, 2e5)) st.steps[k] = Math.round(v);
+  for (const [k, v] of Object.entries(d.move || {})) if (DAYS_.test(k)) { const x = Object.fromEntries(['min', 'kcal', 'burn', 'km'].map(q => [q, fitMove(q, v?.[q])]).filter(q => q[1] != null)); if (Object.keys(x).length) st.move[k] = x; } for (const k of RINGS) { const v = fitMove(k, d.aim?.[k]); if (v) st.aim[k] = v; }
   for (const [k, v] of Object.entries(d.diary || {})) if (DAYS_.test(k) && n(v?.mood, 1, 5)) st.diary[k] = { mood: Math.round(v.mood), text: s(v.text, 200) };
   for (const [id, v] of Object.entries(d.met || {})) if (ID.test(id) && DAYS_.test(v)) st.met[id] = v;
   for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);

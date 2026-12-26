@@ -7,10 +7,10 @@ import { Face, still } from './doll.js';
 import { Seed } from './event.js';
 import { FLOWER, flowers, garden, HUGE, hues, MOODS, plant, pull, SEED, stepper } from './life.js';
 import { dayText, num } from './log.js';
-import { AI, StepShot } from './quick.js';
+import { HealthShot, MoveCard, MoveFill, MoveGraph, MoveMonth, Rings } from './move.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
-import { Art, Bars, Icon, Sheet, vibrate } from './ui.js';
+import { Art, Icon, Sheet, vibrate } from './ui.js';
 
 const { rand } = T, SPACE = 460;
 // 走在花叢裡的那條路：遠山、草地、一排花往後退，果果帶著小隊往前走
@@ -69,37 +69,38 @@ const Pot = ({ i, q }) => html`<${Art} w=${100} h=${112} live=${!!q?.ripe} every
 const WAY = [[1.7, '繞環校道路一圈'], [6, '中大到中壢車站'], [18, '中大到永安漁港'], [32, '中大到桃園機場來回'], [45, '中大到台北車站'], [70, '中大到台中的一半'], [130, '中大到台中'], [250, '中大到嘉義'], [330, '中大到高雄'], [430, '中大到鵝鑾鼻'], [1000, '環島一圈']];
 const far = km => WAY.filter(([k]) => k <= km).at(-1);
 export function Walk({ st, up, say, rw, look, go, soc, film }) {
-  const today = C.ymd(), [day, setDay] = useState(today), [on, setOn] = useState(false), [met, setMet] = useState(null), [help, setHelp] = useState(false), [shot, setShot] = useState(false), gd = garden(st), n = st.steps[day] || 0, week = Array.from({ length: 7 }, (_, i) => C.ymd(Date.now() - (6 - i) * C.DAY)), out = !week.includes(day), { crew, all, pots: pt } = rw.crew, km = gd.steps * .0007, way = far(km);
+  const today = C.ymd(), [day, setDay] = useState(today), [on, setOn] = useState(false), [met, setMet] = useState(null), [help, setHelp] = useState(false), [shot, setShot] = useState(false), [fill, setFill] = useState(false), [cal, setCal] = useState(false), gd = garden(st), n = st.steps[day] || 0, week = Array.from({ length: 7 }, (_, i) => C.ymd(Date.now() - (6 - i) * C.DAY)), out = !week.includes(day), { crew, all, pots: pt } = rw.crew, km = gd.steps * .0007, way = far(km);
   const put = (v, d = day) => { const k = Math.min(2e5, Math.max(0, Math.round(+v || 0))); up(s => { k ? s.steps[d] = k : delete s.steps[d]; }); if (k) say(flowers(k) ? `${num(k)} 步，開了 ${flowers(k)} 朵花` : `${num(k)} 步，再走一點就會開花`); };
   const start = async () => { if (!(await allow())) return say('沒有允許動作感應，就不能自己數步'); setDay(today); setOn(true); };
-  const paste = async () => { try { const v = C.readSteps(await navigator.clipboard.readText()); v ? put(v) : say('剛剛複製的東西裡沒有步數'); } catch { say('瀏覽器不讓我讀剪貼簿，直接打數字'); } };
+  const paste = async () => { try { const t = await navigator.clipboard.readText(), x = C.readMove(t.split(/[\n，、,;；](?!\d{3})/).map((t, y) => ({ t, x: 0, y, w: 1, h: .5 })), 0), v = C.readSteps(t); if (x && Object.keys(x).length > 2) { up(s => { C.putMove(s, x.d || day, x); }); return say('活動記好了'); } v ? put(v) : say('剛剛複製的東西裡沒有步數'); } catch { say('瀏覽器不讓我讀剪貼簿，直接打數字'); } };
   const sow = r => { const s = structuredClone(st), id = plant(s, rw.crew, r); if (!id) return; up(x => { x.pots = s.pots; }); vibrate(20); sfx('plant'); };
   const pluck = q => { const s = structuredClone(st), got = pull(s, q.no, today); if (!got) return; up(x => { x.pots = s.pots; x.met = s.met; }); film('pull', { id: got.id, rare: !!q.r }, () => setMet({ ...got, fresh: 1, rare: !!q.r })); };
-  const last30 = Array.from({ length: 30 }, (_, i) => C.ymd(Date.now() - (29 - i) * C.DAY)).map(d => ({ label: `${+d.slice(8)}`, name: dayText(d), v: st.steps[d] || 0 })), back = Object.entries(st.diary).sort().reverse(), m = met && all.find(c => c.id === met.id);
-  return html`<section><div class="row between"><h2>花盆</h2><span class="seeds num"><${Seed} size=${24} rare=${0} />${pt.seeds}${pt.rainbow ? html`<${Seed} size=${28} />${pt.rainbow}` : ''}</span></div>
+  const back = Object.entries(st.diary).sort().reverse(), m = met && all.find(c => c.id === met.id);
+  return html`<section><div class="row between"><button class="daybtn" aria-expanded=${cal} onClick=${() => setCal(!cal)}><h2>${day === today ? '今天' : dayText(day)}的活動</h2><${Icon} n=${cal ? 'up' : 'down'} size=${18} /></button>${day !== today && html`<button class="link" onClick=${() => setDay(today)}>回到今天</button>`}</div>
+      <div class="days7">${(out ? [...week.slice(1), day].sort() : week).map(d => html`<button key=${d} aria-pressed=${d === day} onClick=${() => setDay(d)}><small>${'日一二三四五六'[new Date(d + 'T12:00').getDay()]}</small><${Rings} x=${C.moveAt(st, d)} aim=${C.aimOf(st)} size=${32} /><b class="num">${+d.slice(8)}</b><i class=${`m${st.diary[d]?.mood || 0}`}></i></button>`)}</div>
+      ${cal && html`<${MoveMonth} key=${day.slice(0, 7)} st=${st} day=${day} onPick=${setDay} />`}
+      <${MoveCard} st=${st} day=${day} look=${look} />
+      <div class="row wrap"><button class="btn" onClick=${() => setShot(true)}>讀健康 App 截圖</button><button class="btn alt" onClick=${() => setFill(true)}>${Object.keys(C.moveAt(st, day)).length ? '改數字' : '自己填'}</button>${navigator.clipboard?.readText && html`<button class="btn alt" onClick=${paste}>貼上</button>`}<button class="link" onClick=${() => setHelp(true)}>怎麼帶進來？</button></div>
+      ${day === today && html`<button class="btn big alt" onClick=${start}><${Icon} n="walk" size=${20} />帶小隊去散步（自己數步）</button>`}
+      <h3>${day === today ? '今天過得怎樣' : '這天過得怎樣'}</h3><${Mood} key=${day} st=${st} up=${up} day=${day} look=${look} /></section>
+    <section><div class="row between"><h2>花盆</h2><span class="seeds num"><${Seed} size=${24} rare=${0} />${pt.seeds}${pt.rainbow ? html`<${Seed} size=${28} />${pt.rainbow}` : ''}</span></div>
       <div class="pots">${Array.from({ length: pt.room }, (_, i) => { const q = pt.list[i]; return q ? html`<button key=${q.no} class=${q.ripe ? 'ripe' : ''} disabled=${!q.ripe} onClick=${() => pluck(q)}><${Pot} i=${+q.no} q=${q} />${q.ripe ? html`<b>拔起來</b>` : html`<div class="meter"><i style=${`width:${q.part * 100}%`}></i></div><small class="num">再 ${num(q.left)} 步</small>`}</button>` : html`<button key=${'e' + i} class="empty" disabled=${!pt.seeds && !pt.rainbow} onClick=${() => sow(pt.rainbow ? 1 : 0)}><${Pot} i=${i + 7} />${pt.rainbow ? html`<b>種彩虹種子</b>` : pt.seeds ? html`<b>種一顆</b>` : html`<small>沒有種子了</small>`}</button>`; })}</div>
       <p>走 ${num(SEED.grow)} 步就長好。沒走路也會長：練一天抵 ${num(SEED.train)} 步，蛋白質吃夠一天抵 ${num(SEED.food)} 步。</p>
       <details><summary>種子怎麼來、會開出誰</summary><p>一天走滿 ${num(SEED.walk)} 步一顆，有練一顆。<b>彩虹種子</b>從魔王的寶箱和松果賞來，一定是沒見過的。</p><p>會開出誰，看你吃過什麼、練過什麼、走了多遠：現在有 <b class="num">${all.filter(c => c.can).length}</b> 種可能出現，記得越多、可能的越多。遇到重複的，牠的友情會多一顆心。花盆現在 ${pt.room} 個，小隊滿 20 隻、45 隻各多一個。</p></details></section>
-    <section><div class="row between"><h2>${day === today ? '今天' : dayText(day)}</h2><label class="btn alt pickday">選日子<input type="date" max=${today} value=${day} onChange=${e => e.target.value && e.target.value <= today && setDay(e.target.value)} /></label></div>
-      <div class="days7">${(out ? [...week.slice(1), day].sort() : week).map(d => html`<button key=${d} aria-pressed=${d === day} onClick=${() => setDay(d)}><small>${'日一二三四五六'[new Date(d + 'T12:00').getDay()]}</small><b class="num">${+d.slice(8)}</b><i class=${`m${st.diary[d]?.mood || 0}`}></i><small class="num">${st.steps[d] ? `${(st.steps[d] / 1e3).toFixed(1)}k` : '－'}</small></button>`)}</div>
-      <form class="row" onSubmit=${e => { e.preventDefault(); put(new FormData(e.target).get('n')); document.activeElement?.blur(); }}><label class="grow f">走了幾步<input key=${day + n} class="num" name="n" type="number" min="0" max="200000" inputmode="numeric" placeholder="照手機的健康 App 填" defaultValue=${n || ''} /></label><button class="btn">存</button></form>
-      <div class="row wrap">${navigator.clipboard?.readText && html`<button class="btn alt" onClick=${paste}>貼上步數</button>`}${AI && html`<button class="btn alt" onClick=${() => setShot(true)}>讀健康 App 截圖</button>`}<button class="link" onClick=${() => setHelp(true)}>怎麼自動帶進來？</button></div>
-      ${day === today && html`<button class="btn big alt" onClick=${start}><${Icon} n="walk" size=${20} />帶小隊去散步（自己數步）</button>`}
-      <h3>${day === today ? '今天過得怎樣' : '這天過得怎樣'}</h3><${Mood} key=${day} st=${st} up=${up} day=${day} look=${look} /></section>
     <section><div class="row between"><h2>松鼠小隊</h2><button class="link" onClick=${() => go('dex', 'crew')}>看全部 ${crew.length}/${all.length}</button></div>${crew.length ? html`<div class="crew">${[...crew].reverse().slice(0, 12).map(c => html`<button key=${c.id} onClick=${() => setMet({ id: c.id })}><${Crew} id=${c.id} size=${74} gold=${c.hearts > 3} /><small>${c.name}</small><i class="hearts" aria-label=${`友情 ${c.hearts} 顆心`}>${'♥'.repeat(c.hearts)}<s>${'♥'.repeat(4 - c.hearts)}</s></i></button>`)}</div><p class="soft">認識之後一起走的路會變成友情，每 ${num(SEED.heart)} 步一顆心。四顆心都滿，牠會圍上金圍巾。打魔王的時候也會一起出手。</p>` : html`<p>還沒有夥伴。先在上面種一顆種子，走一走牠就長出來了。</p>`}</section>
     <section><div class="row between"><h2>走過的路</h2><span class="num soft">${num(Math.round(km * 10) / 10)} 公里</span></div><${Garden} list=${gd.list} huge=${gd.huge} /><p>${gd.n ? html`累積 <b class="num">${num(gd.steps)}</b> 步${way ? `，差不多是${way[1]}` : ''}。種了 <b class="num">${num(gd.n)}</b> 朵花，再 <b class="num">${HUGE - gd.n % HUGE}</b> 朵，路口就會開出一朵巨大花。` : '還沒有花。填今天的步數，第一朵就會開在擂台旁邊。'}</p><p class="soft">每 ${num(FLOWER)} 步開一朵，一天最多 30 朵，顏色跟著季節換。走滿 6,000 步，松果賞多一張籤。</p></section>
-    <section><${Bars} name="最近 30 天的步數" unit="步" color="var(--green)" rows=${last30} /></section>
+    <section><${MoveGraph} st=${st} /></section>
     ${back.length > 0 && html`<section><h2>日記</h2>${back.slice(0, 20).map(([d, x]) => html`<button class="item" key=${d} onClick=${() => { setDay(d); document.getElementById('page')?.scrollTo(0, 0); }}><b>${dayText(d)}</b><span class=${`mood m${x.mood}`}>${MOODS[x.mood]}</span>${x.text && html`<small>${x.text}</small>`}</button>`)}</section>`}
     ${on && html`<${Stroll} st=${st} up=${up} say=${say} look=${look} rw=${rw} onClose=${() => setOn(false)} />`}
     ${help && html`<${Link} say=${say} onClose=${() => setHelp(false)} />`}
-    ${shot && html`<${StepShot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onClose=${() => setShot(false)} />`}
+    ${shot && html`<${HealthShot} st=${st} up=${up} soc=${soc} say=${say} go=${go} day=${day} onDone=${d => { setShot(false); setDay(d); }} onClose=${() => setShot(false)} />`}${fill && html`<${MoveFill} st=${st} up=${up} say=${say} day=${day} onDone=${d => { setFill(false); setDay(d); }} onClose=${() => setFill(false)} />`}
     ${m && html`<${Mate} st=${st} rw=${rw} m=${m} fresh=${met.fresh} again=${met.again} rare=${met.rare} onClose=${() => setMet(null)} />`}`;
 }
 // 手機的健康 App 怎麼接過來。網頁讀不到健康資料，所以靠捷徑複製、截圖或自己填
 function Link({ say, onClose }) {
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)), url = `${location.origin}${location.pathname}#steps=`;
   const a = html`<h3>iPhone：做一個捷徑，按一下就帶進來</h3><ol class="how"><li>打開「捷徑」App，按右上角 ＋。</li><li>加入動作「<b>尋找健康樣本</b>」：類型選<b>步數</b>，再加一條「開始日期 是 今天」。</li><li>加入動作「<b>計算統計資料</b>」：選<b>總和</b>。</li><li>加入動作「<b>拷貝到剪貼簿</b>」。</li><li>存起來，加到主畫面，或設成輕點手機背面兩下。</li></ol><p>之後按一下捷徑，回到這裡按「貼上步數」就好。第一次執行，iPhone 會問你要不要讓捷徑讀健康資料。</p>`;
-  const b = html`<h3>Android：截圖就讀得到</h3><p>打開三星健康、Google Health 這類 App 的步數頁，截圖，回到這裡按「讀健康 App 截圖」。一週的長條圖上面有數字的話，會一次讀好幾天。只截步數那一塊，不要截到名字和其他健康資料。</p>`;
+  const b = html`<h3>Android：截圖就讀得到</h3><p>打開三星健康、Google Health 這類 App 的「每日活動」或步數頁，截圖，回到這裡按「讀健康 App 截圖」。步數、活動時間、消耗的熱量、距離會一起讀，看過再存。截圖只在這台裝置裡讀，不會上傳。</p>`;
   return html`<${Sheet} title="從健康 App 帶步數進來" onClose=${onClose}>${ios ? [a, b] : [b, a]}<h3>為什麼不能直接連</h3><p>這是網頁，不是從商店下載的 App。iPhone 的「健康」和 Android 的「健康資料同步」只開放給商店裡的 App；Google 給網站用的健康介面，要通過它的隱私和安全審查才能用。之後如果做成商店版，就能自動讀了。</p><details><summary>會做捷徑的人：也可以直接開網址</summary><p>打開 <code>${url}8421</code> 就會把今天的步數記成 8,421。這個方法會在 Safari 打開，加到主畫面的版本要登入同一個帳號才會同步過去。</p><button class="btn alt" onClick=${() => navigator.clipboard.writeText(url).then(() => say('複製好了'), () => say('複製不了，手動打一下'))}>複製網址</button></details><//>`;
 }
 // 一整片花圃，大約種了多少一眼看得出來

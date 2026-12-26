@@ -11,13 +11,14 @@ import { DEAF, Icon, listen, Sheet, Shot, Voice } from './ui.js';
 export const AI = !!(FIREBASE && RECAPTCHA);   // 有開通才顯示拍照鈕
 
 // 拍一張照片問 AI：先登入、先同意，才會選照片。job(照片) 回傳結果；children(結果, 重拍) 畫結果，空的就當沒看到
-export function Snap({ title, hint, none, job, st, up, soc, say, go, onClose, children }) {
+export function Snap({ title, hint, none, job, text, st, up, soc, say, go, onClose, children }) {   // text：不拍照，打的字直接送去問
   const [busy, setBusy] = useState(false), [got, setGot] = useState(null);
   const send = async f => { setBusy(true); try { const x = await job(f); (Array.isArray(x) ? x.length : x) ? setGot(x) : say(none); } catch (e) { say(e.say || '辨識失敗，等一下再試'); } finally { setBusy(false); } };
-  const body = !soc.user ? html`<p>拍照辨識用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
-    : !st.ai ? html`<p>照片會傳給 Google 的 AI（Gemini 免費版）辨識，App 不會存下來。</p><p><b>Google 可能用這些照片改進產品，也可能有真人看到。</b>所以不要拍到人、證件，或有姓名的文件。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
+  useEffect(() => { if (text && soc.user && st.ai) send(text); }, [text, !!soc.user, st.ai]);
+  const body = !soc.user ? html`<p>這裡用的是 Google 的 AI，要先登入。</p><button class="btn" onClick=${() => { onClose(); go('friends'); }}>去登入</button>`
+    : !st.ai ? html`<p>${text ? '你打的字' : '照片'}會傳給 Google 的 AI（Gemini 免費版）${text ? '估算' : '辨識，App 不會存下來'}。</p><p><b>Google 可能用這些內容改進產品，也可能有真人看到。</b>所以不要${text ? '寫名字或個人資料' : '拍到人、證件，或有姓名的文件'}。</p><p>Google 規定滿 18 歲才能使用。</p><button class="btn" onClick=${() => up(s => { s.ai = true; })}>我滿 18 歲，同意</button>`
     : got ? children(got, () => setGot(null))
-    : html`<p>${hint}</p><${Shot} big busy=${busy} onFile=${send} />`;
+    : html`<p>${hint}</p>${!text ? html`<${Shot} big busy=${busy} onFile=${send} />` : busy ? html`<p class="btn big wait" role="status">估算中，大約 5 到 10 秒</p>` : html`<button class="btn big" onClick=${() => send(text)}>再問一次</button>`}`;
   return html`<${Sheet} title=${title} onClose=${onClose}>${body}<//>`;
 }
 
@@ -37,11 +38,6 @@ export function Scan({ file, st, up, soc, say, go, onClose, onSave }) {
       <button class="btn alt" onClick=${here}>不上傳，在這台裝置裡讀</button><p class="soft">只認得 InBody 機器印出來的報告。第一次會下載約 7 MB 的辨識程式。</p>`}<//>`;
 }
 
-// 健康 App 的步數截圖：讀到的先給你看過再存
-export function StepShot(props) {
-  const { up, say, onClose } = props;
-  return html`<${Snap} ...${props} title="讀健康 App 截圖" hint="選步數那一頁的截圖。只留步數那一塊，不要截到名字、心率這些。" none="這張看不到步數，換一張再試" job=${S.steps}>${(rows, again) => html`<form onSubmit=${e => { e.preventDefault(); const f = new FormData(e.target); up(s => { rows.forEach((r, i) => { const n = +f.get(`n${i}`); if (n > 0) s.steps[r.d] = Math.min(2e5, Math.round(n)); }); }); say(`${rows.length} 天的步數記好了`); onClose(); }}>${rows.map((r, i) => html`<label class="f" key=${r.d}>${r.d.replaceAll('-', '/')}<input class="num" type="number" name=${`n${i}`} min="0" max="200000" inputmode="numeric" defaultValue=${r.n} /></label>`)}<button class="btn big">存起來</button><button type="button" class="btn alt" onClick=${again}>換一張</button></form>`}<//>`;
-}
 // 拍器材：認出是哪台、練哪裡，點動作看示範。open(動作)：打開示範
 export function Machine(props) {
   const { st, up, say, open } = props, gym = st.gyms[st.gym];

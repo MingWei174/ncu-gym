@@ -216,10 +216,10 @@ const ODD = {
 // 主題有 shine 的話，晚上的樹像有打燈
 export const tree = v => { const keep = tone; if (TH.shine && tone === 'night') tone = 'lamp'; try { grow(v); } finally { tone = keep; } };
 const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
-// 校園裡一直都在的房子：教學大樓（H）、宿舍（D）。2 × 2 塊地
+// 校園裡一直都在的房子：教學大樓（H，0、2、4、6 四種顏色）、宿舍（D，1）。2 × 2 塊地
 export function hall(v) {
   if (v % 2) { for (const [y, h] of [[.18, 62], [1.12, 54]]) { shade(.14, y, 1.66, .62, h); box(.14, y, 1.66, .62, 0, h, '#EDEFF5', '#FFFFFF'); L(.14, 1.8, y + .62, 0, 6, '#8FB0DC'); for (let z = 11; z < h - 6; z += 12) { for (let i = 0; i < 8; i++) wl(.22 + i * .195, .34 + i * .195, y + .62, z, z + 7); L(.16, 1.78, y + .63, z - 3, z - 1.4, '#8FB0DC', .2); for (const k of [.12, .36]) wr(y + k, y + k + .14, 1.8, z, z + 7); } box(.5, y + .16, .3, .28, h, 9, '#DDE2EC'); } return; }
-  const c = v === 2 ? '#D9A08C' : '#F1ECE6', d = v === 2 ? '#B9715C' : '#9FB6D8'; shade(.14, .16, 1.7, 1.66, 52); box(.14, .16, 1.7, .5, 0, 52, c); box(.14, .66, .5, 1.16, 0, 44, c); box(1.34, .66, .5, 1.16, 0, 44, c);
+  const [c, d] = { 0: ['#F1ECE6', '#9FB6D8'], 2: ['#D9A08C', '#B9715C'], 4: ['#E8E4CF', '#8DAE8B'], 6: ['#D8E3EE', '#6F93BF'] }[v]; shade(.14, .16, 1.7, 1.66, 52); box(.14, .16, 1.7, .5, 0, 52, c); box(.14, .66, .5, 1.16, 0, 44, c); box(1.34, .66, .5, 1.16, 0, 44, c);
   for (let z = 9; z < 46; z += 13) { for (let i = 0; i < 3; i++) wl(.72 + i * .2, .85 + i * .2, .66, z, z + 8); if (z < 38) { for (const q of [.14, 1.34]) for (const i of [.08, .28]) wl(q + i, q + i + .13, 1.82, z, z + 8); for (let i = 0; i < 5; i++) wr(.74 + i * .21, .87 + i * .21, 1.84, z, z + 8); } for (let i = 0; i < 2; i++) wr(.22 + i * .2, .34 + i * .2, 1.84, z, z + 8); } for (const q of [.14, 1.34]) L(q, q + .5, 1.82, 0, 5, d); R(.66, 1.82, 1.84, 0, 5, dark(d)); flat(.7, .74, .58, 1.02, .4, TH.lawn, .4); bush(.98, 1.2, 8); bush(1.1, .98, 5.4);
 }
 

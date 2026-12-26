@@ -105,9 +105,32 @@ test('角色：只練胸就只有胸變大，體脂不影響', () => {
   assert.ok(c.arms > c.legs + .3, 'InBody 部位發達率逐部位對應');
 });
 
-test('步數：從剪貼簿的文字、截圖讀出來的資料裡挑合理的', () => {
+test('步數：從剪貼簿的文字、AI 讀回來的資料裡挑合理的', () => {
   for (const [t, n] of [['8421', 8421], ['今天 12,345 步', 12345], ['8,421 步，5.9 公里，312 大卡', 8421], ['沒有數字', 0], ['', 0], ['1234567', 0], ['7.5', 0]]) assert.equal(C.readSteps(t), n, t);
-  const now = +new Date('2026-12-25T12:00'); assert.deepEqual(C.readDays(JSON.stringify([{ date: '2026-12-24', n: 5000 }, { date: '2026-12-25', n: 8000.4 }, { date: '2026-12-26', n: 9 }, { date: '2025-01-01', n: 9000 }, { date: '昨天', n: 1 }, { date: '2026-12-23', n: 9e9 }, null]), now), [{ d: '2026-12-25', n: 8000 }, { d: '2026-12-24', n: 5000 }]);
+  const now = +new Date('2026-12-25T12:00'); assert.deepEqual(C.readDays(JSON.stringify([{ date: '2026-12-24', steps: 5000, min: 0, km: 3.456 }, { date: '2026-12-25', steps: 8000.4, kcal: 9e9 }, { date: '2026-12-26', steps: 9 }, { date: '2025-01-01', steps: 9000 }, { date: '昨天', steps: 1 }, { date: '2026-12-23', steps: 9e9 }, null]), now), [{ d: '2026-12-25', steps: 8000 }, { d: '2026-12-24', steps: 5000, km: 3.46 }]);
+});
+
+test('健康 App 截圖：讀出來的字連同位置，配對成步數、時間、熱量、距離', () => {
+  // [字, 左, 上, 寬, 高]，都用圖的寬度當 1；從真的辨識結果抄下來的，包括讀錯的雜字
+  const now = +new Date('2026-12-26T20:30'), read = (l, tall = 2.167) => C.readMove(l.map(([t, x, y, w, h]) => ({ t, x, y, w, h })), tall, now);
+  const cards = [['20:05 C> 國', 0.05, 0.04, 0.18, 0.03], ['5G 點 70', 0.81, 0.04, 0.15, 0.033], ['《', 0.05, 0.17, 0.01, 0.024], ['每 日 活動', 0.12, 0.16, 0.22, 0.053], ['本 日', 0.46, 0.31, 0.08, 0.042], ['四', 0.63, 0.45, 0.03, 0.027], ['五', 0.77, 0.45, 0.03, 0.026], ['六', 0.92, 0.44, 0.03, 0.031], ['步 數', 0.18, 1.05, 0.07, 0.035], ['活動 時 間', 0.42, 1.05, 0.15, 0.036], ['活動 消耗 熱量', 0.67, 1.05, 0.23, 0.035], ['10,071', 0.11, 1.13, 0.21, 0.063], ['92', 0.46, 1.13, 0.07, 0.05], ['325', 0.73, 1.13, 0.11, 0.05], ['分 鐘', 0.47, 1.2, 0.06, 0.031], ['大 卡', 0.76, 1.2, 0.06, 0.031], ['/6,000', 0.17, 1.27, 0.09, 0.031], ['/90', 0.48, 1.27, 0.05, 0.031], ['/500', 0.75, 1.27, 0.07, 0.031], ['總 計 燃 燒 熱 量', 0.08, 1.37, 0.23, 0.035], ['1,614 大 卡', 0.73, 1.37, 0.19, 0.041], ['移動 距離', 0.08, 1.47, 0.15, 0.035], ['8.05 公里', 0.76, 1.47, 0.17, 0.034], ['步 數', 0.08, 1.69, 0.09, 0.042], ['活動 量 最 大 的 時 段 :11:00-12:00', 0.08, 1.79, 0.52, 0.032]];
+  assert.deepEqual(read(cards), { burn: 1614, km: 8.05, min: 92, kcal: 325, steps: 10071, goal: { steps: 6000, min: 90, kcal: 500 }, d: '' });
+  const page = [['20:05 C> 國', 0.05, 0.04, 0.18, 0.03], ['5G 點 70', 0.81, 0.04, 0.15, 0.033], ['步 數', 0.05, 0.17, 0.16, 0.079], ['總 計', 0.05, 0.33, 0.09, 0.04], ['8,421。', 0.05, 0.47, 0.34, 0.108], ['12 月 25 日 週 五', 0.05, 0.64, 0.28, 0.04], ['步行 十 跑步 距離', 0.08, 1.56, 0.31, 0.041], ['5.6 公里', 0.76, 1.56, 0.16, 0.041], ['動態 能 量', 0.08, 1.67, 0.17, 0.041], ['412 大 卡', 0.74, 1.67, 0.17, 0.042], ['運動 分 鐘 數', 0.08, 1.78, 0.22, 0.041], ['47 分 鐘', 0.77, 1.78, 0.15, 0.042]];
+  assert.deepEqual(read(page), { km: 5.6, min: 47, kcal: 412, steps: 8421, d: '2026-12-25' });
+  const list = [['20:05 > 國', 0.05, 0.04, 0.18, 0.03], ['5G 點 70', 0.81, 0.04, 0.15, 0.033], ['今天', 0.05, 0.16, 0.11, 0.053], ['步 數', 0.08, 0.43, 0.08, 0.041], ['6,238', 0.73, 0.42, 0.19, 0.069], ['距離', 0.08, 0.57, 0.09, 0.041], ['4.32 Km', 0.64, 0.56, 0.27, 0.058], ['消耗 的 熱量', 0.08, 0.72, 0.22, 0.041], ['1,987 kcal', 0.57, 0.71, 0.35, 0.073], ['活動 時 間', 0.08, 0.87, 0.17, 0.041], ['1 小 時 8 分', 0.58, 0.85, 0.34, 0.068], ['心率', 0.08, 1.01, 0.09, 0.042], ['72 bpm', 0.66, 1.0, 0.26, 0.073]];
+  assert.deepEqual(read(list), { burn: 1987, min: 68, km: 4.32, steps: 6238, d: '' }, '心率不是活動');
+  assert.equal(read([['20:05', .1, .03, .1, .03], ['沒有數字', .1, 1, .3, .04]]), null); assert.deepEqual(read([['12月30日', .1, .5, .3, .04], ['步數', .1, .8, .1, .04], ['900步', .1, .9, .2, .08]]), { steps: 900, d: '2025-12-30' }, '還沒到的日子就是去年');
+});
+
+test('每天的活動：存、改、刪，備份和同步都帶著走', () => {
+  const s = st(); C.putMove(s, '2026-12-26', { steps: '10071', min: 92, kcal: '325', burn: 1614, km: '8.05', goal: { steps: 6000, min: 60 } }); assert.deepEqual(C.moveAt(s, '2026-12-26'), { steps: 10071, min: 92, kcal: 325, burn: 1614, km: 8.05 }); assert.deepEqual(C.aimOf(s), { steps: 6000, min: 60, kcal: 500 });
+  C.putMove(s, '2026-12-26', { min: '', km: 9999 }); assert.deepEqual(C.moveAt(s, '2026-12-26'), { steps: 10071, kcal: 325, burn: 1614 }, '空的、離譜的就拿掉，沒提到的不動'); C.putMove(s, '2026-12-27', { steps: 50 }); assert.equal('2026-12-27' in s.move, false);
+  const b = C.readBackup(JSON.stringify(C.portable(s))); assert.deepEqual([b.move, b.aim, b.steps], [s.move, s.aim, s.steps]); assert.deepEqual(C.readBackup(JSON.stringify({ v: 1, sessions: [], move: { x: { min: 3 }, '2026-12-01': { min: -1, kcal: 'a' }, '2026-12-02': { km: 3 } }, aim: { min: 1e9 } })).move, { '2026-12-02': { km: 3 } });
+  const o = C.portable(s), far = structuredClone(o); far.move['2026-12-20'] = { min: 30 }; const near = structuredClone(o); near.move['2026-12-26'].min = 40; assert.deepEqual(C.merge3(o, near, far).move, { '2026-12-20': { min: 30 }, '2026-12-26': { kcal: 325, burn: 1614, min: 40 } });
+});
+
+test('等太久就放棄，不會一直卡在「辨識中」', async () => {
+  assert.equal(await C.within(Promise.resolve(3), 1), 3); await assert.rejects(C.within(new Promise(() => {}), .02, '太久了'), e => e.late === 1 && e.say === '太久了'); await assert.rejects(C.within(Promise.reject(new Error('x')), 1), /x/);
 });
 
 test('世界魔王：比有沒有來不比重量，三個階段，血量照上週的人數', () => {
@@ -313,6 +336,11 @@ test('找食物：俗名也找得到，完全一樣的排前面', async () => {
   assert.ok(F.length > 1500 && F.every(f => f.length === 7 && f.slice(3).every(x => x >= 0 && x <= 1000)));
   assert.equal(C.findFood(F, '豆漿')[0][0], '豆漿'); assert.match(C.findFood(F, '香蕉')[0][1], /香蕉/); assert.equal(C.findFood(F, '吐司')[0][0], '土司'); assert.match(C.findFood(F, '雞胸')[0].join(), /雞胸/);
   assert.deepEqual(C.findFood(F, '  '), []); assert.deepEqual(C.findFood(F, '沒有這種東西'), []);
+  // 外食一份的表：數字對得起來、名字不重複；便當、縮寫、不同寫法、帶份量都找得到，排在生的食材前面
+  const D = JSON.parse(readFileSync(new URL('../docs/dishes.json', import.meta.url))), all = [...D.map(x => [...x, 1]), ...F], top = q => C.findFood(all, q)[0][0], best = q => C.rankFood(all, q)[0]?.[0] || 0;
+  assert.ok(D.length > 380 && new Set(D.map(x => x[0])).size === D.length); for (const [name, alias, unit, k, p, f, c] of D) { assert.ok(name.length <= 14 && unit && alias.includes('|') && [k, p, f, c].every(x => x >= 0 && x < 1300), name); if (k > 60 && !/酒/.test(name)) assert.ok(Math.abs(p * 4 + f * 9 + c * 4 - k) < k * .16 + 12, name); }
+  assert.ok(C.findFood(all, '便當').every(x => /便當|餐盒/.test(x[0]) && x[7])); assert.equal(top('雞腿飯盒'), '炸雞腿便當'); assert.match(top('珍奶'), /^珍珠奶茶/); assert.match(top('珍珠奶茶半糖'), /半糖/); assert.match(top('魯肉飯'), /^滷肉飯/); assert.equal(top('控肉飯'), '焢肉飯'); assert.equal(top('鹹酥雞'), '鹽酥雞'); assert.equal(top('水餃 12 顆'), '水餃'); assert.match(top('大杯冰拿鐵'), /^拿鐵/); assert.match(top('蛋'), /蛋$/);
+  assert.ok(C.rankFood(all, '早餐').length > 40 && D.find(x => x[0] === C.findFood(all, '早餐')[0][0])[1].includes('早餐')); assert.ok(best('雞排便當加蛋') >= 45 && best('麥當勞') >= 45 && best('沒有這種東西') < 45); assert.equal(C.findFood([...all, ['滷雞腿便當', '', '3 次', 700, 30, 20, 90, 2]], '雞腿便當')[0][7], 2);
   const s = st({ food: { '2026-12-20': { items: [{ name: '御飯糰', p: 6, k: 210, code: '4710088412345' }, { name: '蛋', p: 7, k: 74 }] }, '2026-12-21': { items: [{ name: '蛋', p: 7, k: 74 }, { name: '舊的', p: 5 }] } } });
   assert.deepEqual(C.eaten(s).map(i => i.name), ['蛋', '御飯糰']); assert.equal(C.eaten(s, '4710088412345').name, '御飯糰');
 });
@@ -494,10 +522,12 @@ test('聊天：壞資料丟掉、約的時間誰能答應、一起練過要兩�
 
 test('參觀小鎮：包起來再打開一樣，別人亂塞的東西畫不出來就丟掉', async () => {
   const { pack, unpack } = await import('../docs/js/guest.js'), R = await import('../docs/js/rewards.js'), s = C.settle(st({ sessions: times(20, i => ses(-i * 2, times(5, () => set(['bench', 'squat', 'latpull'][i % 3])))), own: { camp: 900, wheel: 9800 }, steps: { '2026-12-01': 9000, '2026-11-01': 4000 }, met: { egg: '2026-12-01' } }));
-  const z = pack(s, R.rewards(s)), g = unpack(z); assert.ok(z.length < 3000, String(z.length)); assert.deepEqual(g.list.map(b => [b.part, b.lv, b.at]), C.town(s).map(b => [b.part, b.lv, b.at])); assert.deepEqual(g.decos.map(b => b.deco), ['camp']); assert.deepEqual(g.land, ['wheel']); assert.equal(g.garden.n, 13); assert.ok(!/2026-12-14|kg|60/.test(z), '沒有日期和重量');
+  const z = pack(s, R.rewards(s)), g = unpack(z); const same = l => l.map(b => `${b.at} ${b.part} ${b.lv}`).sort(); assert.ok(z.length < 1500, String(z.length)); assert.deepEqual(same(g.list), same(C.town(s))); assert.deepEqual(g.decos.map(b => b.deco), ['camp']); assert.deepEqual(g.land, ['wheel']); assert.equal(g.garden.n, 13); assert.ok(!/2026-12-14|kg|60/.test(z), '沒有日期和重量');
   // 練了好幾年、什麼都有的小鎮，也不能超過資料庫一份的上限
   const big = st({ inbody: [{ date: '2020-01-01', kg: 70, smm: 32, pbf: 18, bmr: 1600 }] }), want = C.macros(big).k, { GOODS } = await import('../docs/js/goods.js'); for (let i = 1; i < 1200; i++) big.food[C.ymd(Date.now() - i * C.DAY)] = { goal: 100, kcal: want, items: [{ name: '便當', p: 150, k: want }] }; for (const g of Object.values(GOODS)) if (g.slot !== 'theme') big.own[g.id] = 1;
-  C.settle(big); const rb = R.rewards(big), full = pack(big, { ...rb, marks: Object.keys(R.MARKS) }); assert.ok(C.town(big).length > 1400, String(C.town(big).length)); assert.ok(full.length < 30000, `包起來 ${full.length} 個字`); assert.equal(unpack(full).marks.length, 150);
-  for (const bad of ['', 'x', '{}', '[]', '{"v":2}']) assert.equal(unpack(bad), null); const w = unpack(JSON.stringify({ v: 1, list: [['chest', 1, 0], ['chest', 1, 0], ['<b>', 1, 1], ['back', 99, 2], ['legs', 1, 1e9], 5], decos: [['camp', 0], ['wheel', 5]], open: [['taipei101', 0, 0], ['taipei101', -6, -4], ['jiufen', -6, -4], ['nope', 1, 1]], bed: [['2026-12', 1e9]], crew: ['egg', 'zzz'], theme: '<x>' }));
+  C.settle(big); const rb = R.rewards(big), full = pack(big, { ...rb, marks: Object.keys(R.MARKS) }); assert.ok(C.town(big).length > 2000, String(C.town(big).length)); assert.ok(full.length < 12000, `包起來 ${full.length} 個字`); assert.equal(unpack(full).marks.length, 150); assert.deepEqual(same(unpack(full).list), same(C.town(big)), '一棟都不能少');
+  for (const bad of ['', 'x', '{}', '[]', '{"v":3}']) assert.equal(unpack(bad), null); assert.equal(unpack('{"v":2}').list.length, 0); assert.deepEqual(unpack(JSON.stringify({ v: 2, key: ['chest 2', 'back 99', '<b> 1'], lots: '# $%#"~' })).list.map(b => [b.part, b.lv, b.at]), [['chest', 2, 0], ['chest', 2, 4]]);
+  // 朋友還沒更新，傳來舊的寫法
+  const w = unpack(JSON.stringify({ v: 1, list: [['chest', 1, 0], ['chest', 1, 0], ['<b>', 1, 1], ['back', 99, 2], ['legs', 1, 1e9], 5], decos: [['camp', 0], ['wheel', 5]], open: [['taipei101', 0, 0], ['taipei101', -12, -4], ['jiufen', -12, -4], ['nope', 1, 1]], bed: [['2026-12', 1e9]], crew: ['egg', 'zzz'], theme: '<x>' }));
   assert.equal(w.list.length, 1); assert.equal(w.decos.length, 0); assert.deepEqual(w.marks, ['taipei101']); assert.equal(w.garden.n, 0); assert.deepEqual(w.crew, ['egg']); assert.equal(w.theme, '');
 });

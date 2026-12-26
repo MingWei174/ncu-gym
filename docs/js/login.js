@@ -1,10 +1,10 @@
 // 每日登入。存檔只記哪幾天打開過、那天第一次打開是幾點：st.login = { '2026-12-27': 9 }（存幾點加 1，才不會是 0）。連續幾天、拿過什麼都從這份紀錄算
 import { ymd } from './core.js';
 
-export const WEEK = [8, 10, 12, 14, 16, 20, 40], GEM = 1;   // 連續第 1 到第 7 天的金幣，第 7 天另外有鑽石；之後照這七天一直輪
+export const WEEK = [120, 130, 140, 160, 180, 200, 300], GEM = 5;   // 連續第 1 到第 7 天的金幣，一天至少夠轉一次扭蛋；第 7 天另外有鑽石；之後照這七天一直輪
 export const more = run => Math.min(2, 1 + Math.floor((run - 1) / 7) * .2);   // 每多連續一週，金幣多兩成，最多兩倍
-// 累積登入的里程碑，斷掉也不會歸零 [第幾天, 給什麼]。k3 是扭蛋代幣 3 個，其他代號跟松果賞一樣
-export const PATH = [[3, 'g3'], [7, 'k2'], [14, 'x4'], [21, 'g8'], [30, 'mornb'], [50, 'k3'], [75, 'x4'], [100, 'sunlh'], [150, 'k5'], [200, 'bdayni'], [300, 'g40'], [365, 'gmsun']];
+// 累積登入的里程碑，斷掉也不會歸零 [第幾天, 給什麼]。k5 是扭蛋代幣 5 個，其他代號跟松果賞一樣
+export const PATH = [[3, 'g10'], [7, 'k5'], [14, 'x4'], [21, 'g20'], [30, 'mornb'], [50, 'k10'], [75, 'x4'], [100, 'sunlh'], [150, 'k20'], [200, 'bdayni'], [300, 'g100'], [365, 'gmsun']];
 const gap = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
 // 商店一頁問幾百次「這件有沒有」，每次都會算到這裡，所以同一份紀錄、同一天只算一次
 const memo = new WeakMap(); export function logins(st, now = Date.now()) { const day = ymd(now), was = memo.get(st.login); if (was?.day === day) return was.out; const out = count(st, now); memo.set(st.login, { day, out }); return out; }
@@ -21,4 +21,4 @@ function count(st, now) {
   return { here, total, run: live ? run : 0, best, card: live ? card : 0, saved, again, coin, gem: gem + pay('g'), key: pay('k'), got, full: Object.entries(months).filter(([m, n]) => n === new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()).length, hour: (lo, hi) => days.filter(d => st.login[d] - 1 >= lo && st.login[d] - 1 < hi).length, days, next: PATH.find(([n]) => total < n) || null };
 }
 // 連續第幾天會拿到多少，畫那七格用的
-export const prizeOn = run => ({ coin: Math.round(WEEK[(run - 1) % 7] * more(run)), gem: run % 7 ? 0 : GEM + Math.floor((more(run) - 1) / .6) });
+export const prizeOn = run => ({ coin: Math.round(WEEK[(run - 1) % 7] * more(run)), gem: run % 7 ? 0 : Math.min(10, GEM + Math.floor((run - 1) / 7)) });   // 每多連續一週，第 7 天多 1 顆，最多 10 顆

@@ -15,15 +15,23 @@ const feat = (s, id) => R.rewards(s, NOW).feats.find(x => x.id === id);
 test('金幣：一天最多算 20 組，刪掉紀錄就扣回去', () => {
   const none = R.rewards(st(), NOW); assert.equal(none.coin, R.WAGE.start); assert.equal(none.gem, 0); assert.deepEqual(none.marks, []);
   const one = st({ sessions: [ses('2026-12-22', times(5, () => set('flym', 1, 1)))] }), many = st({ sessions: [ses('2026-12-22', times(60, () => set('flym', 1, 1)))] });
-  assert.equal(R.rewards(one, NOW).coin, 200 + 20 + 10); assert.equal(R.tally(many, NOW).coin - 200 - 20, 40 + R.WAGE.quest * C.quests(many, C.monday(NOW)).filter(q => q.done).length);
-  one.sessions = []; assert.equal(R.rewards(one, NOW).coin, 200);
+  const { start, day: once, set: each, cap, quest } = R.WAGE; assert.equal(R.rewards(one, NOW).coin, start + once + 5 * each); assert.equal(R.tally(many, NOW).coin - start - once, cap * each + quest * C.quests(many, C.monday(NOW)).filter(q => q.done).length);
+  one.sessions = []; assert.equal(R.rewards(one, NOW).coin, start);
+});
+
+// 一週練三天、每天打開、吃夠四天、走路和日記照一般的量，算四週：活動、星座、松果箱、扭蛋全部抽完要的金幣，賺得到大部分，但不會太多
+test('一個月賺多少：活動抽得完大部分，不用每天練', async () => {
+  const P = await import('../docs/js/prize.js'), U = await import('../docs/js/union.js'), T0 = +new Date('2027-02-01T00:00'), s = st({ inbody: [{ date: '2027-01-20', kg: 70, smm: 32, pbf: 20, bmr: 1600 }] }), goal = C.proteinGoal(s), want = C.macros(s).k, end = T0 + 28 * C.DAY - 36e5;
+  for (let i = 0; i < 28; i++) { const d = C.ymd(T0 + (i + .5) * C.DAY), w = i % 7; s.login[d] = 20; s.steps[d] = 6000 + w * 500; if (w % 2) s.diary[d] = { mood: 3, text: '' }; if (w < 4) s.food[d] = { goal, items: [{ name: '便當', p: goal, k: want * .9 }] }; if ([0, 2, 4].includes(w)) s.sessions.push(ses(d, times(15, j => set(['bench', 'latpull', 'squat', 'curl', 'shpress'][(j / 3 | 0) % 5], 40, 10)))); }
+  const got = R.rewards(C.settle(s), end).coin, evs = [P.RUNS.find(e => e.id === 'lion'), P.STARS.find(e => e.from <= '2027-02-01' && e.to > '2027-02-01'), P.pine(end)], cost = evs.reduce((n, e) => n + (P.size(e) - P.tickets(s, e).free) * e.price, 0) + Math.max(0, U.SIZE - U.tokens(s, end).free) * U.PRICE;
+  assert.ok(got > cost * .55 && got < cost * 1.1, `四週賺 ${got}，全部抽完還要 ${cost}`); assert.ok(R.rewards(s, end).f.login.coin >= 28 * 120);
 });
 
 test('商店：錢不夠買不了，買了會扣錢，沒買的穿不上', () => {
-  const s = st(), dear = Object.values(ITEMS).find(i => i.coin > 200).id, gem = Object.values(ITEMS).find(i => i.gem).id;
+  const s = st(), dear = Object.values(ITEMS).find(i => i.coin > R.WAGE.start).id, gem = Object.values(ITEMS).find(i => i.gem).id;
   assert.match(R.buy(s, dear), /還差 \d+ 金幣/); assert.match(R.buy(s, gem), /還差 \d+ 顆鑽石/); assert.deepEqual(s.own, {});
   R.wear(s, 'me', `${dear}.0`); assert.deepEqual(s.wear.me, {});
-  assert.equal(R.buy(s, 'wraps'), ''); assert.equal(R.rewards(s, NOW).coin, 200 - ITEMS.wraps.coin); assert.equal(R.buy(s, 'wraps'), '', '重複買不會再扣'); assert.equal(R.rewards(s, NOW).coin, 200 - ITEMS.wraps.coin);
+  assert.equal(R.buy(s, 'wraps'), ''); assert.equal(R.rewards(s, NOW).coin, R.WAGE.start - ITEMS.wraps.coin); assert.equal(R.buy(s, 'wraps'), '', '重複買不會再扣'); assert.equal(R.rewards(s, NOW).coin, R.WAGE.start - ITEMS.wraps.coin);
   R.wear(s, 'pet', 'wraps.2'); assert.equal(s.wear.pet.wrist, 'wraps.2'); R.wear(s, 'pet', 'wraps.1'); assert.equal(s.wear.pet.wrist, 'wraps.1'); R.wear(s, 'pet', 'wraps.1'); assert.equal(s.wear.pet.wrist, '');
   R.wear(s, 'me', 'sneaker.1'); assert.equal(outfit('me', s.wear.me).feet, 'sneaker.1', '免費的不用買'); assert.equal(outfit('me', { bottom: '' }).bottom, 'shorts.0'); assert.equal(R.buy(s, 'no-such'), '');
 });
@@ -66,8 +74,10 @@ test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const { DRAW } = await import('../docs/js/marks.js'), ids = Object.keys(R.MARKS), feats = R.rewards(st(), NOW).feats.map(f => f.id);
   for (const id of ids) { assert.ok(DRAW[id], `${id} 沒有畫`); assert.ok(feats.includes(id), `${id} 沒有成就`); }
   const at = Object.values(R.sites(st())); assert.equal(new Set(at.map(String)).size, ids.length); assert.ok(at.every(p => K.canSit(...p)));
-  // 中大的在校園裡，其他縣市的在校園外面；校園滿了以後，第六批的四個排在北邊校門外
-  for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]) && ids.indexOf(id) < 130, id); assert.deepEqual(['stele', 'bstop', 'ncu60', 'climb'].map(id => R.sites(st())[id].join()), ['0,-10', '2,-10', '4,-10', '6,-8']);
+  // 中大的在校園裡，其他縣市的在校園外面
+  for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]), id);
+  // 以前拖到校外的那一格，校園變大以後變成別的：搬到最近的空位，不佔中大地標的位子；其他拖過的不動
+  const moved = R.sites(st({ town: { at: {}, into: {}, spot: { taipei101: '-6,-4', jiufen: '-12,4' } } })); assert.ok(!K.canSit(-6, -4)); assert.deepEqual(moved.taipei101, [-6, -2]); assert.deepEqual(moved.jiufen, [-12, 4]); for (const [id, p] of Object.entries(K.HERE)) assert.deepEqual(moved[id], p); assert.equal(new Set(Object.values(moved).map(String)).size, ids.length);
 });
 
 test('練出來的地標、隱藏成就：部位、時段、時間各算各的，事後補記的不算時段', () => {

@@ -9,7 +9,7 @@ import { goodsOf, roleOf } from './rewards.js';
 import { drawSign, heaven, litOf, SIGNS } from './signs.js';
 import { titleOf } from './titles.js';
 import * as T from './town.js';
-import { Art, Coin, Plate, Sheet } from './ui.js';
+import { Art, Coin, Limit, Plate, Sheet } from './ui.js';
 import { ITEMS } from './wear.js';
 
 const KIND = { dog: '夥伴', pose: '專屬姿勢', land: '大型建築', bg: '會動的背景' }, kind = id => KIND[goodsOf(id).slot] || '服裝', suit = id => Object.fromEntries(SIGNS[id].gifts.slice(4).filter(g => ITEMS[g].slot !== 'face').map(g => [ITEMS[g].slot, `${g}.0`]));
@@ -33,7 +33,7 @@ function Hidden({ id, done, st, g }) {
 export const Medals = ({ st }) => { const got = mine(st), full = Object.values(SIGNS).filter(s => litOf(s.id, got).length > 7); return full.length > 0 && html`<div class="medals" role="group" aria-label=${`集滿 ${full.length} 個星座`}>${full.map(s => html`<figure key=${s.id}><${Chart} id=${s.id} lit=${s.gifts.map((_, i) => i)} w=${72} h=${72} /><figcaption>${s.name}</figcaption></figure>`)}</div>`; };
 export function StarBox({ st, up, say, rw, g, ev, film, onEnd }) {
   const { t, all, pick, picks, bar, view } = useTear({ st, up, say, rw, g, ev, film }), got = mine(st), lit = litOf(ev.id, got), torn = st.draw[ev.key] || {}, rest = pool(st, ev), cash = ev.rows.slice(5), next = STARS.filter(e => e.from >= ev.to).slice(0, 11), [open, setOpen] = useState(''), pct = n => (t.left ? `${(n / t.left * 100).toFixed(1)}%` : ''), full12 = Object.keys(SIGNS).filter(id => litOf(id, got).length > 7).length;
-  return html`<section class="fair stars" style=${`--k1:${ev.bg[1]};--k2:${ev.bg[0]};--k3:${ev.bg[2]}`}><h2>${titled(ev)}</h2><p>${ev.say}。${full(ev.from)} 到 ${full(last(ev.to))}。</p><${Count} key=${ev.key} to=${ev.to} onEnd=${onEnd} />
+  return html`<section class="fair stars" style=${`--k1:${ev.bg[1]};--k2:${ev.bg[0]};--k3:${ev.bg[2]}`}><div class="row between"><h2>${titled(ev)}</h2><${Limit} id=${ev.id} /></div><p>${ev.say}。${full(ev.from)} 到 ${full(last(ev.to))}。</p><${Count} key=${ev.key} to=${ev.to} onEnd=${onEnd} />
       <div class="sky2"><${Chart} id=${ev.id} lit=${lit} /><p><b class="num">${lit.length}</b> / 8 顆亮了</p></div>
       <div class="stubs"><p><b class="num">${t.spare}</b><small>張免費籤</small></p><p><b class="num">${t.left}</b><small>顆還沒摘</small></p><p><b class="num"><${Coin} size=${20} />${num(rw.coin)}</b><small>一顆 ${ev.price} 金幣</small></p></div>
       <div class="board night" role="group" aria-label=${`${all} 顆星，最多挑 ${MOST} 顆`}>${Array.from({ length: all }, (_, i) => i + 1).map(n => { const id = torn[n], gr = id && gradeOf(ev, id); return html`<button key=${n} disabled=${!!id} class=${id ? `out g${gr}` : ''} style=${`--d:${(n * 37) % 23 / 10}s`} aria-pressed=${picks.includes(n)} onClick=${() => pick(n)} aria-label=${id ? `${n} 號，${gradeName(gr)}，${prizeName(id)}` : `${n} 號`}><i></i>${id ? html`<b>${gr}</b>` : html`<span class="num">${n}</span>`}</button>`; })}</div>

@@ -1,8 +1,8 @@
-// InBody 報告拍照：全部在手機裡辨識，照片不會傳出去。辨識程式（Tesseract，約 7 MB）第一次用到才下載，放在自己的網站 vendor/ocr
-import { solveInbody } from './core.js';
+// InBody 報告拍照、健康 App 截圖：全部在手機裡辨識，照片不會傳出去。辨識程式（Tesseract，約 6 MB）第一次用到才下載，放在自己的網站 vendor/ocr
+import { readMove, RINGS, solveInbody, within } from './core.js';
 
 const BASE = new URL('../vendor/ocr/', import.meta.url).href;
-const load = () => import(`${BASE}tesseract.esm.min.js`).then(m => m.default.createWorker('eng', 1, { workerPath: `${BASE}worker.min.js`, corePath: `${BASE}tesseract-core-simd-lstm.wasm.js`, langPath: BASE.slice(0, -1), gzip: true, workerBlobURL: false, cacheMethod: 'none' }));
+const load = (lang = 'eng') => import(`${BASE}tesseract.esm.min.js`).then(m => m.default.createWorker(lang, 1, { workerPath: `${BASE}worker.min.js`, corePath: `${BASE}tesseract-core-simd-lstm.wasm.js`, langPath: BASE.slice(0, -1), gzip: true, workerBlobURL: false, cacheMethod: 'none' }));
 
 // 把照片整理成白底黑字：縮到好讀的大小、除掉陰影、擦掉長條和格線（黏在數字旁邊會害它讀錯）
 async function clean(file) {
@@ -28,4 +28,22 @@ export async function readReport(file) {
   const cv = await clean(file), w = await load(), out = [];
   try { for (const mode of ['11', '6']) { await w.setParameters({ tessedit_pageseg_mode: mode }); const { data } = await w.recognize(cv, {}, { text: true, blocks: true }); out.push({ text: data.text, words: (data.blocks || []).flatMap(b => b.paragraphs).flatMap(q => q.lines).flatMap(l => l.words).map(({ text: t, bbox: b }) => ({ t, x: (b.x0 + b.x1) / 2 / cv.height, y: (b.y0 + b.y1) / 2 / cv.height })) }); } } finally { w.terminate(); }   // 很吃記憶體，讀完就關掉
   return solveInbody(out);
+}
+
+// 健康 App 的截圖：字很清楚，不用整理，縮放到差不多 1,080 寬就讀得到。中間隔很開的字拆成兩段，並排的三個數字才不會黏在一起
+export async function readHealth(file) {
+  const img = await createImageBitmap(file).catch(() => { throw Object.assign(new Error('img'), { say: '這個檔案打不開，換一張圖' }); }), k = Math.min(3, 1080 / img.width), cv = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) }), x = cv.getContext('2d'), W = cv.width;
+  x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, cv.width, cv.height); img.close?.();
+  const run = async () => {
+    const w = await load('chi_tra'); let out = null;
+    try {
+      for (const mode of ['11', '6']) {   // 先當成散開的字讀；三個圈沒讀齊，再當成一整塊讀一次，補上缺的
+        await w.setParameters({ tessedit_pageseg_mode: mode }); const { data } = await w.recognize(cv, {}, { text: true, blocks: true }), lines = [];
+        for (const l of (data.blocks || []).flatMap(b => b.paragraphs).flatMap(q => q.lines)) { let now = null; for (const { text: t, bbox: b } of l.words) { if (now && b.x0 - now.x1 < (b.y1 - b.y0) * 1.1) { now.t += t; now.x1 = Math.max(now.x1, b.x1); now.y0 = Math.min(now.y0, b.y0); now.y1 = Math.max(now.y1, b.y1); } else lines.push(now = { t, ...b }); } }
+        const r = readMove(lines.map(({ t, x0, y0, x1, y1 }) => ({ t, x: x0 / W, y: y0 / W, w: (x1 - x0) / W, h: (y1 - y0) / W })), cv.height / W); out = r && out ? { ...r, ...out, d: out.d || r.d } : out || r; if (out && RINGS.every(k => out[k])) break;
+      }
+    } finally { w.terminate(); }   // 很吃記憶體，讀完就關掉
+    return out;
+  };
+  return within(run(), 60, '讀太久了，網路可能太慢。先自己填，或等一下再試');
 }

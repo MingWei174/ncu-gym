@@ -13,9 +13,10 @@ import { BOX, boxAt, cleared, gotten, rounds } from './union.js';
 import { breed, ITEMS, outfit } from './wear.js';
 
 // 一天最多算 20 組，免得為了金幣硬練。step、link：連打的魔王每打掉三分之一、打倒一隻（phase、boss 是以前一週一隻的時候）；steps：每 1,000 步，一天最多算 10,000 步
-export const RATE = 50;   // 1 顆鑽石換幾個金幣。同一級的東西大約 1 比 90，換的時候打折，鑽石才留得住
-export const WAGE = { start: 200, set: 2, cap: 20, day: 20, protein: 20, kcal: 10, quest: 30, phase: 20, boss: 80, step: 10, link: 30, team: 100, steps: 1, diary: 5, visit: 10, pair: 60 };
-export const BONUS = { boss: 1, team: 2 };   // 每贏一次給幾顆鑽石
+export const RATE = 60;   // 1 顆鑽石換幾個金幣。同一級的東西大約 1 比 90，換的時候打折，鑽石才留得住；再高的話，買完一整箱每月松果箱就會倒賺
+// 全部從紀錄重算，所以調高以後，以前練的也照新的給。一週練三天、大概照著做，一個月約 15,000 金幣，活動抽得完大部分（test/rewards.test.mjs 有算給你看）
+export const WAGE = { start: 500, set: 5, cap: 20, day: 80, protein: 60, kcal: 40, quest: 120, phase: 60, boss: 240, step: 30, link: 100, team: 300, steps: 8, diary: 20, visit: 30, pair: 150 };
+export const BONUS = { boss: 2, team: 5 };   // 每贏一次給幾顆鑽石
 
 // 地標：名稱、在哪裡、介紹、果果說的話。放在哪一格由 campus.js 照方位排
 export const MARKS = {
@@ -177,17 +178,19 @@ export const MARKS = {
 export const REGIONS = { 中大: [['中央大學', '玉山國家公園'], 10, 13, 15, 20], 北部: [['基隆', '台北', '新北', '桃園', '新竹', '宜蘭'], 10, 14, 26, 35], 中部: [['苗栗', '台中', '彰化', '南投', '雲林'], 8, 10, 19, 25], 南部: [['嘉義', '台南', '高雄', '屏東'], 8, 11, 21, 27], 東部: [['花蓮', '台東'], 6, 6, 10, 12], 離島: [['澎湖', '金門', '馬祖'], 6, 9, 11] };
 export const inRegion = r => Object.keys(MARKS).filter(id => REGIONS[r][0].includes(MARKS[id][1]));
 // ---------- 地標和大型建築放在哪 ----------
-const HOMES = homes(Object.entries(MARKS).map(([id, m]) => [id, m[1]]));
-// 每一座現在在哪個街廓。拖過的記在 town.spot，其他照 MARKS 原本的位置；都沒有的放到最近的空位
+const HOMES = homes(Object.entries(MARKS).map(([id, m]) => [id, m[1]])), HELD = new Set(Object.values(HERE).map(String));   // HELD：校園裡留給中大地標的位子
+// 每一座現在在哪個街廓。拖過的記在 town.spot，其他照 MARKS 原本的位置；都沒有的放到最近的空位。拖過的那一格後來變成別的（校園變大），就搬到離那裡最近的空位
 export function sites(st) {
   const { spot } = st.town, used = new Set(), out = {}, all = [...Object.keys(MARKS), ...lands(st)], put = (id, s) => { if (!s || out[id] || used.has(s) || !canSit(...s.split(',').map(Number))) return; used.add(s); out[id] = s; };
-  for (const id of all) put(id, spot[id]); for (const id in MARKS) put(id, HOMES[id].join()); for (const id of all) put(id, BLOCKS.map(b => b.join()).find(s => !used.has(s)));
+  for (const id of all) put(id, spot[id]);
+  for (const id of all) if (spot[id] && !out[id]) { const [i, j] = spot[id].split(',').map(Number), gap = b => Math.hypot(b[0] - i, b[1] - j); put(id, BLOCKS.filter(b => !used.has(b.join()) && !HELD.has(b.join())).reduce((a, b) => (gap(b) < gap(a) ? b : a)).join()); }
+  for (const id in MARKS) put(id, HOMES[id].join()); for (const id of all) put(id, BLOCKS.map(b => b.join()).find(s => !used.has(s)));
   return Object.fromEntries(Object.entries(out).map(([id, s]) => [id, s.split(',').map(Number)]));
 }
 // 搬到 to（'i,j'）。那裡已經有別座，就兩座交換
 export function moveSite(st, id, to) { const at = sites(st), from = at[id]?.join(), other = Object.keys(at).find(k => at[k].join() === to); if (!from || from === to || !canSit(...to.split(',').map(Number))) return; st.town.spot[id] = to; if (other) st.town.spot[other] = from; }
 // 新的大型建築放到離重訓室最近的空位，先佔還沒解鎖的地標的位子；中大的地標都有固定的地方，留給它們
-export function seat(st, id) { const at = sites(st), r = rewards(st), open = new Set([...r.marks, ...r.soon.map(x => x[0]), ...lands(st)].filter(x => x !== id)), kept = new Set(Object.values(HERE).map(String)), to = BLOCKS.find(b => !kept.has(b.join()) && !Object.keys(at).some(k => at[k].join() === b.join() && open.has(k))); if (to) moveSite(st, id, to.join()); }
+export function seat(st, id) { const at = sites(st), r = rewards(st), open = new Set([...r.marks, ...r.soon.map(x => x[0]), ...lands(st)].filter(x => x !== id)), to = BLOCKS.find(b => !HELD.has(b.join()) && !Object.keys(at).some(k => at[k].join() === b.join() && open.has(k))); if (to) moveSite(st, id, to.join()); }
 // 環島：累積練幾天到下一站
 const STOPS = [['taipei101', 3], ['jiufen', 6], ['lanyang', 10], ['taroko', 15], ['sanxian', 20], ['eluanbi', 26], ['tiger', 32], ['chihkan', 40], ['alishan', 48], ['sunmoon', 56], ['gaomei', 66], ['longteng', 76], ['hsinchu', 88], ['penghu', 100], ['kinmen', 120]];
 

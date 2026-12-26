@@ -2,7 +2,7 @@
 // 朋友看得到的只有 core.js 的 card() 和 live()；整份紀錄登入後才會上傳，而且只有自己讀得到。
 import { FIREBASE, RECAPTCHA } from './config.js';
 import { SYSTEM } from './coach.js';
-import { card, live, readBody, readCard, readChat, readDays, readLabel, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish, ymd } from './core.js';
+import { card, live, readBody, readCard, readChat, readDays, readLabel, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish, within, ymd } from './core.js';
 import { EQUIP, LIST, MIX, MUSCLES } from './data.js';
 
 // 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
@@ -117,9 +117,10 @@ export async function erase(weeks) {
 
 // ---------- AI：Firebase AI Logic 的免費 Gemini。看照片（食物、菜單、器材、課表）、讀句子、跟阿鐵聊天 ----------
 // 免費額度是整個專案一起用，每個模型分開算：輕量的一天大約 500 次，聰明的大約 20 次。其中一個用完、太忙或停用，就換另一個。
+// 有時候會一直沒有回音，30 秒還沒回也換另一個。
 // 兩個都停用時，到 firebase.google.com/docs/ai-logic/models 挑寫著 billing not required 的
 const LITE = 'gemini-3.5-flash-lite', SMART = 'gemini-4-hydrogen';
-const either = async (job, a, b) => { try { return await job(a); } catch (e) { if (![404, 429, 503].includes(e.customErrorData?.status)) throw e; return job(b); } };
+const either = async (job, a, b) => { try { return await within(job(a), 30); } catch (e) { if (!e.late && ![404, 429, 503].includes(e.customErrorData?.status)) throw e; return within(job(b), 40); } };
 const MEAL = '這是一餐的照片。列出看得到的每樣食物，用台灣習慣的中文名稱，估計可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。如果拍的是包裝上的營養標示，就只回一項，數字照標示的每份填，不要自己估。照片裡沒有食物就回傳空陣列。';
 const gate = () => eye ||= load().then(() => get('ai', 'app-check')).then(([a, c]) => {
   c.initializeAppCheck(F.app, { provider: new c.ReCaptchaEnterpriseProvider(RECAPTCHA), isTokenAutoRefreshEnabled: true });
@@ -135,24 +136,26 @@ async function small(file, px, top) {   // top：上面裁掉幾成
 }
 const WHY = { 401: '登入過期了，到「好友」重新登入', 403: 'App Check 沒過：檢查 reCAPTCHA 金鑰的網域，還有 App Check 有沒有註冊這個 App', 404: 'AI 模型停用了，要換 social.js 裡的 LITE 和 SMART', 429: '免費額度用完了。等一分鐘再試，還是不行就要等下午四點重新計算', 503: 'Google 那邊太忙，等一下再試' };
 // 看照片：px 是最長邊縮到多大；read：回來的一律再檢查一次
-const see = async (file, px, prompt, shape, read, top = 0) => {
+const see = async (file, px, prompt, shape, read, { top = 0, quick } = {}) => {   // quick：字很清楚的截圖，先用輕量的那個，快很多
   const data = await small(file, px, top);
-  try { return read((await either(async m => (await lens(m, shape)).generateContent([prompt, { inlineData: { data, mimeType: 'image/jpeg' } }]), SMART, LITE)).response.text()); }
+  try { return read((await either(async m => (await lens(m, shape)).generateContent([prompt, { inlineData: { data, mimeType: 'image/jpeg' } }]), ...(quick ? [LITE, SMART] : [SMART, LITE]))).response.text()); }
   catch (e) { throw why(e, e instanceof SyntaxError ? 'AI 回的內容看不懂，再拍一次' : '辨識失敗，等一下再試'); }
 };
 const names = o => Object.entries(o).map(([k, v]) => `${k}=${v.name || v}`).join('、'), MOVES = () => LIST.filter(e => e.pat || e.equip).map(e => `${e.id}=${e.name}`).join('、');
 export const photo = file => see(file, 1024, MEAL, ({ t, n, rows }) => rows({ name: t, grams: n, kcal: n, protein: n, fat: n, carbs: n }), readMeal);
 export const label = file => see(file, 1600, '這是食品包裝上的營養標示。照標示上的字讀，不要估。size 是「每一份量」幾公克或毫升，count 是「本包裝含」幾份。kcal 熱量（大卡，只寫千焦就除以 4.184）、protein 蛋白質、fat 總脂肪、carbs 總碳水化合物（公克），都讀「每份」那一欄；標示只有「每 100 公克（毫升）」時就讀那一欄，size 填 100、count 填 1。name 是包裝上看得到的品名，看不到就留空。不是營養標示就全部填 0。', ({ t, n, row }) => row({ name: t, size: n, count: n, kcal: n, protein: n, fat: n, carbs: n }), readLabel);
-export const steps = file => see(file, 1280, `這是手機健康 App 的步數截圖。今天是 ${ymd()}。每一天一列：date 是 YYYY-MM-DD，只看得到星期幾或「昨天」就自己換算；n 是那天的步數。只有一個數字、沒有日期，就當成今天。平均值、目標、距離、卡路里都不是步數，不要列。看不到步數就回傳空陣列。`, ({ t, n, rows }) => rows({ date: t, n }), readDays);
+export const steps = file => see(file, 1280, `這是手機健康 App 的截圖。今天是 ${ymd()}。每一天一列：date 是 YYYY-MM-DD，只看得到星期幾或「昨天」就自己換算，沒有日期就當成今天。steps 步數；min 活動或運動時間（換算成分鐘）；kcal 活動或動態消耗的熱量（大卡）；burn 整天總消耗的熱量；km 移動距離（公里）。看不到的填 0，不要猜。目標、平均值、心率、體重都不要列。都看不到就回傳空陣列。`, ({ t, n, rows }) => rows({ date: t, steps: n, min: n, kcal: n, burn: n, km: n }), readDays, { quick: 1 });
 export const machine = file => see(file, 1024, `這是健身房裡的一台器材或訓練用品。equip 從器材清單選最像的一台填代號，都不像就填空字串。moves 從動作清單挑這台能做的，填代號，最多 6 個。part 填主要練的部位代號。name 用台灣健身房常講的中文名稱。照片裡沒有器材就全部留空。\n器材：${names(EQUIP)}\n動作：${MOVES()}\n部位：${names(MUSCLES)}`, ({ t, row, list }) => row({ name: t, equip: t, moves: list, part: t }), readMachine);
 export const menu = file => see(file, 1600, '這是餐廳或攤販的菜單。列出看得到、可以當一餐主食或主菜的品項，最多 30 個，飲料和甜點不用。name 照菜單上的字，price 是價錢（看不到就填 0），再用台灣一般份量估計一份的熱量（大卡）和蛋白質（公克）。不是菜單就回傳空陣列。', ({ t, n, rows }) => rows({ name: t, price: n, kcal: n, protein: n }), readMenu);
-export const body = (file, top) => see(file, 1600, '這是身體數值的紀錄，可能是 InBody 報告，也可能是手寫的表格。一次測量一列；同一張有前測和後測，就分成兩列，最多 4 列。看不清楚或沒寫的填 0，不要猜，也不要用別的數字推算。date 是測量日期，寫「月-日」，紙上有年份才寫「年-月-日」；weight 體重（公斤）；fat 體脂肪率（%）；bmr 基礎代謝率（大卡）；muscle 骨骼肌重（公斤）；rate 骨骼肌率（紙上寫 % 的填這裡，muscle 就填 0）；waist 腰圍、hip 臀圍（公分）；armL、armR 左手和右手彎曲時的手臂圍，沒分彎曲就填寫的那個；thighL、thighR 左腿和右腿的大腿圍。姓名、系級、學號、性別、年齡都不要回。不是身體數值的紀錄就回傳空陣列。', ({ t, n, rows }) => rows({ date: t, weight: n, fat: n, bmr: n, muscle: n, rate: n, waist: n, hip: n, armL: n, armR: n, thighL: n, thighR: n }), readBody, top);
+export const body = (file, top) => see(file, 1600, '這是身體數值的紀錄，可能是 InBody 報告，也可能是手寫的表格。一次測量一列；同一張有前測和後測，就分成兩列，最多 4 列。看不清楚或沒寫的填 0，不要猜，也不要用別的數字推算。date 是測量日期，寫「月-日」，紙上有年份才寫「年-月-日」；weight 體重（公斤）；fat 體脂肪率（%）；bmr 基礎代謝率（大卡）；muscle 骨骼肌重（公斤）；rate 骨骼肌率（紙上寫 % 的填這裡，muscle 就填 0）；waist 腰圍、hip 臀圍（公分）；armL、armR 左手和右手彎曲時的手臂圍，沒分彎曲就填寫的那個；thighL、thighR 左腿和右腿的大腿圍。姓名、系級、學號、性別、年齡都不要回。不是身體數值的紀錄就回傳空陣列。', ({ t, n, rows }) => rows({ date: t, weight: n, fat: n, bmr: n, muscle: n, rate: n, waist: n, hip: n, armL: n, armR: n, thighL: n, thighR: n }), readBody, { top });
 export const timetable = file => see(file, 1600, '這是大學的課表。一天一行，列出有課的節次，格式是星期的國字加節次代號，例如「一234」「三56」。節次代號只有 1 2 3 4 Z 5 6 7 8 9 A B C，對應 8 點到 20 點每小時一節，Z 是 12 點，5 是 13 點，A 是 18 點。課名、老師、姓名、學號都不要回。不是課表就回傳空陣列。', ({ list }) => list, readTable);
 // 看句子：手機裡的規則讀不懂時才問
 const parse = async (text, prompt, shape, read) => { try { return read((await either(async m => (await lens(m, shape)).generateContent(`${prompt}\n\n句子：${text.slice(0, 400)}`), LITE, SMART)).response.text()); } catch (e) { throw why(e, '現在連不上 AI，換個說法試試'); } };
 export const askLog = text => parse(text, `把這句話裡做過的重訓和有氧整理出來。id 從清單選最接近的動作代號，清單沒有的就略過。kg 是重量（啞鈴填單支，沒講填 0），reps 是一組幾下（有氧填分鐘、棒式填秒數），sets 是幾組。沒有講次數的略過，不要自己編。\n動作：${MOVES()}`, ({ t, n, rows }) => rows({ id: t, kg: n, reps: n, sets: n }), readLog);
+// 找不到的食物請 AI 估一份
+export const askFood = text => parse(text, '使用者說他吃了這些東西。一樣一列，名稱用台灣習慣的說法；份量照他說的，沒說就抓台灣常見的一份（便當含飯和配菜算一樣）。估可食部分的公克數，以及這個份量的熱量（大卡）、蛋白質、脂肪、碳水化合物（公克）。不是食物就回傳空陣列。', ({ t, n, rows }) => rows({ name: t, grams: n, kcal: n, protein: n, fat: n, carbs: n }), readMeal);
 export const askWish = text => parse(text, `使用者想臨時改今天的訓練。從這句話整理條件，沒講到的就留空或填 0，不要自己加。minutes 是有幾分鐘；only 是只能用的器材代號；avoid 是不能用的器材代號；off 是今天不練的部位代號；mix 是想練哪一份的代號。\n器材：${names(EQUIP)}\n部位：${names(MUSCLES)}\n課表：${names(MIX)}`, ({ t, n, row, list }) => row({ minutes: n, only: list, avoid: list, off: list, mix: t }), readWish);
-const why = (e, say) => stop(e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (navigator.onLine ? say : '現在沒有網路'));
+const why = (e, say) => stop(e.late ? 'AI 太久沒有回，等一下再試' : e.code === 'api-not-enabled' ? 'Firebase 還沒開啟 AI Logic' : WHY[e.customErrorData?.status] || (navigator.onLine ? say : '現在沒有網路'));
 // 聊天：past 是前幾句，facts 是使用者的近況，notes 是跟問題有關的觀念。這次的問題放最後
 export async function chat(q, past, facts, notes, name) {
   try {

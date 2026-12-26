@@ -3,7 +3,7 @@ import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm
 import * as C from './core.js';
 import { FOODS } from './data.js';
 import { AI, Snap } from './quick.js';
-import { label, menu, photo } from './social.js';
+import { askFood, label, menu, photo } from './social.js';
 import { dayText, num, Pager, short } from './log.js';
 import { chart, KIND } from './stats.js';
 import { Bars, Cam, Icon, Sheet, Step, vibrate } from './ui.js';
@@ -11,17 +11,21 @@ import { Bars, Cam, Icon, Sheet, Step, vibrate } from './ui.js';
 const one = x => Math.round(x * 10) / 10;
 const brief = i => `${i.k == null ? '' : `${Math.round(i.k)} 大卡，`}蛋白質 ${one(i.p)} g`;
 let table;
-const foods = () => table ||= fetch('foods.json').then(r => { if (!r.ok) throw r; return r.json(); }).catch(e => { table = null; throw e; });
+// 外食的一份（dishes.json）放前面，後面是每 100 克的食材（foods.json）
+const foods = () => table ||= Promise.all(['dishes.json', 'foods.json'].map(u => fetch(u).then(r => { if (!r.ok) throw r; return r.json(); }))).then(([a, b]) => [...a.map(x => [...x, 1]), ...b]).catch(e => { table = null; throw e; });
+const SORTS = ['便當', '早餐', '麵', '小吃', '超商', '速食', '火鍋', '飲料', '健身', '甜點', '水果'];
 const NUTRI = [['k', '熱量 大卡', 3000], ['p', '蛋白質 g', 200], ['f', '脂肪 g', 200], ['c', '碳水 g', 500]];
 
-// 選好食物之後，吃了幾克
+// 選好食物之後，吃了多少。食材用公克；外食照份量寫的單位：「一碗 200 g」用碗、「十顆」就一顆一顆調
+const COUNT = { 一: 1, 兩: 2, 三: 3, 四: 4, 六: 6, 八: 8, 十: 10 }, UNIT = '份顆個塊片條樣支貫碗杯盤包瓶罐根捲球鍋套排', sizeOf = name => name?.match(RegExp(` ([\\d.]+) ?(g|[${UNIT}])$`));
 function Amount({ food, onAdd, onClose }) {
-  const [g, setG] = useState(100), [k, p, f, c] = food.per.map(x => one(x * g / 100));
+  const { unit } = food, [, num1 = 1, u = unit ? '份' : 'g'] = unit?.match(RegExp(`^(\\d+|[一兩三四六八十]) ?[大小]?([${UNIT}])`)) || [], full = unit ? COUNT[num1] || +num1 : 100, min = unit && full === 1 ? .5 : 1;
+  const [n, setN] = useState(full), [k, p, f, c] = food.per.map(x => one(x * n / full)), say = x => (x === .5 ? `半${u}` : `${x} ${u}`);
   return html`<${Sheet} title=${food.name} onClose=${onClose}>${food.note && html`<p class="soft">${food.note}</p>`}
-    <${Step} label="公克" value=${g} onChange=${setG} step=${10} min=${1} max=${2000} />
-    <div class="chips">${[50, 100, 150, 200, 300].map(n => html`<button class="chip" aria-pressed=${g === n} onClick=${() => setG(n)}>${n} g</button>`)}</div>
+    <${Step} label=${unit ? u : '公克'} value=${n} onChange=${setN} step=${unit ? min : 10} min=${min} max=${unit ? full === 1 ? 10 : 60 : 2000} />
+    <div class="chips">${(unit ? [.5, 1, 1.5, 2, 3].map(r => (full === 1 ? r : Math.round(full * r))) : [50, 100, 150, 200, 300]).map(x => html`<button class="chip" aria-pressed=${n === x} onClick=${() => setN(x)}>${say(x)}</button>`)}</div>
     <p class="num"><b>${Math.round(k)} 大卡</b>，蛋白質 ${p} g、脂肪 ${f} g、碳水 ${c} g</p>
-    <button class="btn big" onClick=${() => onAdd({ name: `${food.name} ${g}g`.slice(0, 24), k: Math.round(k), p, f, c, ...(food.code && { code: food.code }) })}>加入</button><//>`;
+    <button class="btn big" onClick=${() => onAdd({ name: `${food.name}${!unit ? ` ${n}g` : n === 1 && full === 1 ? '' : ` ${n} ${u}`}`.slice(0, 24), k: Math.round(k), p, f, c, ...(food.code && { code: food.code }) })}>加入</button><//>`;
 }
 
 // 照包裝上的標示填。有條碼就一起記，下次掃得到；init 是 AI 讀到的一份的量，吃幾份在這裡乘
@@ -60,12 +64,12 @@ function Scan({ onCode, onClose }) {
     <form class="row" onSubmit=${typed}><input class="in grow num" name="c" required inputmode="numeric" pattern="[0-9 ]{8,16}" placeholder="或輸入條碼數字" aria-label="條碼數字" /><button class="btn alt">查</button></form><//>`;
 }
 
-// 拍食物：一樣一樣列出來，看過再加
+// 拍食物、打字請 AI 估（text）：一樣一樣列出來，看過再加
 function Shot(props) {
-  const [off, setOff] = useState([]);
-  return html`<${Snap} ...${props} title="拍照算熱量" hint="整盤都拍進去，旁邊放筷子或湯匙，份量會比較準。" none="照片裡沒看到食物，再拍一次" job=${photo}>${got => { const items = got.filter(x => !off.includes(x)); return html`
+  const [off, setOff] = useState([]), way = props.text ? { title: '讓 AI 估', hint: `「${props.text}」`, none: '看不懂這是什麼食物，寫清楚一點再試', job: askFood } : { title: '拍照算熱量', hint: '整盤都拍進去，旁邊放筷子或湯匙，份量會比較準。', none: '照片裡沒看到食物，再拍一次', job: photo };
+  return html`<${Snap} ...${props} ...${way}>${got => { const items = got.filter(x => !off.includes(x)); return html`
       <div>${items.map(x => html`<div class="item" style="cursor:default"><b>${x.name}${x.g ? ` ${Math.round(x.g)}g` : ''}</b><button class="link" style="padding:0" onClick=${() => setOff([...off, x])}>刪掉</button><small>${brief(x)}、脂肪 ${x.f} g、碳水 ${x.c} g</small></div>`)}</div>
-      <p class="note">AI 用看的估，份量可能差很多。看起來不對就刪掉，改用搜尋。</p><button class="btn big" disabled=${!items.length} onClick=${() => props.onAdd(...items.map(({ g, name, ...x }) => ({ name: `${name}${g ? ` ${Math.round(g)}g` : ''}`, ...x })))}>加入 ${items.length} 樣，共 ${C.intake(items).k} 大卡</button>`; }}<//>`;
+      <p class="note">${props.text ? 'AI 照台灣一般的份量估，店家不同會差很多。' : 'AI 用看的估，份量可能差很多。看起來不對就刪掉，改用搜尋。'}</p><button class="btn big" disabled=${!items.length} onClick=${() => props.onAdd(...items.map(({ g, name, ...x }) => ({ name: `${name}${g ? ` ${Math.round(g)}g` : ''}`, ...x })))}>加入 ${items.length} 樣，共 ${C.intake(items).k} 大卡</button>`; }}<//>`;
 }
 // 拍菜單：照今天還差多少蛋白質排，夠的排前面
 function Menu(props) {
@@ -77,8 +81,8 @@ function Menu(props) {
 
 // 改一樣吃過的東西：名字、每個數字、換到哪一天。名字後面有公克的，改公克數其他會照比例算
 function Edit({ st, up, say, day, at, onClose }) {
-  const was = st.food[day]?.items[at], [v, setV] = useState(() => ({ ...was })), [d, setD] = useState(day), g = +(v.name?.match(/ (\d+)g$/)?.[1] || 0); if (!was) return null;
-  const scale = r => { const n = { ...v }; for (const k of ['k', 'p', 'f', 'c']) if (n[k] != null && n[k] !== '') n[k] = k === 'k' ? Math.round(n[k] * r) : one(n[k] * r); if (g) n.name = n.name.replace(/ \d+g$/, ` ${Math.round(g * r)}g`); setV(n); };
+  const was = st.food[day]?.items[at], [v, setV] = useState(() => ({ ...was })), [d, setD] = useState(day), [, g, u] = sizeOf(v.name) || []; if (!was) return null;
+  const scale = r => { const n = { ...v }; for (const k of ['k', 'p', 'f', 'c']) if (n[k] != null && n[k] !== '') n[k] = k === 'k' ? Math.round(n[k] * r) : one(n[k] * r); if (g) n.name = n.name.slice(0, n.name.lastIndexOf(' ', n.name.length - u.length - 2)) + (u === 'g' ? ` ${Math.round(g * r)}g` : ` ${one(g * r)} ${u}`); setV(n); };
   const save = q => {
     q.preventDefault(); const x = { ...was, name: v.name.trim().slice(0, 24) || was.name, p: +v.p || 0 }; for (const k of ['k', 'f', 'c']) v[k] === '' || v[k] == null ? delete x[k] : x[k] = +v[k];
     up(s => { C.fixFood(s, day, at, x, d); }); vibrate(20); say(d === day ? `改好了：${x.name}` : `換到 ${short(d)} 了`); onClose();
@@ -86,7 +90,7 @@ function Edit({ st, up, say, day, at, onClose }) {
   const drop = () => { up(s => { C.fixFood(s, day, at, null); }); say(`刪掉${was.name}了`); onClose(); }, again = () => { up(s => { C.eat(s, C.ymd(), was); }); say(`今天也加了${was.name}`); onClose(); };
   return html`<${Sheet} title="改這一樣" onClose=${onClose}><form class="grid2" onSubmit=${save}><label class="f full">名稱<input maxlength="24" value=${v.name} onInput=${q => setV({ ...v, name: q.target.value })} autocomplete="off" /></label>
       ${NUTRI.map(([k, t, hi]) => html`<label class="f">${t}<input type="number" min="0" max=${hi} step="0.1" inputmode="decimal" required=${k === 'p'} value=${v[k] ?? ''} placeholder="沒填" onInput=${q => setV({ ...v, [k]: q.target.value })} /></label>`)}
-      <div class="full"><small>${g ? `份量：${g} 克` : '份量'}</small><div class="chips">${[[.5, '一半'], [.75, '¾'], [1.5, '1.5 倍'], [2, '兩份']].map(([r, t]) => html`<button type="button" class="chip" onClick=${() => scale(r)}>${t}</button>`)}</div></div>
+      <div class="full"><small>${g ? `份量：${g} ${u === 'g' ? '克' : u}` : '份量'}</small><div class="chips">${[[.5, '一半'], [.75, '¾'], [1.5, '1.5 倍'], [2, '兩份']].map(([r, t]) => html`<button type="button" class="chip" onClick=${() => scale(r)}>${t}</button>`)}</div></div>
       <label class="f full">哪一天吃的<input type="date" max=${C.ymd()} value=${d} onChange=${q => q.target.value && q.target.value <= C.ymd() && setD(q.target.value)} /></label><button class="btn big full">存起來</button></form>
     <div class="row between wrap">${day !== C.ymd() ? html`<button class="btn alt" onClick=${again}>今天也吃了</button>` : html`<span></span>`}<button class="btn warn" onClick=${drop}>刪掉這一樣</button></div><//>`;
 }
@@ -112,7 +116,9 @@ export function Food({ st, up, say, soc, go }) {
   const log = st.food[day]?.items || [], e = C.intake(log), goal = C.proteinGoal(st), m = C.macros(st), en = C.energy(st), past = useMemo(() => C.eaten(st).slice(0, 6), [st.food]), shut = () => { setSheet(null); setPick(null); };
   const add = (...items) => { up(s => { C.eat(s, day, ...items); }); shut(); setQ(''); say(`${day === today ? '' : `${short(day)} `}加了${items.length > 1 ? ` ${items.length} 樣` : items[0].name}`); };
   useEffect(() => { if (q.trim()) foods().then(setList).catch(() => say('食物資料載不到，先按「自己輸入」')); }, [!!q.trim()]);
-  const found = useMemo(() => C.findFood(list, q), [list, q]);
+  // 吃過的一起找，排在最前面，點一下就照上次的量加
+  const [more, setMore] = useState(false), mine = useMemo(() => C.eaten(st).map(i => [i.name, '', `${i.n} 次`, i.k ?? 0, i.p, i.f ?? 0, i.c ?? 0, 2, i]), [st.food]), found = useMemo(() => { let n = 0; return C.rankFood([...mine, ...list], q).filter(([, f]) => f[7] !== 2 || n++ < 5); }, [mine, list, q]), look = v => { setQ(v); setMore(false); };
+  const line = ([, f]) => { const [name, alias, size, k, p, , , kind, item] = f; return html`<button class="item" key=${name + kind + k} onClick=${() => { if (kind === 2) { const { n, d, ...x } = item; return add(x); } setPick(kind ? { name, per: f.slice(3, 7), unit: size, note: `約略值，用${size}算的。店家的份量差很多，照你吃的調。` } : { name, per: f.slice(3), note: [size === '生' ? '以生重計算' : size === '熟' ? '以熟重計算' : '', alias && `又叫${alias.split('、').slice(0, 4).join('、')}`].filter(Boolean).join('。') }); }}><b>${name}${kind === 2 ? html` <span class="hot">吃過</span>` : ''}</b><span class="num">${Math.round(k)} 大卡</span><small>${kind === 2 ? `蛋白質 ${one(p)} g，點一下就加` : kind ? `${size}，蛋白質 ${p} g` : `每 100 g，蛋白質 ${p} g${size ? `，${size}的` : ''}`}</small></button>`; };
   const code = async c => {
     if (!C.eanOk(c)) return say('這不是完整的 13 碼條碼，再檢查一次');
     const mine = C.eaten(st, c);
@@ -128,16 +134,17 @@ export function Food({ st, up, say, soc, go }) {
       ${cal && html`<${Diary} key=${day.slice(0, 7)} st=${st} day=${day} onPick=${d => setDay(d)} />`}${day !== today && html`<button class="link" onClick=${() => setDay(today)}>回到今天</button>`}
       <div>${bar('k', '熱量', '大卡')}${bar('p', '蛋白質', 'g')}${bar('c', '碳水', 'g')}${bar('f', '脂肪', 'g')}</div>
       ${!goal ? html`<p class="soft">先在下面登錄體重，就會算出每天要吃幾克蛋白質。</p>` : e.p >= goal ? html`<p>蛋白質吃夠了，果果的腮幫子塞滿了。</p>` : html`<p>蛋白質還差 ${goal - e.p} g${C.combo(goal - e.p).length ? `，可以補：${C.combo(goal - e.p).join('、')}` : ''}。</p>`}
-      <div class="row"><input class="in grow" type="search" value=${q} onInput=${ev => setQ(ev.target.value)} placeholder="找食物，例如雞胸、豆漿" aria-label="找食物" /><button class="btn alt icon" aria-label="掃條碼" onClick=${() => setSheet('scan')}><${Icon} n="code" size=${22} /></button>${AI && html`<button class="btn alt icon" aria-label="拍照算熱量" onClick=${() => setSheet('photo')}><${Icon} n="photo" size=${22} /></button>`}</div>
-      ${q.trim() ? html`<div>${found.map(f => html`<button class="item" onClick=${() => setPick({ name: f[0], per: f.slice(3), note: [f[2] === '生' ? '以生重計算' : f[2] === '熟' ? '以熟重計算' : '', f[1] && `又叫${f[1].split('、').slice(0, 4).join('、')}`].filter(Boolean).join('。') })}><b>${f[0]}</b><span class="num">${f[3]} 大卡</span><small>每 100 g，蛋白質 ${f[4]} g${f[2] ? `，${f[2]}的` : ''}</small></button>`)}</div>${list.length > 0 && !found.length && html`<p class="soft">找不到「${q}」，換個說法，或按「自己輸入」。</p>`}`
-        : html`<div class="chips">${past.map(({ n, d, ...i }) => html`<button class="chip" onClick=${() => add(i)}>${i.name}</button>`)}${FOODS.filter(f => !past.some(i => i.name === f[0])).map(([name, p, k, f, c]) => html`<button class="chip" onClick=${() => add({ name, p, k, f, c })}>${name}</button>`)}</div>`}
+      <div class="row"><input class="in grow" type="search" value=${q} onInput=${ev => look(ev.target.value)} placeholder="找食物，例如雞腿便當、珍奶" aria-label="找食物" /><button class="btn alt icon" aria-label="掃條碼" onClick=${() => setSheet('scan')}><${Icon} n="code" size=${22} /></button>${AI && html`<button class="btn alt icon" aria-label="拍照算熱量" onClick=${() => setSheet('photo')}><${Icon} n="photo" size=${22} /></button>`}</div>
+      ${q.trim() ? html`${list.length > 0 && !(found[0]?.[0] >= 45) && html`<p class="soft">沒有「${q}」${found.length ? '，這幾個比較像：' : '，換個說法試試。'}</p>`}<div>${found.slice(0, more ? 80 : 12).map(line)}</div>${found.length > 12 && !more && html`<button class="btn alt" onClick=${() => setMore(true)}>再看 ${Math.min(80, found.length) - 12} 個</button>`}
+          ${list.length > 0 && AI && html`<button class="btn alt" onClick=${() => setSheet({ guess: q.trim() })}>都不是？讓 AI 估「${q.trim().slice(0, 12)}」</button>`}`
+        : html`<div class="chips sorts" role="group" aria-label="照種類找">${SORTS.map(t => html`<button class="chip" onClick=${() => look(t)}>${t}</button>`)}</div><small>常吃的，點一下就加</small><div class="chips">${past.map(({ n, d, ...i }) => html`<button class="chip" onClick=${() => add(i)}>${i.name}</button>`)}${FOODS.filter(f => !past.some(i => i.name === f[0])).map(([name, p, k, f, c]) => html`<button class="chip" onClick=${() => add({ name, p, k, f, c })}>${name}</button>`)}</div>`}
       <div class="row wrap">${AI && html`<button class="btn alt" onClick=${() => setSheet({ label: true })}>拍營養標示</button>`}<button class="btn alt" onClick=${() => setSheet('own')}>自己輸入</button>${AI && html`<button class="btn alt" onClick=${() => setSheet('menu')}>拍菜單選餐</button>`}<button class="btn alt" onClick=${() => go('learn', 'kind-food')}>飲食觀念</button></div>
       ${log.length > 0 && html`<div><h3>吃了 ${log.length} 樣</h3>${log.map((i, k) => html`<button class="item" key=${k + i.name} aria-label=${`修改${i.name}`} onClick=${() => setFix(k)}><b>${i.name}</b><span class="edit">改</span><small>${brief(i)}${i.c != null || i.f != null ? `，碳水 ${one(i.c || 0)} g、脂肪 ${one(i.f || 0)} g` : ''}</small></button>`)}<p class="soft">點一樣就能改名字、份量、每個數字或日期，也能刪掉。</p></div>`}
       <details><summary>目標怎麼算的</summary>${goal && html`<p>蛋白質：體重 ${C.weightOf(st)} kg × 每公斤 ${st.perKg} g，分成 4 餐大約一餐 ${Math.round(goal / 4)} g。研究整理發現超過 1.6 g 之後，對增肌沒有更多幫助（Morton 2018）。倍數可以在「設定」改。</p>`}
         ${en ? html`<p>熱量：用 InBody 的基礎代謝和每週練 ${st.days} 天估算，維持體重約 ${en.keep.toLocaleString()} 大卡；你的目標「${C.GOALS[st.goal]}」大約吃 ${en.range.map(x => x.toLocaleString()).join('～')} 大卡。這是估計值，看兩三週的體重變化再調整。</p><p>脂肪抓熱量的 25%，在國健署建議的 20 到 30% 之間，剩下的給碳水。</p>` : html`<p>InBody 有填基礎代謝率，這裡就會估每天的熱量、脂肪和碳水。</p>`}
-        <p>食物數字來自食藥署「食品營養成分資料集」（2014 年版，政府資料開放授權條款第 1 版），條碼來自 <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>（ODbL 授權）。都是約略值，有包裝就看包裝。</p><p>有腎臟病、懷孕、未成年或正在看診的人，請先問醫師或營養師。</p></details></section>
+        <p>找食物有兩份資料。食材是食藥署「食品營養成分資料集」（2014 年版，政府資料開放授權條款第 1 版），每 100 g 的量。便當、麵、小吃、飲料這些一份的，是照常見的份量，用上面那份資料的食材加起來估的，跟營養師和國健署公布的外食熱量比對過，大多差在一成五以內；店家的份量不同，差兩三成很正常。條碼來自 <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>（ODbL 授權）。都是約略值，有包裝就看包裝。</p><p>有腎臟病、懷孕、未成年或正在看診的人，請先問醫師或營養師。</p></details></section>
     ${fix != null && html`<${Edit} key=${day + fix} st=${st} up=${up} say=${say} day=${day} at=${fix} onClose=${() => setFix(null)} />`}${pick && html`<${Amount} food=${pick} onAdd=${add} onClose=${shut} />`}
     ${(sheet === 'own' || sheet?.own) && html`<${Own} code=${sheet.own} onLabel=${() => setSheet({ label: true, code: sheet.own })} onAdd=${add} onClose=${shut} />`}${sheet?.label && html`<${Label} code=${sheet.code} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}
     ${sheet === 'scan' && html`<${Scan} onCode=${code} onClose=${shut} />`}${sheet === 'wait' && html`<${Sheet} title="查詢中" onClose=${shut}><p class="soft">正在問 Open Food Facts。</p><//>`}
-    ${sheet === 'photo' && html`<${Shot} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}${sheet === 'menu' && html`<${Menu} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}`;
+    ${(sheet === 'photo' || sheet?.guess) && html`<${Shot} text=${sheet.guess} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}${sheet === 'menu' && html`<${Menu} st=${st} up=${up} soc=${soc} say=${say} go=${go} onAdd=${add} onClose=${shut} />`}`;
 }

@@ -66,7 +66,7 @@ export const pieces = (st, m) => rounds(m).filter(r => box(st, r).includes(BOX[m
 export function tokens(st, now = Date.now()) {
   const on = d => d >= SINCE, days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal).length, get = weekly(st);
   let full = 0, beat = 0; for (let w = monday(+new Date(SINCE + 'T12:00')); w <= now; w = monday(w + 7.5 * 864e5)) { if (quests(st, w, get).every(q => q.done)) full++; beat += boss(st, w, get).list.filter(b => !b.left).length; }
-  const from = [['一開始送', 10], [`練一天 1 個（${days} 天）`, days], [`蛋白質吃夠 2 天 1 個（${fed} 天）`, Math.floor(fed / 2)], [`三個週任務都完成，那週 3 個（${full} 週）`, full * 3], [`打倒一隻魔王 1 個（${beat} 隻）`, beat], ['每日登入送的', logins(st, now).key]], free = from.reduce((n, [, k]) => n + k, 0), used = turns(st);
+  const from = [['一開始送', 10], [`練一天 2 個（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 個（${fed} 天）`, fed], [`三個週任務都完成，那週 5 個（${full} 週）`, full * 5], [`打倒一隻魔王 1 個（${beat} 隻）`, beat], ['每日登入送的', logins(st, now).key]], free = from.reduce((n, [, k]) => n + k, 0), used = turns(st);
   return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free) };
 }
 // 轉一顆：先決定、先存檔，再播動畫。回傳第幾顆、是什麼、有沒有多掉特別獎。rnd 給測試用

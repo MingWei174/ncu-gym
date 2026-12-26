@@ -23,7 +23,7 @@ import { THEMES } from './themes.js';
 import * as T from './town.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
-const { A, P, rand } = T, RING = PITCH + 1;   // RING：擂台中心
+const { A, P, rand } = T, RING = PITCH + 1, FAR = .2;   // RING：擂台中心。FAR：最遠縮到多小，剛好看得到大半個校園
 const far = (i, j) => Math.max(Math.abs(i), Math.abs(j)), gap = ([a, b], [c, d], x, y) => { const u = c - a, v = d - b, k = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * k - x, b + v * k - y); };   // 點到一段路的距離
 
 // ---------- 鎮上有什麼：有變動才重算 ----------
@@ -45,7 +45,7 @@ export function layout(list, { marks = [], soon = [], at = {}, land = [], garden
     if (k === 'mark') add(x + 1, y + 1, { [GOODS[id] ? 'good' : 'mark']: id, i, j, half: half.get(id) });
     if (k === 'site') { add(x + 1, y + 1.1, { site: id }); for (const [a, b, s] of [[.3, .4, 1], [1.7, .4, 2], [.4, 1.7, 3]]) wood(x + a, y + b, i * 5 + j * 11 + s); }
     if (k === 'park') for (const [a, b, s] of [[.4, .5, 1], [1.5, .4, 2], [.5, 1.5, 3], [1.4, 1.3, 4]]) wood(x + a, y + b, i * 7 + j * 3 + s);
-    if (k === 'hall' || k === 'dorm') add(x + 1.2, y + 1.2, { hall: k === 'dorm' ? 1 : (i + j) & 1 ? 2 : 0, i, j });
+    if (k === 'hall' || k === 'dorm') add(x + 1.2, y + 1.2, { hall: k === 'dorm' ? 1 : ((i + j) & 1 ? 2 : 0) + (i & 2 ? 4 : 0), i, j });
     if (k === 'pond') for (const [a, b] of [[.12, .3], [1.86, .24], [.2, 1.84]]) add(x + a, y + b, { tree: 5 });
   }
   // 校外的路（隔壁有更近的就走隔壁的），和不會動的樹：樹畫在地面那張圖上，鏡頭動的時候不用重畫。forest 是 {x, y, tree}
@@ -56,7 +56,9 @@ export function layout(list, { marks = [], soon = [], at = {}, land = [], garden
   }
   const [lk, av] = ['lake', 'avenue'].map(k => AREAS.find(q => q[0] === k)), LX = lk[1] * PITCH - ROAD, LY = lk[2] * PITCH - ROAD, LW = lk[3] * PITCH + ROAD, AX = av[1] * PITCH + 1, AY = av[2] * PITCH;
   for (let q = 0; q < 22; q++) { const a = q / 22 * 6.283, r = LW / 2 - .12 + (q % 2) * .1; forest.push({ x: LX + LW / 2 + Math.max(-LW / 2 + .2, Math.min(LW / 2 - .2, Math.cos(a) * r * 1.12)), y: LY + LW / 2 + Math.max(-LW / 2 + .2, Math.min(LW / 2 - .2, Math.sin(a) * r * 1.12)), tree: q % 3 ? 8 : 6 }); } forest.push({ x: LX + LW / 2 + .2, y: LY + LW / 2, tree: 6 });
-  for (const s of [-1, 1]) for (const k of [.1, .9, 1.7]) forest.push({ x: AX + s * .92, y: AY + k, tree: 7 });
+  for (const s of [-1, 1]) for (let k = .1; k < av[4] * PITCH - .4; k += .84) forest.push({ x: AX + s * .92, y: AY + k, tree: 7 });
+  // 松林：照格子種，留出百花川
+  for (const [i, j] of CAMPUS) if (kind(i, j) === 'pines') for (let q = 0; q < 9; q++) { const s = i * 31 + j * 57 + q * 7, x = i * PITCH + .05 + (q % 3 + rand(s) * .7) * .8, y = j * PITCH + .05 + (Math.floor(q / 3) + rand(s + 5) * .7) * .8; if (Math.abs(y - PITCH * 2 + ROAD / 2) > .55 && rand(s + 9) > .14) add(x, y, { tree: 2 + Math.floor(rand(s + 3) * 3) }); }
   add(1, 1, { gym: 1 }); add(PITCH * 2 + 1, PITCH * 2 + 1, { sign: 1 });
   for (const [x, y] of [[-.3, 2.3], [2.3, 2.3], [2.3, -.3], [PITCH + 2.3, 2.3]]) add(x, y, { lamp: 1 });
   // 花沿著草地邊緣種，從擂台旁邊開始往外；太多就只畫最近的 480 朵。巨大花開在路口
@@ -230,7 +232,7 @@ export function House({ part, lv = 1, size = 76, dim }) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
 export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal, onSign, guest, film }) {
-  const [later, again] = useState(0), cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
+  const [later, again] = useState(0), cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, trail: [], used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
   const { list, marks, decos } = data, homes = [...list, ...decos], sig = `${homes.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}|${data.land}|${JSON.stringify(data.at)}|${data.garden.n}`, map = useMemo(() => layout(homes, data), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(map.lots[a.at], map.lots[cur.at]) - near(map.lots[b.at], map.lots[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving: moving?.type, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
@@ -266,7 +268,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     const el = cv.current, ctx = el.getContext('2d', { alpha: false }); let raf, last = 0, quiet;
     const fit = () => { const D = Math.min(devicePixelRatio, 2); W.w = el.clientWidth; W.h = el.clientHeight; el.width = W.w * D; el.height = W.h * D; W.D = D; W.dirty = true; };
     const ro = new ResizeObserver(fit); ro.observe(el); fit(); document.fonts.ready.then(() => { T.forget('gym'); W.dirty = true; }); const stop = T.back(el, () => { W.view.bg = null; W.dirty = true; });
-    const clamp = () => { const R = (now.current.map.R + 1) * PITCH, m = a => Math.min(R + 1, Math.max(-R, a)), x = m((W.y / (A / 2) + W.x / A) / 2), y = m((W.y / (A / 2) - W.x / A) / 2); [W.x, W.y] = P(x, y); W.z = Math.min(1.9, Math.max(.28, W.z)); };
+    const clamp = () => { const R = (now.current.map.R + 1) * PITCH, m = a => Math.min(R + 1, Math.max(-R, a)), x = m((W.y / (A / 2) + W.x / A) / 2), y = m((W.y / (A / 2) - W.x / A) / 2); [W.x, W.y] = P(x, y); W.z = Math.min(1.9, Math.max(FAR, W.z)); };
     const loop = ms => {
       raf = requestAnimationFrame(loop);
       const n = now.current, t = performance.now(); for (const k in W.fx) if (t - W.fx[k].t0 > 1300) delete W.fx[k]; W.ghosts = W.ghosts.filter(f => t - f.t0 < 420);
@@ -293,21 +295,22 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
       const [i, j] = BLOCKS.reduce((a, b) => { const q = c => Math.hypot(c[0] * PITCH + 1 - u, c[1] * PITCH + 1 - v); return q(b) < q(a) ? b : a; }), at = n.data.at, other = Object.keys(at).find(k => at[k][0] === i && at[k][1] === j); if (Math.hypot(i * PITCH + 1 - u, j * PITCH + 1 - v) < 2.4) c.to = { x: i * PITCH, y: j * PITCH, s: 2, key: `${i},${j}`, swap: !!other && other !== c.id && n.map.roads.some(r => r.i === i && r.j === j && r.kind === 'mark') };
     };
     W.aim = aim;
-    // 手指：一根拖、兩根縮放；放開還會滑一下
-    const spot = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, zoom = (k, p) => { const z = Math.min(1.9, Math.max(.28, W.z * k)), q = 1 / W.z - 1 / z; W.x += (p.x - W.cx) * q; W.y += (p.y - W.h / 2) * q; W.z = z; W.dirty = true; };
+    // 手指：一根拖、兩根縮放，第三根不理；一根拖完放開還會滑一下。兩根的時候不記速度，不然會把兩根手指的距離當成滑的速度，整張地圖飛出去
+    const spot = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, zoom = (k, p) => { const z = Math.min(1.9, Math.max(FAR, W.z * k)), q = 1 / W.z - 1 / z; W.x += (p.x - W.cx) * q; W.y += (p.y - W.h / 2) * q; W.z = z; W.dirty = true; };
     const drag = on => { clearTimeout(quiet); on ? document.body.classList.add('panning') : (quiet = setTimeout(() => document.body.classList.remove('panning'), 260)); };
-    const down = e => { W.used = performance.now(); el.setPointerCapture(e.pointerId); const p = spot(e); W.ptr.set(e.pointerId, p); W.v = W.fly = null; clearTimeout(W.hold); if (W.ptr.size === 1) { W.tap = { ...p, t: performance.now() }; W.hold = setTimeout(() => W.tap && el.dispatchEvent(new CustomEvent('hold', { detail: p })), 420); } else W.tap = null; W.trail = [{ ...p, t: performance.now() }]; };
+    const down = e => { W.used = performance.now(); el.setPointerCapture(e.pointerId); if (e.isPrimary) W.ptr.clear(); const p = spot(e); W.ptr.set(e.pointerId, p); W.v = W.fly = null; clearTimeout(W.hold); if (W.ptr.size === 1) { W.tap = { ...p, t: performance.now() }; W.hold = setTimeout(() => W.tap && el.dispatchEvent(new CustomEvent('hold', { detail: p })), 420); } else W.tap = null; W.trail = [{ ...p, t: performance.now() }]; };
     const move = e => {
-      const a = W.ptr.get(e.pointerId); if (!a) return; const p = spot(e), other = [...W.ptr.entries()].find(([id]) => id !== e.pointerId)?.[1]; if (W.carry) { W.ptr.set(e.pointerId, p); W.carry.p = p; return aim(); }
+      const a = W.ptr.get(e.pointerId); if (!a) return; const p = spot(e), two = [...W.ptr.keys()].slice(0, 2), other = two.includes(e.pointerId) && W.ptr.get(two.find(id => id !== e.pointerId)); if (W.carry) { W.ptr.set(e.pointerId, p); W.carry.p = p; return aim(); }
       if (W.tap && near(p, W.tap) < 7) return;
       if (W.tap) { W.tap = null; clearTimeout(W.hold); drag(true); }
-      if (other) { const k = near(p, other) / (near(a, other) || 1); zoom(k, { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 }); W.x -= (p.x - a.x) / 2 / W.z; W.y -= (p.y - a.y) / 2 / W.z; } else { W.x -= (p.x - a.x) / W.z; W.y -= (p.y - a.y) / W.z; }
-      W.ptr.set(e.pointerId, p); W.trail = [...(W.trail || []), { ...p, t: performance.now() }].slice(-6);
+      if (!two.includes(e.pointerId)) return void W.ptr.set(e.pointerId, p);
+      if (other) { W.pinch = performance.now(); W.dirty = true; const k = near(p, other) / (near(a, other) || 1); zoom(k, { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 }); W.x -= (p.x - a.x) / 2 / W.z; W.y -= (p.y - a.y) / 2 / W.z; } else { W.x -= (p.x - a.x) / W.z; W.y -= (p.y - a.y) / W.z; }
+      W.ptr.set(e.pointerId, p); W.trail = other ? [] : [...W.trail, { ...p, t: performance.now() }].slice(-6);
     };
     const lift = e => {
       const p = W.ptr.get(e.pointerId); if (!W.ptr.delete(e.pointerId)) return; if (!W.ptr.size) drag(false); clearTimeout(W.hold); if (W.carry) return el.dispatchEvent(new CustomEvent('put', { detail: e.type === 'pointerup' }));
       if (W.tap && e.type === 'pointerup') { W.tap = null; return el.dispatchEvent(new CustomEvent('tap', { detail: p })); }
-      const a = W.trail?.[0], b = W.trail?.at(-1), dt = b && performance.now() - a.t; if (!W.ptr.size && dt > 0 && performance.now() - b.t < 60 && !calm.matches) W.v = { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+      const n = performance.now(); if (W.ptr.size) return void (W.trail = []); const a = W.trail[0], b = W.trail.at(-1), dt = b && n - a.t; if (dt > 20 && n - b.t < 60 && n - (W.pinch || 0) > 200 && !calm.matches) { const v = Math.hypot(b.x - a.x, b.y - a.y) / dt, k = Math.min(1, 2.6 / (v || 1)) / dt; W.v = { x: (b.x - a.x) * k, y: (b.y - a.y) * k }; }
     };
     const wheel = e => { e.preventDefault(); W.v = W.fly = null; zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), spot(e)); };
     const keys = e => { const s = 60 / W.z, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (k) { e.preventDefault(); W.x += k[0]; W.y += k[1]; W.dirty = true; } if (e.key === '+' || e.key === '-') zoom(e.key === '+' ? 1.2 : 1 / 1.2, { x: W.cx, y: W.h / 2 }); if (e.key === 'Escape') { setSel(''); setMoving(null); } };

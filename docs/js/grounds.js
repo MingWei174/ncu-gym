@@ -1,4 +1,4 @@
-// 地面：環校道路、田徑場、球場、中大湖、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
+// 地面：環校道路、田徑場、球場、游泳池、棒球場、中大湖、大草坪、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
 // x 是已經轉成世界座標的畫筆：1 = 一塊地的寬，圓形畫出來會自己變成躺平的
 import { AREAS, CAMPUS, inside, LOOP, PITCH as U, ROAD as W, toLoop } from './campus.js';
 import { theme, tint } from './town.js';
@@ -10,7 +10,7 @@ const word = (x, t, a, b, size, c, w) => { x.save(); x.translate(a, b); x.scale(
 const up = (x, c, w, a, b, h) => run(x, c, w, [[a, b], [a - h, b - h]]);   // 直立的桿子：螢幕上往上，就是世界座標兩邊一起減
 
 // 路：先畫校外連過來的，再畫環校道路，最後是校園連到環校道路的出入口
-const GATES = [[0, -4, 0, -1], [4, 1, 1, 0], [1, 7, 0, 1], [-3, 1, -1, 0], [2, 5, 1, 0]].map(([i, j, a, b]) => { const p = [i * U + 1 + a * (1 + W), j * U + 1 + b * (1 + W)]; return [p, toLoop(...p).p]; });
+const GATES = [[0, -8, 0, -1], [8, 1, 1, 0], [1, 10, 0, 1], [-7, 1, -1, 0], [-6, 6, -1, 0]].map(([i, j, a, b]) => { const p = [i * U + 1 + a * (1 + W), j * U + 1 + b * (1 + W)]; return [p, toLoop(...p).p]; });
 export function roads(x, paths) {
   const th = theme(), all = [...paths, ...GATES];
   for (const p of all) run(x, th.kerb, .84, p); run(x, th.kerb, 1.18, LOOP, { close: 1 }); for (const p of all) run(x, th.road, .7, p); run(x, th.road, 1, LOOP, { close: 1 });
@@ -33,6 +33,25 @@ const DRAW = {
       if (blue) { L([[X + .3, Y + .12], [X + .3, Y + 1.54]]); L([[X + .96, Y + .12], [X + .96, Y + 1.54]]); for (const q of [.08, 1.18]) up(x, '#4A4663', .04, X + q, Y + .83, .1); run(x, '#FFFFFF', .05, [[X, Y + .75], [X + 1.1, Y + .75]]); } else { x.beginPath(); x.arc(X + .63, Y + .83, .17, 0, 7); x.stroke(); for (const s of [0, 1]) { x.beginPath(); x.arc(X + .63, Y + (s ? 1.54 : .12), .36, s ? Math.PI : 0, s ? 0 : Math.PI); x.stroke(); up(x, '#4A4663', .045, X + .63, Y + (s ? 1.6 : .06), .26); rect(x, '#FFFFFF', X + .22, Y + (s ? 1.22 : -.32), .3, .2, .02); } }
     }
   },
+  // 游泳池：八條水道，旁邊一個圓圓的小朋友池和三把陽傘
+  pool(x, a, b, w, h) {
+    const X = a + .85, Y = b + .7, W1 = w - 1.45, H1 = 2.9; rect(x, '#EADCC2', a, b, w, h, .3); rect(x, '#F6EDDB', a + .2, b + .2, w - .4, h - .4, .24); rect(x, '#FFFFFF', X - .12, Y - .12, W1 + .24, H1 + .24, .12); rect(x, '#4FB9DD', X, Y, W1, H1, .06); rect(x, '#7FD5EE', X + .1, Y + .1, W1 - .2, H1 - .2, .05);
+    for (let i = 0; i < 9; i++) { const y = Y + i * H1 / 9; if (i) run(x, i === 4 || i === 5 ? '#F2C94C' : i % 2 ? '#E2574C' : '#FFFFFF', .05, [[X, y], [X + W1, y]], { dash: [.15, .06] }); rect(x, '#3F6FA8', X - .42, y + .07, .24, .18, .03); }
+    const [p, q] = [a + 1.35, b + h - 1.15]; dot(x, '#FFFFFF', p, q, .82); dot(x, '#4FB9DD', p, q, .72); dot(x, '#A5E3F3', p - .06, q - .06, .5); for (const [i, c] of ['#F2607D', '#FFC94A', '#6FBF73'].entries()) { const u = a + 2.95 + i * .98; rect(x, '#FFFFFF', u - .34, q - .3, .28, .74, .06); rect(x, '#FFFFFF', u + .06, q - .3, .28, .74, .06); dot(x, c, u, q - .22, .36); dot(x, '#FFFFFF', u, q - .22, .1); }
+  },
+  // 棒球場：本壘在最下面的角，外野往上打開
+  ball(x, a, b, w, h) {
+    const th = theme(), X = a + w - 1.35, Y = b + h - 1.35, fan = (c, r) => { x.fillStyle = tint(c); x.beginPath(); x.moveTo(X, Y); x.arc(X, Y, r, Math.PI, Math.PI * 1.5); x.closePath(); x.fill(); }, dirt = '#D9A472';
+    rect(x, th.lawn, a, b, w, h, .4); dot(x, '#C98F5E', X, Y, 1); fan('#3F6FA8', 6.85); fan('#C98F5E', 6.72); for (let r = 6.3, i = 0; i < 6; r -= .55, i++) fan(i % 2 ? th.lawn : th.lot, r); fan(dirt, 3.05); rect(x, th.lot, X - 1.95, Y - 1.95, 1.75, 1.75, .06); dot(x, dirt, X - 1.08, Y - 1.08, .3); rect(x, '#FFFFFF', X - 1.17, Y - 1.11, .18, .06, 0);
+    for (const e of [[X - 6.7, Y], [X, Y - 6.7]]) run(x, '#FFFFFF', .055, [[X, Y], e]); for (const [i, j] of [[0, 0], [2.1, 0], [2.1, 2.1], [0, 2.1]]) rect(x, '#FFFFFF', X - i - .11, Y - j - .11, .22, .22, .03); rect(x, '#3F6FA8', X - 3.7, Y + .4, 1.9, .42, .06); rect(x, '#B4553C', X + .4, Y - 3.7, .42, 1.9, .06); for (const [i, j] of [[-6.7, 0], [0, -6.7]]) up(x, '#F2C94C', .07, X + i, Y + j, .5);
+  },
+  // 大草坪：鋪著野餐墊
+  green(x, a, b, w, h) {
+    const th = theme(); rect(x, th.lawn, a, b, w, h, .4); for (let i = 0; i < 6; i += 2) rect(x, th.lot, a + .25 + i * (w - .5) / 6, b + .25, (w - .5) / 6, h - .5, 0); run(x, '#F0E4CE', .26, [[a + .5, b + h - .5], [a + w * .4, b + h * .6], [a + w * .62, b + h * .52], [a + w - .5, b + .5]]);
+    for (const [p, q, c] of [[1.35, 1.3, '#E2574C'], [2.7, .95, '#4C86D9'], [1.1, 2.9, '#F2B632'], [4.5, 2.9, '#7A3B9A'], [3.3, 4.6, '#E878A6'], [4.75, 4.35, '#3BA776']]) { rect(x, '#FFFFFF', a + p - .46, b + q - .36, .92, .72, .04); for (let i = 0; i < 4; i++) rect(x, c, a + p - .44 + i * .23, b + q - .34, .115, .68, 0); x.globalAlpha = .45; for (let j = 0; j < 3; j++) rect(x, c, a + p - .44, b + q - .34 + j * .24, .88, .12, 0); x.globalAlpha = 1; dot(x, '#B98449', a + p + .2, b + q - .1, .13); dot(x, '#FFF6DC', a + p - .2, b + q + .12, .09); }
+  },
+  // 松林：樹在 map.js 種，地上一條小路和掉下來的松果
+  pines(x, a, b, w, h) { const th = theme(); rect(x, th.lawn, a, b, w, h, .4); dot(x, th.lot, a + w * .4, b + h * .3, 1.5, 1.2); dot(x, th.lot, a + w * .6, b + h * .84, 1.7, .9); run(x, '#E6CFA6', .34, [[a + .1, b + h * .22], [a + w * .36, b + h * .34], [a + w * .56, b + h * .3], [a + w * .72, b + h * .5], [a + w * .6, b + h * .82], [a + w - .1, b + h * .9]]); for (let i = 0; i < 26; i++) dot(x, i % 3 ? '#9A6236' : '#C98F5E', a + .4 + rand(i) * (w - .8), b + .4 + rand(i + 60) * (h - .8), .055, .04); },
   // 中大湖：湖心小島、木棧橋、岸邊一圈步道
   lake(x, a, b, w, h) {
     const th = theme(), cx = a + w / 2, cy = b + h / 2, blob = (c, k) => { x.fillStyle = tint(c); x.beginPath(); for (let i = 0; i <= 40; i++) { const q = i / 40 * Math.PI * 2, r = 1 + .07 * Math.sin(q * 3 + 1) + .05 * Math.sin(q * 5); const X = cx + Math.cos(q) * (w / 2 - .5) * r * k, Y = cy + Math.sin(q) * (h / 2 - .5) * r * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.fill(); };
@@ -47,7 +66,7 @@ const DRAW = {
     for (let i = 0; i < 26; i++) { const q = i / 26 * Math.PI * 2, e = r - .8; dot(x, ['#F2607D', '#FFC94A', '#FFFFFF'][i % 3], cx + Math.sign(Math.cos(q)) * k + Math.cos(q) * e, cy + Math.sin(q) * e, .045); }
   },
   // 中大路：中間一條路，兩邊的木棉花在 map.js 種
-  avenue(x, a, b, w, h) { const th = theme(), cx = a + w / 2; rect(x, th.lawn, a, b, w, h, .2); rect(x, th.kerb, cx - .62, b - .1, 1.24, h + .2, 0); rect(x, th.road, cx - .54, b - .1, 1.08, h + .2, 0); run(x, th.dash, .06, [[cx, b], [cx, b + h]], { dash: [.3, .24] }); for (let i = 0; i < 26; i++) dot(x, i % 3 ? '#F2762E' : '#F9A03F', cx + (i % 2 ? 1 : -1) * (.78 + (i * .37 % 1) * .6), b + .2 + i / 26 * (h - .4), .05); },
+  avenue(x, a, b, w, h) { const th = theme(), cx = a + w / 2; rect(x, th.lawn, a, b, w, h, .2); rect(x, th.kerb, cx - .62, b - .1, 1.24, h + .2, 0); rect(x, th.road, cx - .54, b - .1, 1.08, h + .2, 0); run(x, th.dash, .06, [[cx, b], [cx, b + h]], { dash: [.3, .24] }); for (let i = 0, n = Math.round(h * 8); i < n; i++) dot(x, i % 3 ? '#F2762E' : '#F9A03F', cx + (i % 2 ? 1 : -1) * (.78 + (i * .37 % 1) * .6), b + .2 + i / n * (h - .4), .05); },
   pond(x, a, b, w, h) { const th = theme(), cx = a + w / 2, cy = b + h / 2; rect(x, th.lawn, a, b, w, h, .2); dot(x, '#F0E4CE', cx, cy, 1.12, .94); dot(x, th.water[0], cx, cy, .98, .8); dot(x, th.water[1], cx - .08, cy - .06, .72, .56); for (let i = 0; i < 11; i++) { const q = i * 2.4, r = .28 + (i * .41 % 1) * .52; dot(x, i % 3 ? '#4FA05A' : '#6CBF6A', cx + Math.cos(q) * r, cy + Math.sin(q) * r * .8, .13); if (i % 2) dot(x, th.bloom, cx + Math.cos(q) * r, cy + Math.sin(q) * r * .8 - .02, .06); } },
 };
 // 百花川：沿著擂台下面那條路流過整個校園，直的路從橋上過
@@ -55,7 +74,7 @@ export function areas(x) {
   const th = theme(); for (const [k, i, j, m, n] of AREAS) DRAW[k](x, i * U - W, j * U - W, m * U + W, n * U + W);
   const y = 2 * U - W, from = Math.min(...CAMPUS.filter(c => c[1] === 1).map(c => c[0])) * U - W, to = (Math.max(...CAMPUS.filter(c => c[1] === 1).map(c => c[0])) + 1) * U; rect(x, th.lawn, from, y, to - from, W, .06); rect(x, '#EFE3CF', from, y + .03, to - from, .16, .04);
   const wave = (d, k) => Array.from({ length: 80 }, (_, q) => { const X = from + (to - from) * q / 79; return [X, y + .39 + d + Math.sin(X * 1.9) * .035 * k]; }); run(x, '#C9C2B4', .36, wave(0, 1)); run(x, th.water[0], .29, wave(0, 1)); run(x, th.water[1], .1, wave(-.05, 1.4)); for (let X = from + .15, q = 0; X < to; X += .17, q++) dot(x, ['#F6A034', '#FFD54A', '#F2762E'][q % 3], X, y + .2 + (q % 2) * .03, .036);
-  for (let i = -2; i <= 4; i++) { if (!inside(i, 1) || !inside(i - 1, 1)) continue; const X = i * U - W; rect(x, th.kerb, X, y - .02, W, W + .04, .03); rect(x, th.road, X + .07, y - .02, W - .14, W + .04, 0); for (const s of [.03, W - .03]) run(x, '#FFFFFF', .05, [[X + s - .07, y - .09], [X + s - .07, y + W - .09]]); }
+  for (const [i, j] of CAMPUS) { if (j !== 1 || !inside(i - 1, 1) || AREAS.some(([, a, b, m, n]) => i > a && i < a + m && b <= 1 && b + n > 1)) continue; const X = i * U - W; rect(x, th.kerb, X, y - .02, W, W + .04, .03); rect(x, th.road, X + .07, y - .02, W - .14, W + .04, 0); for (const s of [.03, W - .03]) run(x, '#FFFFFF', .05, [[X + s - .07, y - .09], [X + s - .07, y + W - .09]]); }
 }
 // 天氣：主題飄的東西，跟著鏡頭有遠有近。w、h 是畫面大小，cx、cy 是鏡頭移動了多少像素
 const rand = n => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); }, mod = (a, b) => ((a % b) + b) % b;
