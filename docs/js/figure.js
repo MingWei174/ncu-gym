@@ -14,16 +14,19 @@ const VS = `attribute vec3 a; uniform mat4 M, V; uniform vec3 S; uniform vec2 E;
 // 一片布上的一點：v 上緣到下緣、h 繞到哪個方向。Y：幾道波浪、裙襬撐開的曲線、波浪走到哪、中間鼓多少；E：波浪多深、下襬跟著起伏多少；F.z 下襬往旁邊飄多少
 vec3 drape(float v, float h) { float r = mix(P.w, Q.w, pow(v, Y.y)) + Y.w * sin(v * 3.14159), g = h * Y.x + Y.z, a = v * v; r += E.x * a * (sin(g) + .38 * sin(g * 2. + 1.3 + v * 1.5)); return mix(P.xyz, Q.xyz, v) + vec3(r * sin(h) * S.x + F.z * a, E.y * a * cos(g + .5), r * cos(h) * S.z + F.w * a * sin(h * 2. + Y.z)); }
 float w(float v, float e) { return sign(v) * pow(abs(v) + 1e-5, e); }
+// 繞著中線轉的一股：中線跟「一束」一樣彎。Y：尾巴多圓、往旁邊繞多開（自己粗細的幾倍）、總共轉多少、從哪裡開始；F：前後那個方向轉幾倍（1 是螺旋、2 是編辮子）、貼圖跟著轉多少、前後繞多開、差多少
+vec3 ax, az; float spun; vec3 twine(float v, float h) { vec3 l = mix(P.xyz, S, v), g = mix(S, Q.xyz, v), c = mix(l, g, v), y = normalize(g - l); az = normalize(c - y * dot(c, y)); ax = cross(y, az); spun = Y.w + Y.z * v * (.78 + .22 * v); float r = E.x * mix(P.w, 1., smoothstep(0., .3, v)) * pow(max(0., 1. - pow(v, Q.w)), Y.x); float b = min(1., v * 7.); return c + r * (ax * (sin(h) + b * Y.y * sin(spun)) + az * (cos(h) * E.y + b * F.z * sin(F.x * spun + F.w))); }
 void main() {
-  float cp = cos(a.x), sp = sin(a.x), ct = sin(a.y), st = cos(a.y), s = a.x / 3.14159 + .5; vec3 q, m;
+  float cp = cos(a.x), sp = sin(a.x), ct = sin(a.y), st = cos(a.y), s = a.x / 3.14159 + .5, f = 0.; vec3 q, m;
   if (K < .5) { q = S * vec3(w(cp, E.x) * w(ct, E.y), w(sp, E.x), w(cp, E.x) * w(st, E.y)); m = vec3(w(cp, 2. - E.x) * w(ct, 2. - E.y), w(sp, 2. - E.x), w(cp, 2. - E.x) * w(st, 2. - E.y)) / S; if (Y.y > 0.) { float d = (q.y / S.y + .26) / .46; q.xz *= 1. + Y.y * exp(-d * d) * vec2(1., .5); } }   // 臉頰：中間偏下鼓一點，像麻糬
   else if (K < 1.5) { float f = a.x * 2.; q = vec3((S.x + S.y * cos(f)) * ct, S.y * sin(f) * E.x, (S.z + S.y * cos(f)) * st); m = vec3(cos(f) * ct, sin(f) / E.x, cos(f) * st); }
+  else if (K > 4.5) { q = twine(s, a.y); f = F.y * spun; vec3 e = ax * ct * E.y + az * st, T = twine(s + (s > .9 ? -.02 : .02), a.y) - q; m = normalize(e - T * dot(T, e) / dot(T, T)); }
   else if (K > 3.5) { float h = F.x + a.y * F.y, d = s > .9 ? -.03 : .03; q = drape(s, h); m = cross(drape(s + d, h) - q, drape(s, h + .02) - q) * sign(d); }   // 布：裙子、長袍、披風
   else if (K > 2.5) {   // 一束：沿著一條彎線（P 起點、S 拉彎的點、Q 終點）的扁葉子，E 是多寬和多扁，P.w 開頭多寬、Q.w 多晚才收尖
     s = 1. - (1. - s) * (1. - s); vec3 l = mix(P.xyz, S, s), g = mix(S, Q.xyz, s), c = mix(l, g, s), y = normalize(g - l), z = normalize(c - y * dot(c, y)), x = cross(y, z);
     float r = E.x * mix(P.w, 1., smoothstep(0., .4, s)) * pow(max(0., 1. - pow(s, Q.w)), Y.x > 0. ? Y.x : .8); c += x * (sin(s * s * Y.z + Y.w) - sin(Y.w)) * Y.y; q = c + (x * ct + z * st * E.y) * r; m = normalize(x * ct * E.y + z * st) + y * (s > .4 ? E.x * 1.2 : 0.); }
   else { vec3 d = Q.xyz - P.xyz; float l = length(d); vec3 y = l > 1e-4 ? d / l : vec3(0., 1., 0.), x = normalize(cross(y, abs(y.z) < .9 ? vec3(0., 0., 1.) : vec3(1., 0., 0.))), z = cross(x, y); m = x * cp * ct + y * sp + z * cp * st; q = (mix(P.xyz, Q.xyz, a.z) + m * mix(P.w, Q.w, a.z)) * S; m = (m + y * cp * (P.w - Q.w) / max(l, .05)) / S; }
-  o = q; u = vec2(a.y / 6.28318 + .5, s); vec4 r = M * vec4(q, 1.); n = (M * vec4(m, 0.)).xyz; if (ink > 0.) r.xyz += normalize(n) * ink; p = r.xyz; gl_Position = V * r;
+  o = q; u = vec2((a.y - f) / 6.28318 + .5, s); vec4 r = M * vec4(q, 1.); n = (M * vec4(m, 0.)).xyz; if (ink > 0.) r.xyz += normalize(n) * ink; p = r.xyz; gl_Position = V * r;
 }`;
 // 光：左上方一盞主光、天空和地面的反光、邊緣光；O 是幾顆大球，用來算彼此擋到的陰影，看起來才像黏土
 const FS = `precision highp float; uniform vec3 C, eye; uniform float G, skip, mode, glow, toon, ink; uniform vec4 X, R, O[5], halo; uniform mat4 HI; uniform vec3 thin; uniform vec4 B; uniform sampler2D T; varying vec3 n, p, o; varying vec2 u;
@@ -36,7 +39,7 @@ void main() {
   if (thin.y > 0.) { vec2 g = u * vec2(17., 9.); float k = smoothstep(thin.y, 1.04, u.y + .07 * sin(u.x * 21.)), h = mix(blot(g), hash(floor(vec2(g.x * 2. + g.y * 2., g.x * 2. - g.y * 2.))), .45 * k); if (h < k * 1.02) discard; burn = (1. - smoothstep(.0, .13, h - k)) * step(.03, k); }
   if (ink > 0.) { if (dot(n, eye - p) > 0.) discard; gl_FragColor = vec4(C, 1.); return; }   // 描邊：把整個零件撐大一點，只畫背面，露出來的那圈就是線。線的顏色每個零件可以自己帶（line），頭髮用深一點的髮色，比全黑的柔和
   vec3 N = normalize(n), E = normalize(eye - p), L = normalize(vec3(-.46, .78, .62)), c = C; float back = 0.; if (dot(N, E) < 0.) { N = -N; back = 1.; }
-  if (mode > .5) { vec2 q = mode < 1.5 ? (o.xy - R.xy) / R.zw + .5 : u * R.zw + R.xy; if (mode > 1.5 || (o.z > 0. && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.)) { vec4 t = texture2D(T, vec2(q.x, q.y)); c = mix(c, t.rgb / max(t.a, .001), t.a); } }
+  if (mode > .5) { vec2 q = mode < 1.5 ? (o.xy - R.xy) / R.zw + .5 : u * R.zw + R.xy; if (mode > 1.5 && (q.x < 0. || q.x > 1.)) q.x = fract(q.x); if (mode > 1.5 || (o.z > 0. && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.)) { vec4 t = texture2D(T, vec2(q.x, q.y)); c = mix(c, t.rgb / max(t.a, .001), t.a); } }
   if (back > .5 && B.w > 0.) c = mix(c, B.rgb, B.w); c = pow(c, vec3(2.2)) * (1. - back * (B.w > 0. ? .3 : .45));   // 背面：有裡布就用裡布的顏色
   float ao = 1., sh = 1.;
   for (int i = 0; i < 5; i++) { if (O[i].w <= 0. || abs(float(i) - skip) < .5) continue; vec3 d = O[i].xyz - p; float l = length(d), r = O[i].w; ao *= 1. - .75 * clamp(dot(N, d / l), 0., 1.) * min(1., r * r / (l * l)); float b = dot(d, L), h = l * l - b * b; if (b > 0.) sh *= mix(1., smoothstep(r * .72, r * 1.22, sqrt(max(h, 0.))), .62); }
@@ -57,8 +60,8 @@ function boot() {
   const pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(x)); gl = null; return false; } gl.attachShader(pr, x); }
   gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); gl.useProgram(pr);
   U = Object.fromEntries(['M', 'V', 'S', 'E', 'K', 'P', 'Q', 'C', 'eye', 'G', 'skip', 'mode', 'glow', 'X', 'R', 'O', 'T', 'toon', 'ink', 'Y', 'F', 'B', 'halo', 'HI', 'thin'].map(k => [k, gl.getUniformLocation(pr, k === 'O' ? 'O[0]' : k)]));
-  // 上下兩個半球，中間那圈重複一次，拉開就是膠囊。粗細三種放在一起，畫面上越小的零件用越粗的，看不出差別但快很多。最後兩種是布用的，繞一圈切得很細
-  const v = [], ix = []; mesh = [[11, 34], [7, 22], [5, 14], [6, 150], [5, 84]].map(([N, W]) => {
+  // 上下兩個半球，中間那圈重複一次，拉開就是膠囊。粗細三種放在一起，畫面上越小的零件用越粗的，看不出差別但快很多。接下來兩種是布用的，繞一圈切得很細；最後一種給螺旋和長緞帶（fine）用，沿著長的方向切得很細
+  const v = [], ix = []; mesh = [[11, 34], [7, 22], [5, 14], [6, 150], [5, 84], [26, 18]].map(([N, W]) => {
     const base = v.length / 3, from = ix.length; for (const h of [0, 1]) for (let i = 0; i <= N; i++) for (let j = 0; j <= W; j++) v.push(((i / N) - 1 + h) * 90 * D, (j / W * 2 - 1) * Math.PI, h);
     for (let i = 0; i < 2 * N + 1; i++) for (let j = 0; j < W; j++) { const a = base + i * (W + 1) + j, b = a + W + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } return [ix.length - from, from * 2];
   });
@@ -79,6 +82,8 @@ export const ring = (m, S, c, o = {}) => ({ k: 1, m, S, c, e: [o.tall || 1, 1], 
 export const limb = (m, p, r, q, s, c, o = {}) => ({ k: 2, m, P: [...p, r], Q: [...q, s], S: [1, 1, 1], c, e: [1, 1], ...o });
 // 一束頭髮、緞帶、葉子：從 p 到 q，中間經過 v，w 多寬。扁的那面朝著 m 的原點
 export const strand = (m, p, v, q, w, c, o = {}) => ({ k: 3, m, P: [...p, o.start ?? .5], Q: [...q, o.late ?? 2], S: v.map((n, i) => 2 * n - (p[i] + q[i]) / 2), c, e: [w, o.flat ?? .4], ...o });
+// 繞著中線轉的一股：coil 繞多開、turns 轉幾圈、from 從哪個方向開始，貼圖跟著轉，所以陰影和反光是斜的。weave 有給就是辮子裡的一股：往一邊晃一次、往另一邊晃兩次，寬的那面朝著離頭最遠的方向；edge 是寬的那面朝前後
+export const twine = (m, p, v, q, w, c, o = {}) => { const a = (o.turns ?? 3) * 2 * Math.PI, k = o.coil ?? .5, f = o.from || 0; return { ...strand(m, p, v, q, w, c, { flat: 1, ...o }), k: 5, shape: o.edge ? [o.round ?? .7, o.weave, a * 2, f * 2] : [o.round ?? .7, k, a, f], fold: o.edge ? [.5, 0, k, 0] : o.weave ? [2, 0, o.weave, 0] : [1, 1, k, Math.PI / 2] }; };
 // 一片布：從上緣（圓心 p、半徑 r）到下緣（圓心 q、半徑 s）。wave 波浪多深、n 幾道、lift 下襬起伏、flare 撐開的曲線（小於 1 像鐘、大於 1 像喇叭）、phase 波浪走到哪、puff 中間鼓多少；
 // from、arc 只做其中一段（度數，0 是正面）：披風是背後那一段；deep 前後扁一點；sway 下襬往旁邊飄。lining 裡布的顏色、worn 從哪裡開始破
 export const cloth = (m, p, r, q, s, c, o = {}) => ({ k: 4, m, P: [...p, r], Q: [...q, s], S: [1, 1, o.deep ?? .82], c, e: [o.wave ?? .05, o.lift ?? 0], shape: [o.n ?? 9, o.flare ?? 1, o.phase || 0, o.puff || 0], fold: [(o.from || 0) * D, (o.arc ?? 360) / 360, o.sway || 0, o.flap || 0], ...o });
@@ -113,6 +118,7 @@ export function render(parts, W, H, { orb = [], turn = 0, tip = 5, look = 2.3, s
     gl.uniformMatrix4fv(U.M, false, mul(whole, q.m)); gl.uniform1f(U.K, q.k); gl.uniform3fv(U.S, q.S); gl.uniform2fv(U.E, q.e); if (q.k > 1) { gl.uniform4fv(U.P, q.P); gl.uniform4fv(U.Q, q.Q); }
     gl.uniform3fv(U.C, ink ? hex(q.line || '#2A1C33') : hex(q.c)); gl.uniform1f(U.G, q.gloss ?? .06); gl.uniform1f(U.glow, q.glow || 0); gl.uniform1f(U.skip, q.skip ?? -1); gl.uniform4fv(U.X, q.clip || [0, 0, 0, 1]);
     const pic = q.pic || q.wrap, want = pic ? texture(pic) : blank; if (want !== tex) { gl.bindTexture(gl.TEXTURE_2D, want); tex = want; } gl.uniform1f(U.mode, q.pic ? 1 : q.wrap ? 2 : 0); gl.uniform4fv(U.R, q.box || [0, 0, 1, 1]);
+    if (q.k > 4 || q.fine) { gl.drawElements(gl.TRIANGLES, mesh[5][0], gl.UNSIGNED_SHORT, mesh[5][1]); continue; }
     if (q.k > 3) { const [n, at] = mesh[Math.max(q.P[3], q.Q[3]) * px > 46 ? 3 : 4]; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at); continue; }
     const r = q.k > 2 ? q.e[0] * px * 3 : (q.k === 2 ? Math.max(q.P[3], q.Q[3]) : q.k ? q.S[0] + q.S[1] : Math.max(...q.S)) * px * (q.e[0] < .6 ? 2 : 1); gl.drawElements(gl.TRIANGLES, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][0], gl.UNSIGNED_SHORT, mesh[r > 60 ? 0 : r > 20 ? 1 : 2][1]);
   } if (list === veil) { gl.disable(gl.BLEND); gl.depthMask(true); } }

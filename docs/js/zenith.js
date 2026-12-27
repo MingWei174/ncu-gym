@@ -15,7 +15,9 @@ import { PEAK } from './might.js';
 import { BLOOMS, STONES, two } from './moons.js';
 import { POSES } from './poses.js';
 import { crystal } from './shrine.js';
-import { amble, cave, fist, gait, lane, lens, lying, palm, poly, shards } from './stroll.js';
+import { plant } from './glade.js';
+import { carry, cave, dig, gait, lens, poly, shafts } from './grotto.js';
+import { amble, lane, lying, shards } from './stroll.js';
 import { darkbolt } from './strokes.js';
 import { bow, fab } from './tailor.js';
 import * as T from './town.js';
@@ -32,8 +34,8 @@ const GLASS = 3.62;
 function gem4(x, W, H, t, { me, m, name, sub }) {
   const u = unit(W, H), s = STONES[m], X = W / 2, id = `chen${two(m)}`;
   if (t < 4.05) {
-    const near = seg(t, 1.7, 3.05), go = t < 1.7 ? t * 1.02 : 1.73 + 2.2 * ease(near), boom = t - GLASS, knock = [3.02, 3.26, 3.46].reduce((a, v) => (t > v ? max(a, 1 - (t - v) * 6) : a), 0), jolt = (knock * 9 + max(0, 1 - abs(boom) * 4) * 16) * u, c = gait(go, me, { pitch: .015 * near });
-    x.save(); x.translate(sin(t * 91) * jolt, cos(t * 77) * jolt); cave(x, W, H, c, m, t, { rock: .32 + .5 * near, fire: 1 - .85 * near, warm: 1 - .75 * near, lamp: 1 - seg(t, 2.3, 2.8) }); if (t < 2) lying(x, W, H, c, m, t);
+    const near = seg(t, 1.7, 3.05), go = t < 1.7 ? t * 1.02 : 1.73 + 2.2 * ease(near), boom = t - GLASS, knock = [3.02, 3.26, 3.46].reduce((a, v) => (t > v ? max(a, 1 - (t - v) * 6) : a), 0), jolt = (knock * 9 + max(0, 1 - abs(boom) * 4) * 16) * u, c = gait(go, me, { t, stop: 3, pitch: .015 * near });
+    x.save(); x.translate(sin(t * 91) * jolt, cos(t * 77) * jolt); const o = { rock: .32 + .5 * near, warm: 1 - .75 * near, lamp: 1 - seg(t, 2.3, 2.8), hand: 0 }; cave(x, W, H, c, m, t, o); if (t < 2) lying(x, W, H, c, m, t);
     const S = lens(W, H, c), wz = 6.2, [cx, by, f] = S(0, -.15 * floor(wz / .62), wz), h = f * 2.95, w = f * .98, top = by - h, on = seg(t, 1.2, 1.9), P = [[-w, by], [-w * 1.04, top + h * .2], [-w * .56, top + h * .04], [0, top - h * .04], [w * .5, top + h * .05], [w * 1.06, top + h * .24], [w * .98, by]].map(([a, b]) => [cx + a, b]), edge = k => { x.beginPath(); P.forEach(([a, b]) => x.lineTo(cx + (a - cx) * k, by + (b - by) * k)); x.closePath(); };
     if (boom < 0) {
       x.save(); x.globalAlpha = on; for (const sd of [-1, 1]) for (let i = 3; i >= 0; i--) crystal(x, cx + sd * w * (1.02 + i * .3), by + f * .04, sd * (.1 + i * .12), f * (1.5 - i * .3), f * (.2 - i * .02), s.c); glow(x, cx, by - h * .5, h * .9, s.glow, .5 + .4 * near); edge(1.045); x.fillStyle = s.c[3]; x.fill(); edge(1); x.fillStyle = '#080414'; x.fill(); x.save(); x.clip();
@@ -43,7 +45,7 @@ function gem4(x, W, H, t, { me, m, name, sub }) {
       // 玻璃的反光，和從裡面敲出來的裂痕
       poly(x, [[cx - w * .9, by], [cx - w * .3, top], [cx + w * .1, top], [cx - w * .5, by]], 'rgba(255,255,255,.1)'); poly(x, [[cx + w * .1, by], [cx + w * .7, top], [cx + w * .82, top], [cx + w * .22, by]], 'rgba(255,255,255,.07)');
       const hx = cx + w * .3, hy = by - h * .52; for (const [j, v] of [3.02, 3.26, 3.46].entries()) { const k = out((t - v) * 7); if (t < v) continue; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + j * .37, L = f * (.36 + j * .42) * k * (.7 + .6 * rnd(i + j * 9)); let a0 = hx, b0 = hy; x.beginPath(); x.moveTo(a0, b0); for (let n = 1; n < 5; n++) { const q = a + (rnd(i * 5 + n + j) - .5) * .8; a0 += cos(q) * L / 4; b0 += sin(q) * L / 4; x.lineTo(a0, b0); } for (const [lw, col] of [[.05, rgba(s.glow, .6)], [.016, W1]]) { x.lineWidth = f * lw; x.strokeStyle = col; x.stroke(); } } glow(x, hx, hy, f * .7 * knock, W1, knock); } x.restore();
-      edge(1); x.lineWidth = f * .03; x.strokeStyle = 'rgba(255,255,255,.9)'; x.stroke(); x.restore();
+      edge(1); x.lineWidth = f * .03; x.strokeStyle = 'rgba(255,255,255,.9)'; x.stroke(); x.restore(); carry(x, W, H, c, m, t, o);
     } else { const e = out(boom / .43); glow(x, X, H * .46, H * .6 * e, W1, 1); rays(x, X, H * .46, hypot(W, H) * .6 * e, 22, t, s.c[3], .8); shards(x, m, X, H * .46, boom / .5, 620 * u, 60, 5); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + rnd(i), d = (60 + 460 * e * (.5 + rnd(i))) * u, r = (24 + 60 * rnd(i + 3)) * u * (.5 + e); x.save(); x.translate(X + cos(a) * d, H * .46 + sin(a) * d); x.rotate(a + e * 3); x.globalAlpha = 1 - e * .6; poly(x, [[-r, -r * .3], [r * .3, -r], [r * .8, r * .5]], i % 2 ? 'rgba(255,255,255,.8)' : rgba(s.c[3], .9)); x.restore(); } }
     x.restore(); flash(x, W, H, max(seg(t, 3.8, 4.05), 1 - abs(boom) * 9)); flash(x, W, H, 1 - t * 3, '#06030D'); return;
   }
@@ -63,7 +65,7 @@ function bud4(x, W, H, t, { me, m, name, sub }) {
   const u = unit(W, H), { f, c } = BLOOMS[m], X = W / 2, id = `yue${two(m)}`;
   if (t < 4.05) {
     const wind = seg(t, 1.5, 2.3), go = t < 1.72 ? t * .95 : 1.634 + .5 * ease(seg(t, 1.72, 3)), k0 = amble(go, me, { pitch: -.01 }), done = seg(t, 3.25, 3.6), away = seg(t, 3.72, 4.05), Z = min(H * .6, W * 1.12), Y = H * .84, one = Z / 118; lane(x, W, H, k0, m, t, { gust: .2 + wind * 1.3, gold: .2 + .6 * done, near: 1 - .5 * wind });
-    if (wind) { x.fillStyle = rgba(c[0], .3 * wind); x.fillRect(0, 0, W, H); glow(x, X, Y - Z * .45, Z * (.6 + .3 * done), '#FFFBEA', (.25 + .5 * done) * wind); rays(x, X, Y - Z * .45, hypot(W, H) * .5 * wind, 18, t * .1, W1, .3 + .4 * done);
+    if (wind) { x.fillStyle = rgba(c[0], .3 * wind); x.fillRect(0, 0, W, H); glow(x, X, Y - Z * .45, Z * (.6 + .3 * done), '#FFFBEA', (.25 + .5 * done) * wind); shafts(x, X, Y - Z * .45, hypot(W, H) * .6 * wind, t * .6, '#FFDD9A', .4 + .5 * done, 17);
       for (let i = 0; i < 46; i++) { const k = fr(t * .5 + rnd(i)), a = i * 2.4 + t * 4 - k * 5, r = (40 + 130 * k) * u; petal(x, f, X + cos(a) * r, Y + 20 * u - k * Z * 1.05 + sin(a) * r * .22, (6 + 5 * rnd(i)) * u, a * 2, hump(k) * wind * (1 - away)); }
       grains(id).forEach(([a, b, col], i) => { const k = ease(seg(t, 1.6 + rnd(i) * .75, 2.5 + rnd(i) * .85)); if (k <= 0) return; const q0 = i * 2.4 + rnd(i) * 6, r = (1 - k) * (220 + 260 * rnd(i + 3)) * u, q = q0 + (1 - k) * 5, blow = away ? out(away) * (120 + 260 * rnd(i + 7)) * u : 0, A = X + a * one + cos(q) * r + cos(q0) * blow, B = Y + b * one + sin(q) * r * .8 + sin(q0) * blow + (k === 1 ? 1.4 * sin(t * 3 + i) * u : 0); x.save(); x.globalAlpha = min(1, k * 3) * (1 - away); x.translate(A, B); x.rotate(q + t * (1 - k) * 4 + i); x.scale(one * 1.75, one * 1.3); x.fillStyle = col; x.beginPath(); x.moveTo(0, -.9); x.quadraticCurveTo(.95, -.3, 0, .95); x.quadraticCurveTo(-.95, -.3, 0, -.9); x.fill(); x.restore(); });
       if (done) for (let i = 0; i < 16; i++) { const k = fr(t * 1.2 + rnd(i)); starry(x, X + (rnd(i + 4) - .5) * Z * .8, Y - rnd(i + 8) * Z, 13 * u * hump(k) * done, W1, 1); } }
@@ -153,8 +155,8 @@ function bud5(x, W, H, t, d) {
 }
 
 export const ZENITH_REELS = {
-  gem4: { name: '鏡子裡的人先動了', long: 8.9, buzz: [[3.02, 40], [3.26, 50], [3.46, 60], [GLASS, [40, 30, 260]], [5.1, [60, 30, 160]]], draw: gem4 },
-  bud4: { name: '花瓣記得她的樣子', long: 8.9, buzz: [[1.6, [15, 40, 15, 40, 15]], [3.3, 40], [3.8, [30, 40, 90]]], draw: bud4 },
+  gem4: { name: '鏡子裡的人先動了', long: 8.9, buzz: [[3.02, 40], [3.26, 50], [3.46, 60], [GLASS, [40, 30, 260]], [5.1, [60, 30, 160]]], draw: gem4, ready: ({ m }) => dig(m) },
+  bud4: { name: '花瓣記得她的樣子', long: 8.9, buzz: [[1.6, [15, 40, 15, 40, 15]], [3.3, 40], [3.8, [30, 40, 90]]], draw: bud4, ready: ({ m }) => plant(m) },
   gem5: { name: '萬曜歸宗', long: 13.6, buzz: [...HIT.map((v, i) => [v, 30 + i * 6]), [OVER, [40, 60, 40, 60, 60, 40, 80, 30, 120]], [BURST, [80, 30, 500]], [9.1, [60, 40, 60]]], draw: gem5 },
   bud5: { name: '一整年的花', long: 14.6, buzz: [...[0, 3, 6, 9, 11].map(i => [PIN(i), 15]), [6.72, 40], [6.92, 60], [7.28, 40], [7.46, 60], [FIELD, [30, 60, 120]], [11.6, [30, 40, 30]]], draw: bud5 },
 };

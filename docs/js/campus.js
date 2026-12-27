@@ -30,7 +30,7 @@ o o o o o s o o s s o o s o H o
 const NAME = { s: 'site', o: 'lots', G: 'gym', P: 'plaza', g: 'gate', T: 'field', C: 'court', S: 'pool', B: 'ball', L: 'lake', W: 'green', F: 'pines', O: 'oval', A: 'avenue', H: 'hall', D: 'dorm', k: 'pond', V: 'dome' };
 const letter = (i, j) => PLAN[j - J0]?.[i - I0] ?? '.';
 export const inside = (i, j) => letter(i, j) !== '.';
-const REACH = 18, every = []; for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) every.push([i, j]);
+const REACH = 20, every = []; for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) every.push([i, j]);
 export const CAMPUS = every.filter(([i, j]) => inside(i, j));
 // 環校道路：繞著校園外面一圈平滑的路。從中心往每個方向看，校園伸到多遠，路就在那外面一點
 export const MID = [PITCH * .5 + 1, PITCH * 1.4 + 1];
@@ -48,7 +48,8 @@ export const kind = (i, j) => (inside(i, j) ? NAME[letter(i, j)] : belt(i, j) ? 
 export const DOME = [-1, -11], SEAT = Object.fromEntries([['ycapri', 0, -2], ['yaqua', 1, -2], ['ypisce', 2, -1], ['yaries', 2, 0], ['ytauru', 2, 1], ['ygemin', 1, 2], ['ycance', 0, 2], ['yleo', -1, 2], ['yvirgo', -2, 1], ['ylibra', -2, 0], ['yscorp', -2, -1], ['ysagit', -1, -2]].map(([id, a, b]) => [id, [DOME[0] + a, DOME[1] + b]]));
 const far = (i, j) => Math.max(Math.abs(i), Math.abs(j - 1));
 export const canSit = (i, j, id) => SEAT[id]?.join() === `${i},${j}` || (kind(i, j) === 'site' && Math.max(Math.abs(i), Math.abs(j)) <= REACH);
-export const BLOCKS = every.filter(([i, j]) => canSit(i, j)).sort((a, b) => inside(...b) - inside(...a) || Math.hypot(a[0] - .5, a[1] - 1) - Math.hypot(b[0] - .5, b[1] - 1));
+const late = ([i, j]) => Math.max(Math.abs(i), Math.abs(j)) > 18;   // 第三次變大才有的最外圈排最後，已經蓋好的大型建築才不會自己搬家
+export const BLOCKS = every.filter(([i, j]) => canSit(i, j)).sort((a, b) => inside(...b) - inside(...a) || late(a) - late(b) || Math.hypot(a[0] - .5, a[1] - 1) - Math.hypot(b[0] - .5, b[1] - 1));
 // 同一種連在一起的（田徑場、湖）當成一大塊畫：[種類, i, j, 幾格寬, 幾格深]
 export const AREAS = ['T', 'C', 'S', 'B', 'L', 'W', 'F', 'O', 'A', 'k', 'V'].map(c => { const l = CAMPUS.filter(([i, j]) => letter(i, j) === c), a = Math.min(...l.map(x => x[0])), b = Math.min(...l.map(x => x[1])); return [NAME[c], a, b, Math.max(...l.map(x => x[0])) - a + 1, Math.max(...l.map(x => x[1])) - b + 1]; });
 

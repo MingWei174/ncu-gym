@@ -4,7 +4,7 @@ import { EX, MUSCLES } from './data.js';
 import { duetSpent, sideOf } from './duet.js';
 import { boxOf, tickets } from './prize.js';
 import { paid } from './rewards.js';
-import { BOX, count, gotten, rounds, turnCost } from './union.js';
+import { BOX, count, gotten, rounds, turnCost, veiled } from './union.js';
 
 const add = a => a.reduce((x, y) => x + y, 0), top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0] || null, num = n => Math.round(n).toLocaleString();
 export const SPAN = { all: '全部', year: '今年', month: '這個月' };
@@ -27,10 +27,10 @@ export function doings(st, span = 'all', now = Date.now()) {
 }
 // 抽獎：每一種抽了幾次、付了多少（免費的不算錢）[名稱, 幾次, 金幣, 鑽石]。rare 是抽到幾個隱藏賞、特別獎
 export function luck(st, f) {
-  const row = { fair: ['松果賞', 0, 0, 0], star: ['星座神祕賞', 0, 0, 0], pine: ['每月松果箱', 0, 0, 0], duet: ['石破花開', 0, duetSpent(st), 0], pods: ['學生會、畢聯會扭蛋', add(rounds().map(r => count(st, r))), turnCost(st).coin, turnCost(st).gem] };
+  const row = { fair: ['松果賞', 0, 0, 0], star: ['星座神祕賞', 0, 0, 0], pine: ['每月松果箱', 0, 0, 0], duet: ['石破花開', 0, duetSpent(st), 0], pods: ['學生會、畢聯會、成為小行星', add(rounds().map(r => count(st, r))), turnCost(st).coin, turnCost(st).gem] };
   for (const [k, d] of Object.entries(st.draw)) { if (sideOf(k)) { row.duet[1] += Object.keys(d).length; continue; } const ev = boxOf(k); if (!ev) continue; const r = row[ev.star ? 'star' : ev.id === 'pine' ? 'pine' : 'fair']; r[1] += Object.keys(d).length; r[2] += tickets(st, ev).paid * ev.price; }
   const list = Object.values(row), all = i => add(list.map(r => r[i]));
-  return { list, n: all(1), coin: all(2), gem: all(3), rare: f.secrets + add(Object.keys(BOX).map(m => gotten(st, m).length)), shop: { coin: paid(st, 'coin'), gem: paid(st, 'gem') }, swap: add(Object.values(st.swap)) };
+  return { list, n: all(1), coin: all(2), gem: all(3), rare: f.secrets + add(Object.keys(BOX).map(m => gotten(st, m).length + veiled(st, m).length)), shop: { coin: paid(st, 'coin'), gem: paid(st, 'gem') }, swap: add(Object.values(st.swap)) };
 }
 // 你是哪一種人：每一種算一個分數，最高的那個；都不夠明顯就是新鄰居。[代號, 稱呼, 姿勢, 分數（1 以上才算明顯）, 一句話]
 const KINDS = [

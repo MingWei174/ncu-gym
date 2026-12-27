@@ -2,6 +2,7 @@
 import { G, LOOP, W } from './cast.js';
 import { at, egg, limb, mix, mul, pic, ring, spot, strand } from './figure.js';
 import { muse } from './muse.js';
+import { STREET } from './street.js';
 import { HAIR } from './hair.js';
 import { add, dir, len, sub, unit } from './rig.js';
 
@@ -9,7 +10,7 @@ const TAU = Math.PI * 2, PI2 = TAU, S0 = { skip: 0 }; export const css = (c, a =
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dots = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
 // 膝蓋：大腿、小腿一樣長，往前彎
 const knee = (H, F, L) => { const d = sub(F, H), l = Math.min(len(d), L * 2 - .002), u = unit(d), n = unit(add([0, .3, 1], u, -dots([0, .3, 1], u))); return add(add(H, u, l / 2), n, Math.sqrt(Math.max(0, L * L - l * l / 4))); };
-// 膚色、陰影、頭髮（髮根、髮尾、反光）、眼睛由上到下的顏色、身高、肩寬、下襬、頭多大。slim：下巴尖一點的臉，畢聯會和石曜辰是這種，其他人是圓圓的麻糬臉
+// 膚色、陰影、頭髮（髮根、髮尾、反光）、眼睛由上到下的顏色、身高、肩寬、下襬、頭多大。open：額頭露出來，不畫瀏海的影子。slim：下巴尖一點的臉，畢聯會和石曜辰是這種，其他人是圓圓的麻糬臉
 export const WHO = {
   ncugirl: { id: 'girl', girl: 1, style: 'wave', shoe: 'mary', skin: '#FFE7D6', shade: '#F0AF9C', lock: ['#4E2E2C', '#A2654A', '#E3A67E'], iris: ['#3B1A22', '#A04A2C', '#F5A850', '#FFE9B0'], tall: .93, wide: .37, hem: .84, head: 1.17 },
   ncuboy: { id: 'boy', style: 'spike', shoe: 'sneak', skin: '#FCDFC8', shade: '#E6A78C', lock: ['#23273A', '#3F4D78', '#93ABE0'], iris: ['#141A40', '#2A55B8', '#66B9FA', '#DDF6FF'], tall: 1, wide: .46, hem: .7, head: 1.12 },
@@ -43,24 +44,24 @@ function glare(x, who, k, P, fill, mad) {
 function face(who, eye, mouth, talk) {
   const F = who.girl; return pic(`face-${who.id}-${eye}-${mouth}-${talk}`, 640, 640, x => {
     x.scale(1.25, 1.25); x.lineCap = x.lineJoin = 'round'; const P = (s, w, f) => { x.strokeStyle = s; x.lineWidth = w; x.beginPath(); f(); x.stroke(); }, fill = (s, f) => { x.fillStyle = s; x.beginPath(); f(); x.fill(); };
-    if (who.fierce) { const g = x.createLinearGradient(0, 40, 0, 236); g.addColorStop(0, css(who.shade, .85)); g.addColorStop(1, css(who.shade, 0)); x.fillStyle = g; x.fillRect(20, 0, 472, 240); } else fill(css(who.shade, .42), () => { x.moveTo(20, 0); x.lineTo(492, 0); x.lineTo(492, 250); [[452, 176], [410, 232], [372, 172], [322, 222], [284, 168], [246, 214], [206, 168], [160, 226], [116, 176], [72, 236], [20, 190]].forEach(p => x.lineTo(...p)); });   // 瀏海落在額頭上的影子
+    if (who.fierce || who.open) { const g = x.createLinearGradient(0, 40, 0, who.open ? 200 : 236); g.addColorStop(0, css(who.shade, who.open ? .5 : .85)); g.addColorStop(1, css(who.shade, 0)); x.fillStyle = g; x.fillRect(20, 0, 472, 240); } else fill(css(who.shade, .42), () => { x.moveTo(20, 0); x.lineTo(492, 0); x.lineTo(492, 250); [[452, 176], [410, 232], [372, 172], [322, 222], [284, 168], [246, 214], [206, 168], [160, 226], [116, 176], [72, 236], [20, 190]].forEach(p => x.lineTo(...p)); });   // 瀏海落在額頭上的影子
     if (!who.fierce) for (const k of [-1, 1]) {   // 腮紅
       const X = 256 + k * 132, Y = F ? 356 : 352, g = x.createRadialGradient(X, Y, 0, X, Y, 48); g.addColorStop(0, `rgba(255,112,118,${F ? .55 : .32})`); g.addColorStop(1, 'rgba(255,112,118,0)'); x.fillStyle = g; x.fillRect(X - 48, Y - 48, 96, 96);
-      if (F || eye === 'joy') for (let i = 0; i < 3; i++) P('rgba(228,78,92,.62)', 4, () => { x.moveTo(X - 14 + i * 13, Y + 8); x.lineTo(X - 6 + i * 13, Y - 7); }); if (F) fill('rgba(255,255,255,.8)', () => x.ellipse(X - k * 16, Y - 13, 6, 4, -.5, 0, 7));
+      if ((F && !who.cool) || eye === 'joy') for (let i = 0; i < 3; i++) P('rgba(228,78,92,.62)', 4, () => { x.moveTo(X - 14 + i * 13, Y + 8); x.lineTo(X - 6 + i * 13, Y - 7); }); if (F) fill('rgba(255,255,255,.8)', () => x.ellipse(X - k * 16, Y - 13, 6, 4, -.5, 0, 7));
     }
     for (const k of [-1, 1]) {
       if (who.fierce && (!eye || eye === 'keen' || eye === 'mad')) { glare(x, who, k, P, fill, eye === 'mad'); continue; }
-      const sharp = eye === 'keen' || eye === 'mad', w = F ? 57 : 53, h = (F ? 66 : 55) * (sharp ? .84 : eye === 'sad' ? .88 : 1), shut = eye === 'sleep', joy = eye === 'joy' || (eye === 'wink' && k > 0);
+      const sharp = eye === 'keen' || eye === 'mad', calm = who.cool && !eye, w = F ? 57 : 53, h = (F ? 66 : 55) * (sharp ? .84 : calm ? .86 : eye === 'sad' ? .88 : 1), shut = eye === 'sleep', joy = eye === 'joy' || (eye === 'wink' && k > 0);
       x.save(); x.translate(256 + k * (F ? 98 : 96), F ? 294 : 290); x.scale(k, 1);
       // 眉毛：裡面粗、外面收尖
-      const by = (F ? -98 : -82) + (eye === 'star' || mouth === 'o' ? -9 : 0) + (sharp ? 9 : 0) + (joy && eye === 'wink' ? 8 : 0), tilt = sharp ? 15 : eye === 'sad' ? -14 : F ? -2 : 5, fat = F ? 8 : 14;
+      const by = (F ? -98 : -82) + (eye === 'star' || mouth === 'o' ? -9 : 0) + (sharp ? 9 : calm ? 7 : 0) + (joy && eye === 'wink' ? 8 : 0), tilt = sharp ? 15 : eye === 'sad' ? -14 : F ? -2 : 5, fat = F ? 8 : 14;
       fill(css(who.lock[0]), () => { x.moveTo(-39, by + tilt); x.quadraticCurveTo(8, by - 17, 53, by + 5 - tilt * .5); x.quadraticCurveTo(8, by - 17 + fat, -36, by + tilt + fat); x.quadraticCurveTo(-44, by + tilt + fat * .6, -39, by + tilt); });
-      x.rotate(-(sharp ? 9 : eye === 'sad' ? -7 : F ? 2 : 5) * Math.PI / 180);
+      x.rotate(-(sharp ? 9 : calm ? 6 : eye === 'sad' ? -7 : F ? 2 : 5) * Math.PI / 180);
       if (shut || joy) {   // 閉著：笑起來往上彎，睡著往下彎
         const s = joy ? -1 : 1, Y = joy ? 14 : 4; fill(INK, () => { x.moveTo(-w * .96, Y - s * 2); x.quadraticCurveTo(0, Y + s * 46, w * 1.04, Y - s * 6); x.quadraticCurveTo(0, Y + s * (joy ? 26 : 30), -w * .96, Y - s * 2); }); P(INK, 5, () => { x.moveTo(-w * .96, Y - s * 2); x.quadraticCurveTo(0, Y + s * 36, w * 1.04, Y - s * 6); });
         if (F) for (const [a, b, q] of [[1.0, 1.36, 13], [.82, 1.14, 21], [.6, .84, 25]]) P(INK, 5.4, () => { x.moveTo(w * a, Y + (joy ? 5 : -2) - (1 - a) * 22 * -s); x.lineTo(w * b, Y + (joy ? q : q - 2)); }); x.restore(); continue;
       }
-      const lid = () => { x.moveTo(-w * .9, h * .2); if (sharp) x.bezierCurveTo(-w * .74, -h * .74, w * .36, -h * 1.12, w * 1.0, -h * .42); else x.bezierCurveTo(-w * .84, -h * 1.0, w * .42, -h * 1.26, w * .98, -h * .24); }, low = () => { x.bezierCurveTo(w * .97, h * .62, w * .46, h * 1.0, 0, h * .99); x.bezierCurveTo(-w * .52, h * .97, -w * .86, h * .7, -w * .9, h * .2); };
+      const lid = () => { x.moveTo(-w * .9, h * .2); if (sharp || calm) x.bezierCurveTo(-w * .74, -h * .74, w * .36, -h * 1.12, w * 1.0, -h * .42); else x.bezierCurveTo(-w * .84, -h * 1.0, w * .42, -h * 1.26, w * .98, -h * .24); }, low = () => { x.bezierCurveTo(w * .97, h * .62, w * .46, h * 1.0, 0, h * .99); x.bezierCurveTo(-w * .52, h * .97, -w * .86, h * .7, -w * .9, h * .2); };
       x.save(); x.beginPath(); lid(); low(); x.closePath(); x.fillStyle = '#FFFEFC'; x.fill(); x.clip();
       // 虹膜：上深下亮、一絲一絲的紋路、瞳孔、下緣的反光
       const cx = -1, cy = F ? 3 : 2, rx = F ? 39 : 34, ry = F ? 58 : 50, [i0, i1, i2, i3] = (k < 0 && who.iris2) || who.iris, g = x.createLinearGradient(0, cy - ry, 0, cy + ry); [[0, i0], [.34, i0], [.6, i1], [.88, i2], [1, i3]].forEach(([p, c]) => g.addColorStop(p, c));
@@ -68,15 +69,15 @@ function face(who, eye, mouth, talk) {
       for (let i = 0; i < 25; i++) { const a = (i - 1) / 23 * Math.PI, r = .5 + (i % 3) * .1; P(css(i % 2 ? i3 : i1, .42), i % 2 ? 2.2 : 3, () => { x.moveTo(cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r); x.lineTo(cx + Math.cos(a) * rx * .97, cy + Math.sin(a) * ry * .97); }); }
       const q = x.createRadialGradient(cx, cy + ry * .78, 2, cx, cy + ry * .78, ry * .66); q.addColorStop(0, css(i3, .95)); q.addColorStop(1, css(i3, 0)); x.fillStyle = q; x.fillRect(-90, -90, 180, 180);
       fill('#170D1C', () => x.ellipse(cx, cy - ry * .06, rx * .4, ry * .4, 0, 0, 7)); fill(css(i2, .5), () => x.ellipse(cx, cy + ry * .13, rx * .24, ry * .13, 0, 0, 7)); x.restore();
-      P(css(mix(i0, INK, .45)), 5.5, () => x.ellipse(cx, cy, rx, ry, 0, 0, 7)); fill('rgba(52,24,72,.34)', () => { x.moveTo(-90, -120); x.lineTo(90, -120); x.lineTo(90, -h * .42); x.quadraticCurveTo(0, -h * .62, -90, -h * .2); });   // 上眼瞼的影子
+      P(css(mix(i0, INK, .45)), 5.5, () => x.ellipse(cx, cy, rx, ry, 0, 0, 7)); fill('rgba(52,24,72,.34)', () => { x.moveTo(-90, -120); x.lineTo(90, -120); x.lineTo(90, -h * (calm ? .3 : .42)); x.quadraticCurveTo(0, -h * (calm ? .46 : .62), -90, -h * .2); });   // 上眼瞼的影子
       if (eye === 'star') for (const [a, b, r] of [[0, -4, 30], [17, 26, 11]]) fill('#FFF3B8', () => { for (let i = 0; i < 8; i++) { const u = i * Math.PI / 4, d = i % 2 ? r * .34 : r; x.lineTo(a + Math.sin(u) * d, b - Math.cos(u) * d); } });
       else { fill('#FFFFFF', () => x.ellipse(k * -13, -ry * .36, rx * .37, ry * .25, -.35 * k, 0, 7)); fill('rgba(255,255,255,.95)', () => x.ellipse(k * 14, ry * .44, rx * .2, ry * .14, 0, 0, 7)); fill('rgba(255,255,255,.75)', () => x.ellipse(k * -19, ry * .16, rx * .1, ry * .07, 0, 0, 7)); if (sharp) fill('#FFFFFF', () => { for (let i = 0; i < 8; i++) { const u = i * Math.PI / 4, d = i % 2 ? 2.6 : 11; x.lineTo(k * 17 + Math.sin(u) * d, -ry * .28 - Math.cos(u) * d); } }); }
       x.restore();
       // 上睫毛：中間厚、外面翹起來
-      fill(INK, () => { x.moveTo(-w * 1.0, h * .3); if (sharp) { x.bezierCurveTo(-w * .86, -h * .84, w * .34, -h * 1.34, w * 1.08, -h * .6); x.lineTo(w * 1.3, -h * .78); x.quadraticCurveTo(w * 1.2, -h * .36, w * .97, -h * .24); x.bezierCurveTo(w * .4, -h * .9, -w * .62, -h * .6, -w * .84, h * .22); } else { x.bezierCurveTo(-w * .98, -h * 1.14, w * .42, -h * 1.5, w * 1.08, -h * .42); x.lineTo(w * (F ? 1.4 : 1.24), -h * (F ? .62 : .56)); x.quadraticCurveTo(w * 1.24, -h * .16, w * .95, -h * .04); x.bezierCurveTo(w * .5, -h * 1.02, -w * .74, -h * .86, -w * .82, h * .24); } });
+      fill(INK, () => { x.moveTo(-w * 1.0, h * .3); if (sharp || calm) { x.bezierCurveTo(-w * .86, -h * .84, w * .34, -h * 1.34, w * 1.08, -h * .6); x.lineTo(w * 1.3, -h * .78); x.quadraticCurveTo(w * 1.2, -h * .36, w * .97, -h * .24); x.bezierCurveTo(w * .4, -h * .9, -w * .62, -h * .6, -w * .84, h * .22); } else { x.bezierCurveTo(-w * .98, -h * 1.14, w * .42, -h * 1.5, w * 1.08, -h * .42); x.lineTo(w * (F ? 1.4 : 1.24), -h * (F ? .62 : .56)); x.quadraticCurveTo(w * 1.24, -h * .16, w * .95, -h * .04); x.bezierCurveTo(w * .5, -h * 1.02, -w * .74, -h * .86, -w * .82, h * .24); } });
       if (F) for (const [a, b, c, d] of [[1.0, -.18, 1.4, -.2], [.9, -.74, 1.2, -1.02], [.62, -1.0, .8, -1.3]]) P(INK, 6.4, () => { x.moveTo(w * a, h * b); x.quadraticCurveTo(w * (a + c) / 2 + 3, h * (b + d) / 2 + 5, w * c, h * d); });
       P(css(mix(who.shade, INK, .5)), 4, () => { x.moveTo(w * .93, h * .4); x.quadraticCurveTo(w * .6, h * 1.03, 0, h * 1.04); }); if (F) for (const [a, b] of [[.86, .6], [.62, .84]]) P(css(mix(who.shade, INK, .6)), 3.6, () => { x.moveTo(w * a, h * b); x.lineTo(w * (a + .14), h * (b + .17)); });
-      P(css(who.shade, .95), 3.6, () => { x.moveTo(-w * .6, -h * (sharp ? .98 : 1.18)); x.quadraticCurveTo(w * .16, -h * (sharp ? 1.42 : 1.56), w * .92, -h * (sharp ? .98 : .92)); });   // 雙眼皮
+      P(css(who.shade, .95), 3.6, () => { x.moveTo(-w * .6, -h * (sharp || calm ? .98 : 1.18)); x.quadraticCurveTo(w * .16, -h * (sharp || calm ? 1.42 : 1.56), w * .92, -h * (sharp || calm ? .98 : .92)); });   // 雙眼皮
       if (eye === 'sad') { const X = w * .5, Y = h * 1.12; fill('#8FD0FF', () => x.ellipse(X, Y, 9, 14, .2, 0, 7)); fill('#FFFFFF', () => x.ellipse(X - 3, Y - 4, 3, 5, 0, 0, 7)); }
       x.restore();
     }
@@ -131,6 +132,8 @@ const HANG = [-70, 60, -60, 44], STILL = { R: HANG, L: HANG, roll: 0, tilt: 0, s
   girl: { R: [-66, 48, -38, 26], L: [-58, 38, -4, -42], RF: [.02, 0, .12], LF: [-.03, 0, -.08], roll: -1.6, tilt: 5, sink: .03, slope: .03 },   // 一手垂著、一手放在肚子前
   boy: { R: [-66, 56, -50, 34], L: [-42, 105, -38, -62], RF: [.1, 0, .16], LF: [-.04, 0, -.08], roll: 2, tilt: -4, sink: .04, slope: -.035 },   // 左手插腰
   en: STILL, mu: STILL,   // 畢聯會兩個人維持原來的站法
+  acu: { R: [-70, 42, -74, 18], L: [-64, 84, -72, -46], RF: [.12, 0, .2], LF: [-.08, 0, -.1], roll: 2.4, tilt: -5, sink: .05, slope: -.04 },   // 右手提包包、左手插口袋
+  yiyi: { R: [-68, 44, -52, 22], L: [-62, 65, 48, -48], RF: [-.02, 0, .1], LF: [.02, 0, -.1], roll: -1.8, tilt: 6, sink: .03, slope: .03 },   // 左手搭在包包的帶子上
   chen: { R: [-58, 62, -44, 30], L: [-62, 48, -28, -34], RF: [.1, 0, .18], LF: [-.1, 0, -.1], roll: 1.6, tilt: -3, sink: .05, slope: -.03 },
   yue: { R: [-62, 42, -18, 12], L: [-60, 36, -10, -42], RF: [-.03, 0, .02], LF: [.04, .08, -.14, 26], roll: -1.6, tilt: 6, sink: .02, slope: .025 },
 }, FLAT = [0, 0, 0];
@@ -141,7 +144,7 @@ const gownArt = (D, GOWN) => { const girl = stoled(D); return pic(`gown-${D.id}`
   else { x.strokeStyle = '#4C4862'; x.lineWidth = 5; x.beginPath(); x.moveTo(256, 214); x.lineTo(256, 20); x.stroke(); x.fillStyle = '#A9A4C4'; for (const y of [62, 118, 170]) { x.beginPath(); x.arc(256, y, 6, 0, 7); x.fill(); } }
 }); };
 export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0, hop = 0, hold = 0, kind, pose = {} } = {}) {
-  const D = WHO[kind] || muse(kind), GOWN = D.gown || BLACK, Z = EASE[D.id.replace(/\d+/, '')], own = !pose.RF && !pose.LF && !pose.y && !pose.whole, P = { R: Z.R, L: Z.L, al: 1, tilt: Z.tilt, roll: Z.roll, ...(own && { RF: Z.RF, LF: Z.LF }), ...pose }, sink = own ? Z.sink : 0; if (hold && !P.grip && !P.left) P.R = CARRY; nod += P.nod || 0; turn += P.turn || 0; tilt += P.tilt || 0; talk = Math.max(talk, P.talk || 0);
+  const D = WHO[kind] || STREET[kind] || muse(kind), GOWN = D.gown || BLACK, Z = EASE[D.id.replace(/\d+/, '')], own = !pose.RF && !pose.LF && !pose.y && !pose.whole, P = { R: Z.R, L: Z.L, al: 1, bag: !pose.R, tilt: Z.tilt, roll: Z.roll, ...(own && { RF: Z.RF, LF: Z.LF }), ...pose }, sink = own ? Z.sink : 0; if (hold && !P.grip && !P.left) P.R = CARRY; nod += P.nod || 0; turn += P.turn || 0; tilt += P.tilt || 0; talk = Math.max(talk, P.talk || 0);
   const b = Math.sin(t * W) * .016, z = D.tall, hy = 1.5 * z, sy = 2.44 * z + b, base = at(P.x || 0, hop + (P.y || 0), P.z || 0, 0, P.yaw || 0, 0), root = mul(base, mul(at(0, 1.1 - sink, 0, (P.lean || 0) * .8, 0, P.roll || 0), at(0, -1.1, 0))), low = P.whole ? mul(base, mul(at(0, .5, 0, P.lean || 0, 0, P.roll || 0), at(0, -.5, 0))) : base, up = P.whole ? low : root;
   const skin = D.skin, parts = [], arms = [], feet = [], gown = { strap: 1, skip: 1 }, wind = Math.sin(t * W) * .05 + (P.wind || 0) * (.5 + .5 * Math.sin(t * W * 2)), seat = Math.max(0, Math.min(1, -(P.y || 0) / .5)); let grip;
   // 腿：男生黑長褲，女生小腿和白襪子
@@ -158,7 +161,7 @@ export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0,
   // 下襬在 a 方向（0 是正面）的那一點：風再大，吹不到的那一面也是貼在腿上，不會從腿中間穿過去。膝蓋往前頂的時候，布跟著被頂出去
   const skirt = (a, y0, w) => { const d = unit([Math.sin(a), 0, Math.cos(a) * .74]), lee = Math.max(0, d[0] * Math.sign(blow)) * Math.abs(blow), R = rb * .9 * (1 + .05 * Math.abs(blow) * Math.sin(a * 3 - t * W * 2)), q = [B0[0] + Math.sin(a) * R, B0[1] + lee * .16, B0[2] + Math.cos(a) * R * .74], from = [Math.sin(a) * w, Math.cos(a) * w * .74], far = p => p[0] * d[0] + p[2] * d[2] + thick; let push = 0;
     for (const [K, A] of legs) { const u = Math.min(1, Math.max(0, (K[1] - hem) / Math.max(.01, K[1] - A[1]))); push = Math.max(push, far(part(K, A, u)) - dots(q, d)); const v = (y0 - K[1]) / (y0 - q[1]); if (v > .2 && v < 1) push = Math.max(push, (far(K) - (from[0] + (q[0] - from[0]) * v) * d[0] - (from[1] + (q[2] - from[1]) * v) * d[2]) / v); } return add(q, d, Math.min(push, .7)); };
-  if (D.suit) parts.push(...D.suit({ D, up, base, sy, hy, wd, z, t, wind, seat, hold, legs }).map(q => ({ ...q, ...gown }))); else {   // 石曜辰、花令月穿自己的衣服，寫在 muse.js
+  if (D.suit) parts.push(...D.suit({ D, up, base, sy, hy, wd, z, t, wind, seat, hold, legs, P }).map(q => ({ ...q, ...gown }))); else {   // 石曜辰、花令月穿自己的衣服，寫在 muse.js
   parts.push(limb(up, [0, sy - .15, 0], wd * 1.02, [0, hy + .1, 0], wd * 1.0, GOWN[0], { S: SZ, pic: art, box: [0, (sy + .28 + hem) / 2 - .02, wd * 2.7, sy + .3 - hem], ...gown }), limb(up, [0, hy + .3, 0], wd * .98, B0, rb * .92, GOWN[1], { S: SZ, clip: [0, -1, 0, -hem], ...gown }));
   // 百褶：一條一條從胸口垂到下襬，越往下越寬，下襬才有波浪
   for (let i = 0; i < N; i++) { const a = (i + .5) / N * TAU, s = Math.sin(a), c = Math.cos(a), y0 = c > .6 ? top - .24 : top; parts.push(limb(up, [s * wd * .9, y0, c * wd * .9 * .74], .085, skirt(a, y0, wd * .9), rb * .27, GOWN[i % 2], { clip: [0, -1, 0, -(hem + (i % 2) * .02)], ...gown })); }

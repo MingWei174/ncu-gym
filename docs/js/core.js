@@ -333,7 +333,7 @@ export const brief = sets => { const n = new Map(); for (const x of sets) n.set(
 
 // ---------- 松鼠鎮：一天練一個部位蓋一棟，蛋白質吃夠的日子長一棵樹，熱量剛剛好的日子開一間小館 ----------
 // 存檔只記「蓋在第幾塊地」和「合成進哪一棟」，其他都從訓練紀錄算出來，所以刪掉紀錄，房子也會跟著不見
-export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (homeAt(part) ? 8 : EATEN[part] || boxAt(part) ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館和畢聯會館只有扭蛋轉得到；曜辰殿和令月閣到 8 級
+export const EATEN = { tree: '蛋白質吃夠', kcal: '熱量剛剛好' }, topOf = part => (homeAt(part) ? 8 : EATEN[part] || boxAt(part) ? 7 : 6);   // 第 6 級會發光；吃出來的比較好蓋，多一級。學生會館、畢聯會館、飛鼠號地面站只有抽獎拿得到；曜辰殿和令月閣到 8 級
 export const fair = (k, goal) => goal > 0 && k >= goal * .6 && k <= goal * 1.05;   // 熱量剛剛好：沒有超過目標，也不是餓肚子或只記了一餐
 const grade = n => (n >= 8 ? 3 : n >= 4 ? 2 : 1);   // 那天做 4 組直接 2 級、8 組直接 3 級
 function deeds(st) {
@@ -897,7 +897,7 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.diary || {})) if (DAYS_.test(k) && n(v?.mood, 1, 5)) st.diary[k] = { mood: Math.round(v.mood), text: s(v.text, 200) };
   for (const [id, v] of Object.entries(d.met || {})) if (ID.test(id) && DAYS_.test(v)) st.met[id] = v;
   for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);
-  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, sideOf(k) ? CAP : 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
+  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, sideOf(k) || k.startsWith('radio') ? CAP : 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;

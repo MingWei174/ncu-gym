@@ -10,7 +10,8 @@ import { aura, fr, glow, hump, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { BLOOMS, STONES, two } from './moons.js';
 import { darkbolt } from './strokes.js';
 import * as T from './town.js';
-import { Art } from './ui.js';
+import { sfx } from './sound.js';
+import { Art, vibrate } from './ui.js';
 
 const { PI, sin, cos, min, max, abs, floor } = Math, CX = 230, CY = 226, DEEP = 430, H1 = 25, GOLD = '#F0C25A';
 export const NAMES = '一二三四五六七八九十'.split('').concat('十一', '十二');
@@ -35,7 +36,7 @@ const plaque = (x, s, y, onyx, c) => { if (onyx) { poly(x, [[CX - 112, y], [CX -
 // ---------- 晶洞 ----------
 const rad = q => 1 + .045 * sin(q * 3 + 1) + .03 * sin(q * 7 + 2) + .018 * sin(q * 13), N = 44, SHARD = [33, 40], rim = (i, k, lift = 0) => { const q = i / N * TAU - PI / 2, r = rad(q) * k, on = i >= SHARD[0] && i <= SHARD[1], a = (SHARD[0] + SHARD[1]) / 2 / N * TAU - PI / 2; return [CX + cos(q) * 176 * r + (on ? cos(a) * lift : 0), CY + sin(q) * 190 * r + (on ? sin(a) * lift : 0)]; };
 export const crystal = (x, a, b, q, l, w, c, al = 1) => { x.save(); x.globalAlpha *= al; x.translate(a, b); x.rotate(q); for (const [p, f] of [[[[-w, 0], [-w * .82, -l * .74], [0, -l], [-w * .2, 0]], c[3]], [[[-w * .2, 0], [0, -l], [w * .5, -l * .7], [w * .5, 0]], c[2]], [[[w * .5, 0], [w * .5, -l * .7], [0, -l], [w * .82, -l * .72], [w, 0]], c[1]]]) poly(x, p, f); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-w * .2, -2); x.lineTo(0, -l); x.stroke(); x.restore(); };
-export function geode(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
+export function geode(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare, drag = 0, n = 1, busy }) {
   const s = STONES[p.m], c = s.c, X0 = k ? (rnd(floor(t * 38)) - .5) * 9 * k : 0, lift = 15 + 4 * sin(t * 1.3) + 44 * ease(k), beat = .5 + .5 * sin(t * 1.7);
   scene(x, 'onyx', p.m, w, h, t, .5, .3); const v = x.createRadialGradient(CX, CY, 90, CX, CY, 330); v.addColorStop(0, 'rgba(8,4,24,.1)'); v.addColorStop(1, 'rgba(8,4,24,.86)'); x.fillStyle = v; x.fillRect(0, 0, w, h); rays(x, CX, CY, 330, 18, t * .05, c[3], .16 + .5 * k); glow(x, CX, CY, 250, s.glow, .42 + .4 * k);
   x.fillStyle = 'rgba(4,2,14,.6)'; x.beginPath(); x.ellipse(CX, DEEP + 126, 190, 20, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 5; i++) plinth(x, i, 1, c[2]);
@@ -58,15 +59,19 @@ export function geode(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
   { const e = fr(t / 2.8), n = floor(t / 2.8); if (e < .08) darkbolt(x, rnd(n) * w, 0, rnd(n + 3) * w, h * .5, 2.2, s.glow, n * 7, 1 - e / .08, 2); } if (k > .15) { const n = floor(t * 14); for (let i = 0; i < 3; i++) if (rnd(n + i) < k) darkbolt(x, CX + (rnd(n + i * 3) - .5) * 460, -6, CX + (rnd(n + i * 5) - .5) * 150, CY - 120, 4.4, s.glow, n * 5 + i * 13, k, 3); glow(x, CX, CY, 300 * k, '#FFFFFF', .7 * max(0, k - .55) / .45); }
   if (bare) return; people(x, h, t, p, g);
   // 右上垂下來的鎖鏈，是拉桿
-  const pull = 58 * hump(min(1, k * 1.6)), a = 418, b = 92 + pull + 3 * sin(t * 1.6); x.strokeStyle = '#8A80B0'; x.lineWidth = 3; for (let y = -4; y < b - 26; y += 13) { x.beginPath(); x.ellipse(a, y, 3.6, 8, 0, 0, 7); x.stroke(); } glow(x, a, b, 44, s.glow, .5 + .3 * beat); for (const [r, f] of [[27, '#0E0A22'], [24, '#4A3E78'], [20, '#171130']]) { x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(a + cos(PI / 6 + i * PI / 3) * r, b + sin(PI / 6 + i * PI / 3) * r); x.fillStyle = f; x.fill(); } gem(x, p.m, a, b, 13, .1 * sin(t)); hint(x, a, b + 36, t, k);
+  const a = 418, b = 92 + LONG * drag + 3 * sin(t * 1.6); x.strokeStyle = '#8A80B0'; x.lineWidth = 3; for (let y = -4; y < b - 26; y += 13) { x.beginPath(); x.ellipse(a, y, 3.6, 8, 0, 0, 7); x.stroke(); } glow(x, a, b, 44, s.glow, .5 + .3 * beat); for (const [r, f] of [[27, '#0E0A22'], [24, '#4A3E78'], [20, '#171130']]) { x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(a + cos(PI / 6 + i * PI / 3) * r, b + sin(PI / 6 + i * PI / 3) * r); x.fillStyle = f; x.fill(); } gem(x, p.m, a, b, 13, .1 * sin(t)); hint(x, a, b + 36, t, drag, n, busy);
 }
-const hint = (x, a, b, t, k) => { if (k) return; const q = fr(t * .8); x.strokeStyle = `rgba(255,255,255,${.95 * (1 - q)})`; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); for (const d of [0, 9]) { x.moveTo(a - 8, b + q * 10 + d); x.lineTo(a, b + 7 + q * 10 + d); x.lineTo(a + 8, b + q * 10 + d); } x.stroke(); };
+const LONG = 104;   // 拉桿可以往下拉多長
+const hint = (x, a, b, t, d, n, busy) => {
+  if (busy) return; const q = fr(t * .8), full = d >= .92, say = (s, y, z) => { x.font = `700 ${z}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = 'rgba(30,14,60,.82)'; x.strokeText(s, a, y); x.fillStyle = full ? '#FFE27A' : '#FFFFFF'; x.fillText(s, a, y); }; x.strokeStyle = `rgba(255,255,255,${.95 * (1 - q)})`; x.lineWidth = 3.4; x.lineCap = 'round';
+  if (!full) { x.beginPath(); for (const e of [0, 9]) { x.moveTo(a - 8, b + q * 10 + e); x.lineTo(a, b + 7 + q * 10 + e); x.lineTo(a + 8, b + q * 10 + e); } x.stroke(); } say(full ? '放手！' : '往下拉', b + (full ? 12 : 38), full ? 19 : 16); if (!full) say(`抽 ${n} 次`, b + 58, 15);
+};
 
 // ---------- 玻璃罩 ----------
 const bow = (x, X, Y, s, c, d, t, open = 0) => { for (const k of [-1, 1]) { x.fillStyle = d; x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + k * s * .5, Y + s * .7, X + k * s * (.62 + .1 * open) + 2 * sin(t * 1.6 + k), Y + s * 1.5); x.lineTo(X + k * s * .3, Y + s * 1.24); x.quadraticCurveTo(X + k * s * .14, Y + s * .6, X, Y); x.fill(); x.save(); x.translate(X, Y); x.rotate(k * (.06 * sin(t * 1.5) + .5 * open)); x.fillStyle = c; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(k * s * .3, -s * .86, k * s * 1.3, -s * .84, k * s * 1.16, -s * .04); x.bezierCurveTo(k * s * 1.12, s * .5, k * s * .4, s * .4, 0, 0); x.fill(); x.fillStyle = d; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(k * s * .3, -s * .3, k * s * .8, -s * .46, k * s * .84, -s * .1); x.bezierCurveTo(k * s * .8, s * .14, k * s * .36, s * .14, 0, 0); x.fill(); x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.ellipse(k * s * .72, -s * .5, s * .28, s * .08, k * .3, 0, 7); x.fill(); x.restore(); } x.fillStyle = c; x.beginPath(); x.ellipse(X, Y, s * .24, s * .28, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(X - s * .07, Y - s * .09, s * .08, s * .1, 0, 0, 7); x.fill(); };
 const dome = (x, y0, y1) => { x.beginPath(); x.moveTo(CX - 158, y1); x.bezierCurveTo(CX - 164, y1 - 150, CX - 150, y0, CX, y0); x.bezierCurveTo(CX + 150, y0, CX + 164, y1 - 150, CX + 158, y1); x.ellipse(CX, y1, 158, 27, 0, 0, PI); x.closePath(); };
 const flit = (x, X, Y, r, t, a, b) => { const f = .25 + .75 * abs(sin(t * 11)); x.save(); x.translate(X, Y); x.rotate(.3 * sin(t * 3)); for (const s of [-1, 1]) { x.fillStyle = a; x.beginPath(); x.ellipse(s * r * .8 * f, -r * .3, r * f, r, s * .5, 0, 7); x.fill(); x.fillStyle = b; x.beginPath(); x.ellipse(s * r * .6 * f, r * .7, r * .66 * f, r * .6, -s * .4, 0, 7); x.fill(); } x.fillStyle = '#4A2740'; x.beginPath(); x.ellipse(0, 0, r * .14, r * .7, 0, 0, 7); x.fill(); x.restore(); };
-export function cloche(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
+export function cloche(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare, drag = 0, n = 1, busy }) {
   const { f, c } = BLOOMS[p.m], main = mainOf(p.m), Y1 = 396, up = 62 * ease(k), Y = Y1 - 8, open = ease(k);
   scene(x, 'petal', p.m, w, h, t, .5, .4); glow(x, CX, CY, 300, '#FFFFFF', .75); rays(x, CX, CY, 340, 18, t * .05, '#FFFFFF', .3); for (let i = 0; i < 12; i++) if (abs(i - 5.5) > 2) posy(x, f, w * (i + .5) / 12, h - 92 + 12 * sin(i * 2.3) + 26 * (1 - abs(i - 5.5) / 5.5), 26 + 6 * rnd(i), t + i);
   x.fillStyle = down(x, h - 90, h, rgba(c[2], 0), rgba(main, .5)); x.fillRect(0, h - 90, w, 90); x.fillStyle = 'rgba(110,50,90,.24)'; x.beginPath(); x.ellipse(CX, DEEP + 126, 186, 18, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 5; i++) plinth(x, i, 0, main);
@@ -84,14 +89,22 @@ export function cloche(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
   if (k) { for (let i = 0; i < 3; i++) { x.strokeStyle = `rgba(255,255,255,${.7 * k})`; x.lineWidth = 3; x.beginPath(); for (let j = 0; j < 40; j++) { const q = j / 40, a = t * 6 + i * TAU / 3 - q * 4.6; x.lineTo(CX + cos(a) * (40 + q * 170), Y - q * 330 + sin(a) * (6 + q * 30)); } x.stroke(); } glow(x, CX, CY, 320 * k, '#FFFFFF', .85 * max(0, k - .5) / .5); }
   if (bare) return; people(x, h, t, p, g);
   // 右上的緞帶，是拉桿
-  const pull = 58 * hump(min(1, k * 1.6)), a = 418, b = 104 + pull + 3 * sin(t * 1.5), S = 5 * sin(t * 1.3); x.strokeStyle = main; x.lineWidth = 9; x.lineCap = 'butt'; x.beginPath(); x.moveTo(a - 6, -4); x.bezierCurveTo(a - 16 + S, 30, a + 14 - S, 56, a, b); x.stroke(); x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 3; x.stroke(); for (const s of [-1, 1]) poly(x, [[a, b], [a + s * 13, b + 34], [a + s * 5, b + 28], [a - s * 1, b + 34]], c[0]); glow(x, a, b, 40, '#FFFFFF', .7); posy(x, f, a, b, 25, t); hint(x, a, b + 42, t, k);
+  const a = 418, b = 104 + LONG * drag + 3 * sin(t * 1.5), S = 5 * sin(t * 1.3); x.strokeStyle = main; x.lineWidth = 9; x.lineCap = 'butt'; x.beginPath(); x.moveTo(a - 6, -4); x.bezierCurveTo(a - 16 + S, 30, a + 14 - S, 56, a, b); x.stroke(); x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 3; x.stroke(); for (const s of [-1, 1]) poly(x, [[a, b], [a + s * 13, b + 34], [a + s * 5, b + 28], [a - s * 1, b + 34]], c[0]); glow(x, a, b, 40, '#FFFFFF', .7); posy(x, f, a, b, 25, t); hint(x, a, b + 42, t, drag, n, busy);
 }
-// 機器本身。左右拖著轉人；charge 是剛按下去，演一秒多再接動畫
-export function Machine({ p, g, charge, off, onPull }) {
-  const s = useRef({ turn: 0, v: 0, x: null, at: 0 }).current; useEffect(() => { s.turn = 0; }, [p.key]);
+// 機器本身。左右拖著轉人；右上的鎖鏈（緞帶）往下拉到底、放手才會抽，點一下只會晃。鍵盤和報讀軟體按下去就算拉。charge 是剛拉完，演一秒多再接動畫；call 變了就晃一下，提醒要用拉的
+export function Machine({ p, g, charge, off, n, call, onPull }) {
+  const s = useRef({ turn: 0, v: 0, x: null, at: 0, d: 0, y: null, b: 0 }).current, onyx = p.side === 'onyx'; useEffect(() => { s.turn = 0; }, [p.key]); useEffect(() => { if (call) s.b = 1; }, [call]);
   const grab = e => { s.x = e.clientX; s.v = 0; const move = q => { s.v = (q.clientX - s.x) * .7; s.turn += s.v; s.x = q.clientX; }, end = () => { s.x = null; for (const k of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(k, k === 'pointermove' ? move : end); }; addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); };
-  const draw = (x, w, h, t) => { if (s.x == null) { s.turn += s.v; s.v *= .93; } if (charge && s.seen !== charge) { s.seen = charge; s.at = t; } (p.side === 'onyx' ? geode : cloche)(x, w, h, t, { p, g, turn: s.turn, k: charge ? min(1, (t - s.at) / CHARGE) : 0 }); };
-  return html`<div class=${`vessel ${p.side}`}><div class="turner" onPointerDown=${grab}><${Art} w=${460} h=${DEEP + 151} live every=${32} deps=${[p.key, !!charge]} label=${`${p.hero}，${p.theme}。左右拖可以轉`} draw=${draw} /></div>${!off && html`<button class="lever8" disabled=${!!charge} onClick=${onPull} aria-label=${p.side === 'onyx' ? '拉鎖鏈，抽一次' : '拉緞帶，抽一次'}></button>`}</div>`;
+  const hold = e => {
+    const el = e.currentTarget, y0 = e.clientY, long = el.parentNode.clientWidth / 460 * LONG; let last = 0; el.setPointerCapture(e.pointerId); s.y = y0; s.b = 0; s.pulled = 0;
+    el.onpointermove = q => { s.d = min(1, max(0, (q.clientY - y0) / long)); const k = floor(s.d * 6); if (k !== last) { last = k; sfx(k > 5 ? (onyx ? 'knock' : 'tap') : 'tick'); vibrate(k > 5 ? [20, 30, 40] : 6); } };
+    el.onpointerup = el.onpointercancel = q => { el.onpointermove = el.onpointerup = el.onpointercancel = null; s.y = null; if (q.type === 'pointerup' && s.d >= .92) { s.pulled = 1; onPull(); } else s.b = .8; };
+  };
+  const draw = (x, w, h, t) => {
+    const dt = min(.1, max(0, t - (s.last || t))); s.last = t; if (s.x == null) { s.turn += s.v; s.v *= .93; } if (charge && s.seen !== charge) { s.seen = charge; s.at = t; } const k = charge ? min(1, (t - s.at) / CHARGE) : 0; if (s.y == null) s.d *= .001 ** dt; s.b *= .12 ** dt;
+    (onyx ? geode : cloche)(x, w, h, t, { p, g, turn: s.turn, k: charge ? k : .22 * s.d, drag: charge && !s.pulled ? .56 * hump(min(1, k * 1.6)) : s.d + s.b * .26 * abs(sin(t * 7)), n, busy: !!charge });
+  };
+  return html`<div class=${`vessel ${p.side}`}><div class="turner" onPointerDown=${grab}><${Art} w=${460} h=${DEEP + 151} live every=${s.y == null ? 32 : 16} deps=${[p.key, !!charge, n]} label=${`${p.hero}，${p.theme}。左右拖可以轉`} draw=${draw} /></div>${!off && html`<button class="lever8" disabled=${!!charge} onPointerDown=${hold} onClick=${e => { if (!e.detail) onPull(); }} aria-label=${`${onyx ? '把鎖鏈往下拉' : '把緞帶往下拉'}，抽 ${n} 次`}></button>`}</div>`;
 }
 export const CHARGE = 1.15;
 

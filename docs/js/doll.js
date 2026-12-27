@@ -20,7 +20,7 @@ export function reach(d, turn = -12, t) {   // t：只問那一刻，不給就�
   const n = t == null ? 6 * beats(d) : 1; for (let i = 0; i < n; i++) for (const q of model({ ...d, g: d.g || NONE }, { t: t ?? i / 6 * LOOP, pose: d.pose }).parts) {
     const m = mul(cam, q.m), S = q.S;
     if (q.k < 2) { const r = q.k ? [S[0] + S[1], S[1] * q.e[0], S[2] + S[1]] : S, e = j => Math.hypot(m[j] * r[0], m[4 + j] * r[1], m[8 + j] * r[2]) * (!q.k && Math.min(...q.e) < .5 ? 1.25 : 1); see(m[12], m[13], e(0), e(1)); }
-    else for (const p of q.k === 3 ? [q.P, S.map((n, j) => (q.P[j] + 2 * n + q.Q[j]) / 4), q.Q] : [q.P, q.Q]) { const r = q.k === 3 ? q.e[0] : p[3], [X, Y] = spot(m, p); see(X, Y, r, r); }
+    else for (const p of q.k % 2 ? [q.P, S.map((n, j) => (q.P[j] + 2 * n + q.Q[j]) / 4), q.Q] : [q.P, q.Q]) { const r = q.k % 2 ? q.e[0] : p[3], [X, Y] = spot(m, p); see(X, Y, r, r); }
   }
   const out = { top, low, side }; far.set(key, out); return out;
 }

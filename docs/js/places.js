@@ -63,6 +63,7 @@ fair｜松果賞｜松果賞｜strip fair:松果賞
 star｜星座賞｜星座.{0,2}賞|神祕賞|星座抽｜strip fair:神祕賞
 union｜學生會扭蛋｜學生會|扭蛋｜strip fair:學生會
 alumn｜畢聯會扭蛋｜畢聯會｜strip fair:畢聯會
+radio｜成為小行星｜小行星|收訊號|飛鼠號|觀測日誌|阿粗|小依｜strip fair:成為小行星
 pine｜每月松果箱｜松果箱｜strip fair:松果箱
 more｜設定｜設定｜set
 sound｜聲音和動畫開關｜聲音|音效|靜音|(關|開).{0,3}動畫|動畫.{0,3}(關|開)｜set see:聲音和動畫

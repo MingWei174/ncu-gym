@@ -10,6 +10,7 @@ import { drawMark } from './marks.js';
 import { MORE_REELS } from './films2.js';
 import { LAST_REELS } from './films3.js';
 import { NEW_REELS } from './films4.js';
+import { RADIO_REELS } from './films5.js';
 import { REPLAY_REELS } from './replay.js';
 import { REIGN_REELS } from './reigns.js';
 import { WAY_REELS } from './stroll.js';
@@ -133,6 +134,6 @@ function title(x, W, H, t, { me, title: n, rank }) {
 export const REELS = {
   foe: { name: '魔王登場', long: 5, buzz: [[1, 40], [1.4, 50], [1.8, 70], [2.2, [60, 40, 160]]], draw: foe }, win: { name: '打倒魔王', long: 5.5, buzz: [[1.5, [120]], [2.98, 50]], draw: win }, best: { name: '新紀錄', long: 4.6, buzz: [[.8, 30], [.98, 40], [1.3, 30], [1.48, 40], [2, [90, 40, 90]]], draw: best }, level: { name: '升級', long: 4.2, buzz: [[1.85, [40, 40, 140]]], draw: level },
   mate: { name: '新夥伴', long: 4.8, buzz: [[.25, 30], [.47, 30], [.69, 30], [1.6, [40, 40, 90]]], draw: mate }, build: { name: '地標蓋好了', long: 5, buzz: [[.1, 20], [.38, 20], [.66, 20], [.94, 20], [1.95, 80]], draw: build }, pull: { name: '拔出來', long: 3.1, buzz: [[.1, 60], [.62, 80], [1.18, [30, 30, 60]]], draw: pull }, title: { name: '頒稱號', long: 4.7, buzz: [[1.68, [60, 40, 160]]], draw: title },
-  ...MORE_REELS, ...LAST_REELS, ...NEW_REELS, ...WAY_REELS, ...REIGN_REELS, ...ZENITH_REELS, ...REPLAY_REELS,
+  ...MORE_REELS, ...LAST_REELS, ...NEW_REELS, ...RADIO_REELS, ...WAY_REELS, ...REIGN_REELS, ...ZENITH_REELS, ...REPLAY_REELS,
 };
 export { boom, doll, fit, flash, label, party, puff, strip, unit, wash, words };   // films2.js 也用同一套筆

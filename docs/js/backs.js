@@ -5,6 +5,8 @@ import { two } from './moons.js';
 import { drawSign, heaven, SIGNS } from './signs.js';
 import { GRADBG } from './gradbg.js';
 import { gradSketch } from './gradsk.js';
+import { orbita, papery } from './depart.js';
+import { SKIES } from './skies.js';
 import { sketch } from './sketch.js';
 
 const W = 460, H = 260, R = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, TAU = Math.PI * 2, mod = (a, b) => ((a % b) + b) % b;
@@ -82,7 +84,7 @@ const DRAW = {
     x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; box(x, 'rgba(20,16,50,.5)', 14, 14, 66, 24, 12); x.fillStyle = '#FFF6DC'; x.fillText(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(mod(h, 1) * 6) * 10).padStart(2, '0')}`, 26, 27);
   },
   // ---- 學生會扭蛋 ----
-  sketc: sketch, gradu: gradSketch, ...GRADBG,
+  sketc: sketch, gradu: gradSketch, orbita, papery, ...GRADBG, ...SKIES,
   // 宿舍十二點：23:59 還很亮，一到 00:00 大燈全滅，小燈一盞一盞亮起來
   dormn(x, t) {
     const p = mod(t + 5, 14), off = p > 4 && p < 13.2, nite = Math.min(1, Math.max(0, (p - 4) * 3)) * Math.min(1, Math.max(0, (13.4 - p) * 5)); wash(x, off ? '#0A1030' : '#141C4A', off ? '#1E2A62' : '#2C3C82', off ? '#38407E' : '#4E5AA2'); night(x, t, 50, 90); dot(x, '#FFF3C9', 402, 40, 21); dot(x, off ? '#151D48' : '#1E2860', 393, 35, 19); halo(x, 404, 42, 70, 'rgba(255,240,190,.6)');
@@ -130,6 +132,7 @@ export const BACKS = [
   ['bzodia', '黃道十二宮', 4, 0, ['zodiac', 4], 'zodia'],
   ['bdayni', '一天二十四小時', 4, 0, 'login', 'dayni'], ['bdorm', '宿舍十二點', 3, 0, 'union', 'dormn'], ['bdead', '死線倒數', 3, 0, 'union', 'deadl'], ['bsketc', '素描中大', 4, 0, 'union', 'sketc'],
   ['bgradu', '畢業那天', 4, 0, 'alumn', 'gradu'], ['bfilm', '四年膠捲', 3, 0, 'alumn', 'film'], ['bprom', '舞會之夜', 3, 0, 'alumn', 'prom'], ['bempt', '搬空的房間', 4, 0, 'alumn', 'empty'], ['btrai', '離開的列車', 4, 0, 'alumn', 'train'],
+  ['borbi', '從觀測台出發', 4, 0, 'radio', 'orbita'], ['bpape', '貼在紙上的星空', 4, 0, 'radio', 'papery'], ['bnois', '滿天雜訊', 3, 0, 'radio', 'noise'], ['bsatn', '那晚的土星', 3, 0, 'radio', 'ringed'], ['bligh', '第一道光', 3, 0, 'radio', 'first'], ['blaun', '升空', 3, 0, 'radio', 'lift'], ['bsile', '沉默的第二十二天', 4, 0, 'radio', 'silent'], ['brbit', '十二條軌道', 4, 0, 'radio', 'twelve'],
 ].map(([id, name, rare, price, how, draw]) => ({ id, name, rare, price, limit: typeof how === 'string' ? how : undefined, feat: Array.isArray(how) ? how : undefined, draw: DRAW[draw] }));
 // 石破花開的二十四個，跟抽獎頁的展示台是同一張
 for (const s in SKY) SKY[s].forEach((name, m) => BACKS.push({ id: (s === 'onyx' ? 'bst' : 'bfl') + two(m), name, rare: 3, price: 0, limit: s, draw: AIRS[s][m] }));

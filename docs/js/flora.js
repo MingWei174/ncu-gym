@@ -35,7 +35,7 @@ const BLOOM = [
   { odd: 'horn' },
   { petals: [[8, 1, .36, 'tooth', '#E25C9E', '#FFC3DF']], core: ['disk', '#FFC52E', '#E08A12'] },
   { petals: [[7, 1, .26, 'point', '#2F8A4E', '#1F6A3A'], [7, .92, .27, 'point', '#F0364A', '#B8112A'], [6, .64, .26, 'point', '#FF5A66', '#D81E36']], core: ['bead', '#FFD94A', '#7FC24A'] },
-], ALL = [...F, ...BLOOM];
+]; export const ALL = [...F, ...BLOOM];
 // 一朵花，正面。先畫好一張存起來，之後只要貼上去：花瓣多的一朵有六十幾片
 const PIC = [];
 const pic = m => {

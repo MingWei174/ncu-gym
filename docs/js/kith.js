@@ -8,10 +8,12 @@ const sheet = (m, w, h, c, o) => egg(m, [w, h, .035], c, { e: [.18, .18], ...o }
 const word = (key, t, bg, fg, w = 200, h = 80, size = 44) => pic(`kw-${key}`, w, h, x => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.font = `700 ${size}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, w / 2, h / 2 + 2, w - 10); });
 export const KITH = {
   // ---- 特別獎：動漫風，全程平塗加描邊（toon） ----
-  ncugirl: { name: '小中', kind: '中央大學的女生', human: 1, toon: 1, limit: 'union', coat: '#34323F', patch: '#4E2E2C', voice: 'girl' },
-  ncuboy: { name: '阿央', kind: '中央大學的男生', human: 1, toon: 1, limit: 'union', coat: '#34323F', patch: '#23273A', neck: 'herof.0', voice: 'boy' },
-  ncumu: { name: '小沐', kind: '畢聯會的男生', human: 1, toon: 1, limit: 'alumn', coat: '#38324F', patch: '#A99CD6', voice: 'boy' },
-  ncuen: { name: '小恩', kind: '畢聯會的女生', human: 1, toon: 1, limit: 'alumn', coat: '#38324F', patch: '#43356E', voice: 'girl' },
+  ncugirl: { name: '小中', kind: '中央大學的女生', human: 1, lead: 1, toon: 1, limit: 'union', coat: '#34323F', patch: '#4E2E2C', voice: 'girl' },
+  ncuboy: { name: '阿央', kind: '中央大學的男生', human: 1, lead: 1, toon: 1, limit: 'union', coat: '#34323F', patch: '#23273A', neck: 'herof.0', voice: 'boy' },
+  ncumu: { name: '小沐', kind: '畢聯會的男生', human: 1, lead: 1, toon: 1, limit: 'alumn', coat: '#38324F', patch: '#A99CD6', voice: 'boy' },
+  ncuen: { name: '小恩', kind: '畢聯會的女生', human: 1, lead: 1, toon: 1, limit: 'alumn', coat: '#38324F', patch: '#43356E', voice: 'girl' },
+  acu: { name: '阿粗', kind: '把包包提著走的男生', human: 1, lead: 1, toon: 1, limit: 'radio', coat: '#2B2F3A', patch: '#15141D', face: 'redsh.4', voice: 'boy' },
+  yiyi: { name: '小依', kind: '走路會回頭的女生', human: 1, lead: 1, toon: 1, limit: 'radio', coat: '#2B2F3A', patch: '#8A5A42', back: 'slouc.0', voice: 'girl' },
 
   // ---- 學生會扭蛋的大獎 ----
   // 呱呱：中大湖的小鴨，第一天上學就跟著新生走進教室了

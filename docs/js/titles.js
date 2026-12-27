@@ -86,6 +86,13 @@ const ROWS = [
   ['hirek', '錄取通知', 3, '畢聯會扭蛋第 4 輪的大獎', '個', 1, f => +f.had.has('hirek'), 'offer', ['#FFD98A', '#34507F']],
   ['bellk', '下課鐘響了', 3, '畢聯會扭蛋第 8 輪的大獎', '個', 1, f => +f.had.has('bellk'), 'bell', ['#FFD36B', '#A8642A']],
   ['gradk', '把青春留在中大', 5, '畢聯會扭蛋的特別獎', '個', 1, f => +f.had.has('gradk'), 'gradk', ['#FFE27A', '#6A35A0']],
+  // ---- 成為小行星 ----
+  ['satk', '排隊看過土星的人', 3, '成為小行星第 1 輪的大獎', '個', 1, f => +f.had.has('satk'), 'ringd', ['#FFE0A0', '#8A5A3A']],
+  ['namek', '替星星取過名字', 3, '成為小行星第 11 輪的大獎', '個', 1, f => +f.had.has('namek'), 'chart', ['#FFD9A8', '#7A3A5E']],
+  ['silek', '雜訊裡還在聽的人', 3, '成為小行星第 8 輪的大獎', '個', 1, f => +f.had.has('silek'), 'hiss', ['#BFCBE6', '#3A4258']],
+  ['gotk', '收到，請回答', 3, '成為小行星第 10 輪的大獎', '個', 1, f => +f.had.has('gotk'), 'reply', ['#5FF0A8', '#0E5A5A']],
+  ['asterk', '以我為名的小行星', 5, '成為小行星的特別獎', '個', 1, f => +f.had.has('asterk'), 'asterk', ['#FFE27A', '#4A3AC4']],
+  ['eachk', '在各自的軌道上發光', 6, '成為小行星十二輪全部集滿，阿粗、小依、稱號和其中一張背景都收到', '樣', 16, f => Math.min(12, f.eras.radio) + ['acu', 'yiyi', 'asterk'].filter(id => f.had.has(id)).length + +['borbi', 'bpape'].some(id => f.had.has(id)), 'eachs', ['#FFE9A8', '#5A3AE0']],
   // ---- 中大這幾年的梗：不點名任何人 ----
   ['hourk', '時數是真的', 2, '訓練累積 120 小時', '小時', 120, f => f.hours, 'hours', ['#BFE3FF', '#3F7FC4']],
   ['gluek', '收據黏貼組長', 2, '在商店花掉 150,000 金幣', '金幣', 15e4, f => f.spent, 'recpt', ['#FFE9A8', '#C98A3E']],
