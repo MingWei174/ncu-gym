@@ -3,6 +3,7 @@ import { html } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
 import { Chest, Chests } from './chest.js';
+import { chests } from './loot.js';
 import { FOE, FOES, GIANTS, HALL, MUSCLES, WORLDS } from './data.js';
 import { still } from './doll.js';
 import { drawFoe, foeStill } from './foes.js';
@@ -10,7 +11,7 @@ import { glow, rays, rnd, starry } from './fx.js';
 import { num } from './log.js';
 import { BONUS, WAGE } from './rewards.js';
 import * as T from './town.js';
-import { Art, Coin, Gem, Icon } from './ui.js';
+import { Art, Coin, Gem, Icon, useView, Views } from './ui.js';
 
 export const won = st => new Set(Object.keys(st.wins).map(w => C.teamBoss({}, w).id));   // 跟隊友打贏過的大魔王
 export const worldly = st => new Set(Object.entries(st.world).filter(([, lv]) => lv).map(([w]) => C.worldBoss(w).id));   // 跟大家打贏過的世界魔王
@@ -57,17 +58,19 @@ function World({ st, globe, wks, soc, go }) {
       : soc.mine ? html`<p>${globe?.bad ? '連不上世界魔王。資料庫的安全規則可能還沒更新，或現在沒有網路。' : '正在看大家打到哪裡…'}</p>` : html`<p>所有用健好就瘦的人一起打同一隻。要登入，才知道大家打到哪裡。</p><button class="btn" onClick=${() => go('friends')}>去登入</button>`}
     <h3>你這週打了 <b class="num">${mine}</b> 下</h3><p class="soft">練一天 ${C.SWING.day} 下（最多 5 天，現在 ${w.visits} 天）、蛋白質吃夠一天 ${C.SWING.food} 下（${w.protein} 天）、每走 7,000 步 ${C.SWING.walk} 下（最多 12 下）。不比重量，一週最多 100 下。${mine < C.LEAST ? `打滿 ${C.LEAST} 下就分得到寶箱。` : '每打完一個階段，你就多一個星光箱。'}</p></section>`;
 }
-export function Arena({ st, up, say, g, rw, look, go, soc, globe, wks, film }) {
+export function Arena({ st, up, say, g, rw, look, go, soc, globe, wks, film, aim }) {
+  const [view, pick] = useView(aim, 'week', 'chest', 'world', 'team', 'loot');
   const wk = C.monday(Date.now()), b = C.boss(st, wk), all = rw.f.foes, key = C.ymd(wk), team = soc.team, big = team?.uids.length > 1 && C.teamBoss(team.who, key), beat = won(st), every = [...FOES, ...GIANTS, ...WORLDS], got = f => all.has(f.id) || beat.has(f.id) || worldly(st).has(f.id);
-  return html`<section><div class="row between"><h2>${b.name}</h2><span class="tag" style=${`--c:${HALL[b.weak][1]}`}>弱點：${MUSCLES[b.weak]}</span></div><p>${b.note}</p><blockquote class="quote foe"><b>${b.name}</b>${b.left ? b.say : '……你們贏了。下週再來。'}</blockquote>
+  return html`<${Views} now=${view} pick=${pick} list=${[['week', 'boss', '這週'], ['chest', 'chest', '寶箱', chests(st).filter(c => !c.got).length], ['world', 'globe', '世界魔王'], ['team', 'friends', '隊伍魔王'], ['loot', 'cup', '戰利品']]} />
+    ${view === 'week' && html`<section><div class="row between"><h2>${b.name}</h2><span class="tag" style=${`--c:${HALL[b.weak][1]}`}>弱點：${MUSCLES[b.weak]}</span></div><p>${b.note}</p><blockquote class="quote foe"><b>${b.name}</b>${b.left ? b.say : '……你們贏了。下週再來。'}</blockquote>
       <${Hp} b=${b} /><p class="num">${b.left ? html`打了 <b>${num(b.hit)}</b>，還剩 <b>${num(b.left)}</b>。${left(wk)}。` : '這週的五隻都打倒了。'}</p>
       ${b.list.length > 1 && html`<${Chain} b=${b} />`}<p class="soft">打倒一隻，下一隻馬上出來，一週最多五隻。每隻掉一個寶箱、${WAGE.link + WAGE.step * 2} 金幣和 ${BONUS.boss} 顆鑽石。</p>
       <button class="btn big" onClick=${() => go('train')}>${b.left ? `去練，練${MUSCLES[b.weak]}更痛` : '去練'}</button></section>
-    <${Chests} st=${st} up=${up} say=${say} g=${g} film=${film} />
-    <${World} st=${st} globe=${globe} wks=${wks} soc=${soc} go=${go} />
-    <section><h2>隊伍魔王</h2>${big ? html`<${Fight} b=${big} unit=" 擊" note=${`「${big.say}」一人來一天打一下，每人每週最多三下${big.all ? '；全員到齊，多打一下' : '，全員都來過再多一下'}。`} />` : html`<div class="row"><${Foe} id=${C.teamBoss({}, key).id} size=${92} /><p>兩個人以上組隊，才打得到${C.teamBoss({}, key).name}。比有沒有來，不比舉多重。打贏掉一個金箱。</p></div>`}<button class="btn alt" onClick=${() => go('friends')}>${team ? '看隊伍' : '去組隊'}</button></section>
-    <section><h2>這週的傷害</h2>${Object.entries(SRC).map(([k, [icon, name, how]]) => html`<div class="src" key=${k}><${Icon} n=${icon} size=${22} /><p><b>${name}</b><small>${how}</small></p><b class="num">${num(b.list.reduce((n, f) => n + f.by[k], 0))}</b></div>`)}<p class="soft">${b.first ? '第一週的血量是固定的，之後會照你最近四週的平均算。' : `前三隻的血量加起來，是你最近幾週平均訓練量的 1.15 倍${st.easy[wk] ? '，考試週減半' : ''}。`}照平常的量練，一週大約打倒三隻；多練的那幾天就去打第四、第五隻。</p></section>
-    <section><h2>戰利品 <small class="num">${every.filter(got).length}/${every.length}</small></h2><div class="sights">${every.map(f => html`<button key=${f.id} onClick=${() => go('dex', 'foe')}><${Foe} id=${f.id} size=${92} dim=${!got(f)} /><b>${got(f) ? f.name : '？'}</b><small>${got(f) ? f.loot : f.weak ? '還沒打贏' : GIANTS.includes(f) ? '隊伍魔王' : '世界魔王'}</small></button>`)}</div></section>`;
+    <section><h2>這週的傷害</h2>${Object.entries(SRC).map(([k, [icon, name, how]]) => html`<div class="src" key=${k}><${Icon} n=${icon} size=${22} /><p><b>${name}</b><small>${how}</small></p><b class="num">${num(b.list.reduce((n, f) => n + f.by[k], 0))}</b></div>`)}<p class="soft">${b.first ? '第一週的血量是固定的，之後會照你最近四週的平均算。' : `前三隻的血量加起來，是你最近幾週平均訓練量的 1.15 倍${st.easy[wk] ? '，考試週減半' : ''}。`}照平常的量練，一週大約打倒三隻；多練的那幾天就去打第四、第五隻。</p></section>`}
+    ${view === 'chest' && html`<${Chests} st=${st} up=${up} say=${say} g=${g} film=${film} />`}
+    ${view === 'world' && html`<${World} st=${st} globe=${globe} wks=${wks} soc=${soc} go=${go} />`}
+    ${view === 'team' && html`<section><h2>隊伍魔王</h2>${big ? html`<${Fight} b=${big} unit=" 擊" note=${`「${big.say}」一人來一天打一下，每人每週最多三下${big.all ? '；全員到齊，多打一下' : '，全員都來過再多一下'}。`} />` : html`<div class="row"><${Foe} id=${C.teamBoss({}, key).id} size=${92} /><p>兩個人以上組隊，才打得到${C.teamBoss({}, key).name}。比有沒有來，不比舉多重。打贏掉一個金箱。</p></div>`}<button class="btn alt" onClick=${() => go('friends')}>${team ? '看隊伍' : '去組隊'}</button></section>`}
+    ${view === 'loot' && html`<section><h2>戰利品 <small class="num">${every.filter(got).length}/${every.length}</small></h2><div class="sights">${every.map(f => html`<button key=${f.id} onClick=${() => go('dex', 'foe')}><${Foe} id=${f.id} size=${92} dim=${!got(f)} /><b>${got(f) ? f.name : '？'}</b><small>${got(f) ? f.loot : f.weak ? '還沒打贏' : GIANTS.includes(f) ? '隊伍魔王' : '世界魔王'}</small></button>`)}</div></section>`}`;
 }
 // 單獨一隻，圖鑑用
 export const Foe = ({ id, size = 100, dim, live }) => html`<span class=${`good ${dim ? 'shade' : ''}`} style=${`width:${size}px`}><${Art} w=${116} h=${112} live=${live} every=${live ? 40 : 1e9} deps=${[id]} label=${dim ? '' : FOE[id].name} draw=${(x, w, h, t) => (live ? drawFoe(x, id, w / 2, h - 8, 112, { t, turn: -14 }) : T.put(x, foeStill(id, { h: 112, turn: -14 }), w / 2, h - 8))} /></span>`;

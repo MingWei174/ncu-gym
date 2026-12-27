@@ -177,7 +177,7 @@ q_C5suVSNaA 買教練課前先看這支
 Atk9UzcqY6Y 居家徒手：一根棍子、兩張椅子
 Rs57qGGTPHc 50 歲該練壯還是練強
 eZcHFyCUx1I 睡前伸展`.trim().split('\n').map(r => [r.slice(0, 11), r.slice(12)]));
-export const KINDS = { start: ['新手先看', 'follow'], part: ['練哪裡', 'body'], train: ['訓練觀念', 'train'], gear: ['器材和動作', 'machine'], food: ['飲食', 'food'], rest: ['恢復和受傷', 'moon'] };
+export const KINDS = { start: ['新手先看', 'follow', '新手'], part: ['練哪裡', 'body', '部位'], train: ['訓練觀念', 'train', '訓練'], gear: ['器材和動作', 'machine', '器材'], food: ['飲食', 'food', '飲食'], rest: ['恢復和受傷', 'moon', '恢復'] };
 // 新手先看：照順序
 export const START = ['new', 'fail', 'weight', 'ecc', 'split', 'protein', 'sore'];
 

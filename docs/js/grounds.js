@@ -1,5 +1,6 @@
 // 地面：環校道路、田徑場、球場、游泳池、棒球場、中大湖、大草坪、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
 // x 是已經轉成世界座標的畫筆：1 = 一塊地的寬，圓形畫出來會自己變成躺平的
+import { plaza } from './dome.js';
 import { AREAS, CAMPUS, inside, LOOP, PITCH as U, ROAD as W, toLoop } from './campus.js';
 import { petal } from './flora.js';
 import { gem } from './facet.js';
@@ -13,7 +14,7 @@ const word = (x, t, a, b, size, c, w) => { x.save(); x.translate(a, b); x.scale(
 const up = (x, c, w, a, b, h) => run(x, c, w, [[a, b], [a - h, b - h]]);   // 直立的桿子：螢幕上往上，就是世界座標兩邊一起減
 
 // 路：先畫校外連過來的，再畫環校道路，最後是校園連到環校道路的出入口
-const GATES = [[0, -8, 0, -1], [8, 1, 1, 0], [1, 10, 0, 1], [-7, 1, -1, 0], [-6, 6, -1, 0]].map(([i, j, a, b]) => { const p = [i * U + 1 + a * (1 + W), j * U + 1 + b * (1 + W)]; return [p, toLoop(...p).p]; });
+const GATES = [[2, -8, 0, -1], [8, 1, 1, 0], [1, 10, 0, 1], [-7, 1, -1, 0], [-6, 6, -1, 0]].map(([i, j, a, b]) => { const p = [i * U + 1 + a * (1 + W), j * U + 1 + b * (1 + W)]; return [p, toLoop(...p).p]; });
 export function roads(x, paths) {
   const th = theme(), all = [...paths, ...GATES];
   for (const p of all) run(x, th.kerb, .84, p); run(x, th.kerb, 1.18, LOOP, { close: 1 }); for (const p of all) run(x, th.road, .7, p); run(x, th.road, 1, LOOP, { close: 1 });
@@ -70,6 +71,7 @@ const DRAW = {
   },
   // 中大路：中間一條路，兩邊的木棉花在 map.js 種
   avenue(x, a, b, w, h) { const th = theme(), cx = a + w / 2; rect(x, th.lawn, a, b, w, h, .2); rect(x, th.kerb, cx - .62, b - .1, 1.24, h + .2, 0); rect(x, th.road, cx - .54, b - .1, 1.08, h + .2, 0); run(x, th.dash, .06, [[cx, b], [cx, b + h]], { dash: [.3, .24] }); for (let i = 0, n = Math.round(h * 8); i < n; i++) dot(x, i % 3 ? '#F2762E' : '#F9A03F', cx + (i % 2 ? 1 : -1) * (.78 + (i * .37 % 1) * .6), b + .2 + i / n * (h - .4), .05); },
+  dome: (x, a, b, w, h) => plaza(x, a, b, w, h, { rect, dot, run, th: theme() }),
   pond(x, a, b, w, h) { const th = theme(), cx = a + w / 2, cy = b + h / 2; rect(x, th.lawn, a, b, w, h, .2); dot(x, '#F0E4CE', cx, cy, 1.12, .94); dot(x, th.water[0], cx, cy, .98, .8); dot(x, th.water[1], cx - .08, cy - .06, .72, .56); for (let i = 0; i < 11; i++) { const q = i * 2.4, r = .28 + (i * .41 % 1) * .52; dot(x, i % 3 ? '#4FA05A' : '#6CBF6A', cx + Math.cos(q) * r, cy + Math.sin(q) * r * .8, .13); if (i % 2) dot(x, th.bloom, cx + Math.cos(q) * r, cy + Math.sin(q) * r * .8 - .02, .06); } },
 };
 // 百花川：沿著擂台下面那條路流過整個校園，直的路從橋上過

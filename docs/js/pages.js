@@ -1,6 +1,6 @@
 // 三個比較大的頁面：圖表、成就和稱號、跟阿鐵聊天
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { answer, ASK, study, todayFacts } from './coach.js';
+import { answer, ASK, guide, readTour, study, todayFacts, WHERE } from './coach.js';
 import { RECAPTCHA } from './config.js';
 import { drawCap } from './caps.js';
 import * as C from './core.js';
@@ -101,7 +101,7 @@ export function CoachCap({ d, talk }) {
     if (!ready()) { x.fillStyle = '#FFFFFF'; x.font = '700 15px GoRound, sans-serif'; x.textAlign = 'center'; x.fillText('這台裝置畫不出立體的角色，問問題不受影響', X, 60); }
   }} /></button>`;
 }
-export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop, look, g, setFit }) {
+export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk, log, setLog, tell, setWish, setPop, look, g, setFit, lead }) {
   const [busy, setBusy] = useState(false), [shown, setShown] = useState(0), [ear, setEar] = useState(false), [swap, setSwap] = useState(false), { name } = look.ai, end = useRef(), again = useRef(), last = log.at(-1), full = last?.dog && last.text ? last.text.length : 0, typing = shown < full;
   const ncu = st.gyms[st.gym].crowd, ai = RECAPTCHA && soc.user, ctx = { tip, plan, opts, crowd: ncu ? crowd : {} };
   // 一個字一個字冒出來，嘴巴跟著動
@@ -110,26 +110,26 @@ export function Coach({ st, up, say, crowd, soc, tip, plan, opts, go, open, talk
   useEffect(() => { end.current?.closest('main').scrollTo(0, 1e6); }, [log.length, typing, busy, shown >> 5]);   // 輸入框會蓋住下面，所以捲到最底，不是捲到最後一句
   const add = (...m) => setLog(l => [...l, ...m]);
   const ask = async (q, aloud) => {
-    q = q.trim(); if (!q || busy) return; const got = answer(st, q, ctx), free = ai && st.chat === 2, hand = got && (got.stop || got.acts.some(a => a?.[1].tell || a?.[1].wish)), reply = m => { add({ dog: 1, ...m }); if (aloud) speak(m.text); }; add({ me: 1, text: q });
-    if (got && (hand || !free)) return reply(!hand && ai ? { ...got, acts: [...got.acts, ['問 AI，講得更完整', { consent: q }]] } : got);
+    q = q.trim(); if (!q || busy) return; const got = answer(st, q, ctx), free = ai && st.chat === 2, hand = got && (got.stop || got.acts.some(a => a?.[1].tell || a?.[1].wish)), reply = m => { add({ dog: 1, ...m }); if (aloud) speak(m.text); if (m.tour) setTimeout(() => lead(m.tour), 1500); }; add({ me: 1, text: q });
+    if (got && (hand || !free || got.tour)) return reply(!hand && ai && !got.tour ? { ...got, acts: [...got.acts, ['問 AI，講得更完整', { consent: q }]] } : got);
     if (!free) return add({ dog: 1, text: ai ? '這題要問 AI 才知道。' : '這題翻紀錄找不到答案。你可以把問題和最近的紀錄一起複製，貼給 ChatGPT、Gemini 或 Claude。', acts: [[ai ? '看看要傳什麼' : '複製問題和紀錄', ai ? { consent: q } : { copy: q }]] });
     setBusy(true);
-    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), `${todayFacts(st, plan, got)}\n\n${C.aiFacts(st, ncu ? crowd.n : null, false)}`, study(st, q), name); reply({ text, ai: 1, acts: got?.acts }); }
+    try { const text = await S.chat(q, log.filter(m => m.text && !m.err).slice(-8).map(m => (/（輔助 \d/.test(m.text) && !m.me && !m.ai ? { ...m, text: '（從手機裡的紀錄回答了）' } : m)), `${todayFacts(st, plan, got)}\n\n${C.aiFacts(st, ncu ? crowd.n : null, false)}`, study(st, q), name), t = readTour(text); reply({ text: t.text, ai: 1, tour: t.tour, acts: t.tour ? guide(t.tour).acts : got?.acts }); }
     catch (e) { got ? reply(got) : add({ dog: 1, err: 1, text: e.say || '現在連不上 AI，等一下再問。', acts: [['複製問題和紀錄', { copy: q }]] }); } finally { setBusy(false); }
   };
   const act = async a => {
-    if (a.go) return go(a.go, a.id); if (a.demo) return open(a.demo); if (a.tell) return tell(a.tell); if (a.wish) { setWish(a.wish); return go('train'); }
+    if (a.go) return go(a.go, a.id); if (a.tour) return lead(a.tour); if (a.demo) return open(a.demo); if (a.tell) return tell(a.tell); if (a.wish) { setWish(a.wish); return go('train'); }
     if (a.copy) { try { await navigator.clipboard.writeText(C.aiPrompt(st, a.copy, ncu ? crowd.n : null)); say('複製好了，貼到 ChatGPT、Gemini 或 Claude'); } catch { say('這個瀏覽器不能自動複製'); } }
     if (a.consent) add({ dog: 1, consent: a.consent, seen: 1 });
   };
   useEffect(() => { const q = again.current; again.current = null; if (q) ask(q); }, [st.chat]);   // 按了同意，剛才那題直接再問一次
   const hear = async () => { setEar(true); try { ask((await listen())[0], true); } catch (why) { say(DEAF[why] || '沒聽清楚，再說一次'); } finally { setEar(false); } };
   const send = e => { e.preventDefault(); const f = e.target; ask(f.q.value); f.reset(); };
-  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是${name}，你的健身教練。問我今天練什麼、吃得夠不夠、哪裡練太少，或直接打動作名稱。也可以跟我說「臥推 60 三組八下」，我幫你記；說「只有 30 分鐘和啞鈴」，我幫你重排。</p><div class="row wrap">${RECAPTCHA && st.chat !== 2 && html`<button class="btn alt" onClick=${() => (ai ? add({ dog: 1, consent: 1, seen: 1 }) : go('friends'))}>${ai ? '打開 AI，回答會更像真人教練' : '登入後可以打開 AI 回答'}</button>`}<button class="btn alt" onClick=${() => setSwap(true)}>換一隻當助理</button></div></div>
+  return html`<section class="chat" aria-live="polite"><div class="dog"><p>我是${name}，你的健身教練。問我今天練什麼、吃得夠不夠、哪裡練太少，或直接打動作名稱。也可以跟我說「臥推 60 三組八下」，我幫你記；說「只有 30 分鐘和啞鈴」，我幫你重排。找不到功能就問我「稱號在哪」，我直接帶你走過去。</p><div class="row wrap">${RECAPTCHA && st.chat !== 2 && html`<button class="btn alt" onClick=${() => (ai ? add({ dog: 1, consent: 1, seen: 1 }) : go('friends'))}>${ai ? '打開 AI，回答會更像真人教練' : '登入後可以打開 AI 回答'}</button>`}<button class="btn alt" onClick=${() => setSwap(true)}>換一隻當助理</button></div></div>
       ${log.map((m, i) => { const now = i === log.length - 1; return m.me ? html`<p class="mine">${m.text}</p>` : m.consent ? html`<div class="dog"><p>打開以後，問題都會交給 Google 的 AI（Gemini 免費版），回答會照你今天吃的、練的來講。會傳出去的有：你的問題、前幾句對話、目標、器材、課表、最近的訓練和飲食、熱量和蛋白質的目標。不含名字、體重和 InBody。照 Google 的條款，免費版收到的內容可能用來改進產品，也可能有真人看到，所以不要打姓名、電話或病歷。要滿 18 歲才能用。</p><div class="row wrap"><button class="btn" onClick=${() => { up(s => { s.chat = 2; }); setLog(l => l.filter(x => x !== m)); say(m.consent === 1 ? '好了，問問看' : '好了，用 AI 再答一次'); if (m.consent !== 1) again.current = m.consent; }}>我滿 18 歲，同意</button><button class="btn alt" onClick=${() => setLog(l => l.filter(x => x !== m))}>不要</button></div></div>`
         : html`<div class="dog"><p>${now && typing ? m.text.slice(0, shown) : m.text}</p>${m.ai && !(now && typing) && html`<small>AI 回答的，可能會錯。</small>`}${m.acts?.filter(Boolean).length > 0 && !(now && typing) && html`<div class="row wrap">${m.acts.filter(Boolean).map(([t, a]) => html`<button class="btn alt" onClick=${() => act(a)}>${t}</button>`)}</div>`}</div>`; })}
       ${swap && html`<${Sheet} title="誰當你的 AI 助理" onClose=${() => setSwap(false)}><p>你有的角色都能當，跟代表你的角色分開選。右邊的「問」、這一頁，還有地圖上陪著你的都是牠。</p><${Roles} st=${st} up=${up} g=${g} role="ai" /><div class="row wrap"><button class="btn" onClick=${() => { setFit({ who: 'ai', slot: 'hat', on: '' }); go('shop'); }}>幫${name}換裝</button><button class="btn alt" onClick=${() => setSwap(false)}>就是牠了</button></div><//>`}${busy && html`<div class="dog"><p>想一下</p></div>`}<span ref=${end}></span></section>
-    <section class="ask"><div class="chips one">${ai && html`<button class="chip" onClick=${() => setPop('machine')}><${Icon} n="photo" size=${17} /> 這台怎麼用</button>`}${Object.values(ASK).map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>
+    <section class="ask"><div class="chips one">${ai && html`<button class="chip" onClick=${() => setPop('machine')}><${Icon} n="photo" size=${17} /> 這台怎麼用</button>`}${[WHERE, ...Object.values(ASK)].map(q => html`<button class="chip" disabled=${busy} onClick=${() => ask(q)}>${q}</button>`)}</div>
       <form class="row" onSubmit=${send}><input class="in grow" name="q" maxlength="200" aria-label=${`問${name}`} placeholder="例如：臥推上次多重" autocomplete="off" enterkeyhint="send" />${Voice && html`<button type="button" class="btn alt icon" aria-label="用說的" aria-pressed=${ear} disabled=${ear || busy} onClick=${hear}><${Icon} n="mic" size=${22} /></button>`}<button class="btn icon2" aria-label="送出" disabled=${busy}><${Icon} n="send" size=${22} /></button></form>
       ${st.chat === 2 && html`<p class="soft">AI 開著，可以自由聊天。<button class="link" onClick=${() => { up(s => { s.chat = false; }); say('關掉了，之後只用你的紀錄回答'); }}>關掉 AI</button></p>`}</section>`;
 }

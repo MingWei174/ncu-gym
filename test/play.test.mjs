@@ -96,9 +96,13 @@ test('日報：每天三則都有字，同一天打開都一樣，不會寫出�
 
 test('地標：每座都有自己的位置，買滿也放得下；搬到有別座的地方就交換', () => {
   const s = st({ own: Object.fromEntries(Object.values(GOODS).filter(g => g.slot === 'land').map(g => [g.id, 1])) }), at = R.sites(s), all = Object.values(at).map(String);
-  assert.equal(all.length, Object.keys(R.MARKS).length + C.lands(s).length); assert.equal(new Set(all).size, all.length); assert.ok(Object.values(at).every(([i, j]) => K.canSit(i, j)));
-  const [a, b] = Object.keys(at), A = at[a].join(), B = at[b].join(); R.moveSite(s, a, B); const now = R.sites(s); assert.equal(now[a].join(), B); assert.equal(now[b].join(), A); assert.equal(new Set(Object.values(now).map(String)).size, all.length);
+  assert.equal(all.length, Object.keys(R.MARKS).length + C.lands(s).length); assert.equal(new Set(all).size, all.length); assert.ok(Object.entries(at).every(([id, [i, j]]) => K.canSit(i, j, id)));
+  const [a, b] = Object.keys(R.MARKS), A = at[a].join(), B = at[b].join(); R.moveSite(s, a, B); const now = R.sites(s); assert.equal(now[a].join(), B); assert.equal(now[b].join(), A); assert.equal(new Set(Object.values(now).map(String)).size, all.length);
   for (const bad of ['0,0', '2,2', '1,2', '0,-2', '99,0', 'x']) { R.moveSite(s, a, bad); assert.equal(R.sites(s)[a].join(), B, `${bad} 不能放`); }
+  // 星宮預設在天文台旁邊自己那一格，別的不能佔；搬到有人的地方，那一座會搬到最近的空位，兩座都還在
+  assert.equal(Object.keys(K.SEAT).length, 12); for (const id in K.SEAT) assert.deepEqual(at[id], K.SEAT[id]); R.moveSite(s, a, K.SEAT.yleo.join()); assert.equal(R.sites(s)[a].join(), B);
+  R.moveSite(s, 'yleo', B); const after = R.sites(s); assert.equal(after.yleo.join(), B); assert.equal(new Set(Object.values(after).map(String)).size, all.length); assert.ok(Object.entries(after).every(([id, [i, j]]) => K.canSit(i, j, id))); R.moveSite(s, 'yleo', K.SEAT.yleo.join()); assert.deepEqual(R.sites(s).yleo, K.SEAT.yleo);
+  const old = st({ own: { yleo: 1 } }); old.town.spot = { yleo: '3,4' }; delete old.town.star; C.settle(old); assert.deepEqual(R.sites(old).yleo, K.SEAT.yleo, '蓋好天文台那一次，已經有的星宮搬過去'); const far = K.BLOCKS.at(-1).join(); R.moveSite(old, 'yleo', far); C.settle(old); assert.equal(R.sites(old).yleo.join(), far, '之後自己搬走的不動');
 });
 
 test('商店：買過的記下付了多少，之後調價不會倒扣', () => {
@@ -293,4 +297,14 @@ test('動畫什麼時候演：剛好做到的那一刻演一次，換手機、�
   const zodiac = st({ own: Object.fromEntries(SIGNS.capri.gifts.map(id => [id, 1])) }), part = structuredClone(zodiac); delete part.own[SIGNS.capri.gifts[5]]; assert.equal(has(kinds(part, zodiac), 'stars'), 'capri');
   const base = look(st()); assert.deepEqual(cues(base, { ...base, spots: ['離島'], arts: ['me', 'iron'] }).map(([k, x]) => k + x.id), ['tour離島', 'printme', 'printiron']); assert.deepEqual(cues(base, { ...base, arts: ['me', 'iron', 'bone'] }), []);
   assert.equal(LG.away(st({ login: { [day(20)]: 9, [TODAY]: 9 } }), NOW), 20); assert.equal(LG.away(st({ login: { [TODAY]: 9 } }), NOW), 0);
+});
+
+test('阿鐵帶路：每個功能用自己的名字問得到，平常的健身問題不會被當成在找功能', async () => {
+  const { findPlace, PLACES, wayTo } = await import('../docs/js/places.js');
+  assert.equal(new Set(PLACES.map(p => p.id)).size, PLACES.length);
+  for (const p of PLACES) { assert.equal(findPlace(`${p.name}在哪？`), p.id, p.name); assert.ok(wayTo(p.id).length > 3); }
+  for (const [q, id] of [['怎麼換背景', 'bg'], ['我要去哪裡看稱號', 'title'], ['帶我去匯入課表', 'free'], ['步數怎麼匯入', 'walk'], ['找不到寶箱', 'chest'], ['怎麼賺鑽石', 'earn']]) assert.equal(findPlace(q), id, q);
+  for (const q of ['臥推怎麼做', '哪裡練太少？', '今天吃得夠嗎？', '練背沒感覺怎麼辦', '臥推 60 三組八下', '現在人多嗎？']) assert.equal(findPlace(q), '', q);
+  const { readTour } = await import('../docs/js/coach.js');
+  assert.deepEqual(readTour('在右邊的成就裡面。\n【帶路:title】'), { text: '在右邊的成就裡面。', tour: 'title' }); assert.equal(readTour('練背先想手肘。【帶路:亂寫】').tour, ''); assert.equal(readTour('【帶路:nope】好').tour, '');
 });

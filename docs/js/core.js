@@ -1,4 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
+import { SEAT } from './campus.js';
 import { CAP, copies, homeAt, levelOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
@@ -24,7 +25,7 @@ export const fresh = () => ({
   move: {}, aim: {},   // 健康 App 的活動時間、熱量、距離（哪一天），和三個圈的目標；步數一樣放在 steps
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
   play: {}, mum: false,   // 哪一天玩了幾秒（畫面開著、有在用才算）；mum：不讓朋友看回顧的那幾個總數
-  read: {}, meets: {}, paired: {}, visits: {}, login: {},   // login：哪幾天打開過（login.js）。 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
+  know: {}, read: {}, meets: {}, paired: {}, visits: {}, login: {},   // know：看過的觀念。login：哪幾天打開過（login.js）。聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
@@ -61,7 +62,7 @@ export function setText(st, x) {
 }
 // 同一個動作的好幾組寫成一行，一樣重的只寫一次重量：「60 kg × 8、8、6，62.5 kg × 5」
 export const setLine = (st, sets) => { const out = []; for (const x of sets) { const t = setText(st, x), [, head, n] = t.match(/^(.+ × )(\d+)$/) || [], was = out.at(-1); if (head && was?.head === head) was.text += `、${n}`; else out.push({ head, text: t }); } return out.map(o => o.text).join('，').replace(/ /g, '\u00A0'); };
-const all = st => (st.active ? [...st.sessions, st.active] : st.sessions).filter(s => s.sets.length).sort((a, b) => a.start - b.start);
+export const all = st => (st.active ? [...st.sessions, st.active] : st.sessions).filter(s => s.sets.length).sort((a, b) => a.start - b.start);
 export const setsOf = (st, ex) => all(st).flatMap(s => s.sets.filter(x => x.ex === ex).map(x => ({ ...x, start: s.start })));
 // 進步曲線：每次訓練取最好的一組
 export function history(st, ex) {
@@ -361,7 +362,8 @@ const helper = st => (st.lead ? {} : { ...st.wear.pet });
 export function settle(st) {
   st.sessions.sort((a, b) => a.start - b.start); st.wear.ai ||= helper(st);
   st.coined ||= { union: tokens(st).paid, ...Object.fromEntries(Object.keys(st.draw).filter(sideOf).map(k => [k, tries(st, k).paid])) };   // 改價錢以前付錢抽了幾次，只記這一次，那幾次照舊價算
-  const t = st.town; t.spot ||= {}; const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
+  const t = st.town; t.spot ||= {}; if (!t.star) { for (const id of Object.keys(SEAT)) delete t.spot[id]; t.star = 1; }   // 天文台蓋好那一次，把已經有的星宮都搬過去；之後自己搬走的不動
+  const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
   let n = 0;
@@ -886,6 +888,7 @@ export function readBackup(text) {
   const DAYS_ = /^\d{4}-\d\d-\d\d$/, ID = /^[a-z0-9]{2,12}$/, deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
   for (const [k, v] of Object.entries(d.town?.at || {})) if ((deed(k) || /^deco\|[a-z0-9]{2,12}$/.test(k)) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
   for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
+  if (d.town?.star) st.town.star = 1;
   for (const [id, v] of Object.entries(d.town?.spot || {})) if (ID.test(id) && /^-?\d{1,2},-?\d{1,2}$/.test(v)) st.town.spot[id] = v;
   for (const [id, v] of Object.entries(d.own || {})) if (ID.test(id)) st.own[id] = n(v, 1, 1e5) || 1;   // 記的是當時付多少；1 是舊版買的
   for (const [k, v] of Object.entries(d.steps || {})) if (DAYS_.test(k) && n(v, 1, 2e5)) st.steps[k] = Math.round(v);
@@ -897,6 +900,7 @@ export function readBackup(text) {
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
+  for (const id of Object.keys(d.know || {})) if (ID.test(id)) st.know[id] = 1;
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
   st.mum = !!d.mum; for (const [k, v] of Object.entries(d.play || {})) if (DAYS_.test(k) && n(v, 1, 86400)) st.play[k] = Math.round(v);
