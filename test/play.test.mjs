@@ -112,7 +112,7 @@ test('松果賞：時間對、籤數對，撕完剛好是整箱，重抽到的�
   const ev = at('2026-12-29T12:00'), s = st({ sessions: [ses('2026-12-26', [set('bench')]), ses('2026-12-20', [set('bench')])], steps: { '2026-12-27': 7000, '2026-12-28': 100 } }); assert.equal(P.size(ev), 80); assert.equal(ev.price, 150, '已經開始的這一次不漲價'); assert.deepEqual([P.tickets(s, ev).free, P.tickets(s, ev).spare], [P.GIFT + 2 + 1, P.GIFT + 3], '活動以外的日子不算');
   assert.equal(P.tear(s, ev, 0), null); assert.equal(P.tear(s, ev, 81), null); let x = 1; const rnd = () => (x = x * 16807 % 2147483647) / 2147483647; for (let n = 1; n <= 80; n++) { assert.equal(P.mine(s).has('tsnow'), false, '最後一張還沒撕，最後賞拿不到'); assert.ok(P.tear(s, ev, n, rnd)); } assert.equal(P.tear(s, ev, 5, rnd), null, '撕過的不能再撕');
   assert.deepEqual(Object.values(s.draw[ev.key]).sort(), ev.rows.flatMap(r => r[2]).sort()); assert.ok(P.pool(s, ev).every(r => !r.left.length)); assert.equal(P.tickets(s, ev).paid, 80 - P.GIFT - 3); assert.equal(P.spent(s), (80 - P.GIFT - 3) * 150);
-  const d = P.drawn(s); assert.ok(['puff', 'snowl', 'bcabi', 'tsnow'].every(id => d.got.has(id) && P.mine(s).has(id)), '夥伴、建築、隱藏賞、最後賞都到手'); assert.equal(d.gem, 6 * 5 + 14 * 2 + 5 + 15, '集章的鑽石也算'); assert.equal(d.seed, 2, '集章的彩虹種子'); assert.equal(d.coin, 20 * 200 + 28 * 100); assert.ok(R.owns(s, 'puff') && R.sites(s).snowl, '抽到的城堡也有地方蓋');
+  const d = P.drawn(s); assert.ok(['puff', 'snowl', 'bcabi', 'tsnow'].every(id => d.got.has(id) && P.mine(s).has(id)), '夥伴、建築、隱藏賞、最後賞都到手'); assert.equal(d.gem, 6 * 10 + 14 * 3 + 15 + 40, '集章的鑽石也算'); assert.equal(d.seed, 2, '集章的彩虹種子'); assert.equal(d.coin, 20 * 200 + 28 * 100); assert.ok(R.owns(s, 'puff') && R.sites(s).snowl, '抽到的城堡也有地方蓋');
   s.draw.snow2712 = { 1: 'puff', 2: 'bcabi' }; assert.equal(P.drawn(s).gem, d.gem + 40 + 60, '復刻又抽到同一隻'); s.draw.nope2801 = { 1: 'puff' }; assert.equal(P.drawn(s).gem, d.gem + 100, '不認得的箱子跳過');
 });
 
@@ -124,7 +124,7 @@ test('2027 整年的活動：不重疊、每一箱都對得起來，限定的東
   for (let m = 0; m < 12; m++) { const e = P.pine(+new Date(2027, m, 9)); for (const r of e.rows.slice(1, 3)) { assert.equal(all[r[2][0]]?.limit, 'pine', r[2][0]); seen.add(r[2][0]); } }
   for (const [m, b] of Object.entries(U.BOX)) { const here = [...U.rounds(m).flatMap(r => (m === 'alumn' ? [...r.big, r.mid.at(-1)] : r.big)), ...b.specials]; for (const id of [...here, ...here.flatMap(id => U.WITH[id] || [])]) if (all[id]) { assert.equal(all[id].limit, m, id); seen.add(id); } }
   for (const [, id] of LG.PATH) if (all[id]) { assert.equal(all[id].limit, 'login', id); seen.add(id); }
-  for (const s of Object.keys(D.SIDES)) for (let m = 0; m < 12; m++) { const p = D.poolAt(s, 2027, m), pics = p.rare.filter(id => /^[gf]a[ab]/.test(id)); assert.equal(new Set([...p.hide, ...p.rare]).size, 16, p.key); for (const id of [...p.hide, ...p.rare, p.stand]) if (all[id]) { assert.equal(all[id].limit, s, id); seen.add(id); } else assert.ok(pics.includes(id) ? ARTS.some(a => a.id === id) : titleOf(id)?.m === m, `${p.key} 沒有 ${id}`); }
+  for (const s of Object.keys(D.SIDES)) for (let m = 0; m < 12; m++) { const p = D.poolAt(s, 2027, m), pics = p.rare.filter(id => /^[gf]a[ab]/.test(id)); assert.equal(new Set([...p.hide, ...p.rare]).size, 18, p.key); for (const id of [...p.hide, ...p.rare, p.stand, ...p.more]) if (all[id]) { assert.equal(all[id].limit, s, id); seen.add(id); } else assert.ok(pics.includes(id) ? ARTS.some(a => a.id === id) : titleOf(id)?.m === m, `${p.key} 沒有 ${id}`); }
   assert.deepEqual(Object.values(all).filter(i => i.limit && !['world', 'chest'].includes(i.limit) && !seen.has(i.id)).map(i => i.id), [], '這些限定的沒有地方抽');
   for (const id of new Set([...Object.values(all).map(i => i.limit).filter(Boolean), 'feat'])) { const [name, art, ...ink] = SEAL[id] || []; assert.ok(name?.length > 1 && name.length < 4 && art.length && ink.length === 2 && ink.every(c => /^#[0-9A-F]{6}$/i.test(c)), `限定標籤少了 ${id}`); }
   const cash = e => e.rows.flatMap(r => r[2]).filter(id => id[0] === 'c' && /^c\d+$/.test(id)).reduce((n, id) => n + +id.slice(1), 0) / P.size(e); for (let m = 0; m < 12; m++) { const e = P.pine(+new Date(2027, m, 9)); assert.equal(P.size(e), 40); assert.equal(e.price, 200); assert.ok(cash(e) + [...e.rows.flatMap(r => r[2]), e.last].filter(id => /^g\d+$/.test(id)).reduce((n, id) => n + +id.slice(1), 0) * R.RATE / 40 <= e.price, '鑽石換成金幣也不能賺錢'); for (const id of [e.rows[0][2][0], e.rows.at(-1)[2][0]]) assert.ok(all[id] && !all[id].limit, id); } for (const e of P.RUNS) assert.ok(cash(e) < e.price);
@@ -149,7 +149,7 @@ test('學生會扭蛋：十二輪各三十顆，五個大獎都轉到才開下�
   for (const r of U.ROUNDS) { assert.equal(U.tiers(r).flatMap(t => t[2]).length, U.SIZE); assert.deepEqual([r.big.length, r.big[0], r.mid.length], [5, 'guild', [2, 3, 8].includes(r.n) ? 6 : 5]); for (const id of r.mid) assert.ok(all[id] ? !all[id].limit && !all[id].feat : titleOf(id)?.rank === 3, id); for (const id of r.big.slice(1)) assert.ok(all[id] || titleOf(id) || arts.includes(`['${id}', '`), `${id} 是什麼`); }
   const s = st(); assert.equal(U.tokens(s, NOW).spare, 10); assert.equal(U.turn(s, U.ROUNDS[1], () => .5), null, '第二輪還沒開'); let at = [];
   for (const r of U.ROUNDS) for (let i = 0; i < U.SIZE; i++) { const x = U.turn(s, r, () => .5); assert.ok(x, `第 ${r.n} 輪第 ${i + 1} 顆`); if (x.extra) at.push(U.turns(s)); }
-  assert.deepEqual(at, [120, 240, 360], '運氣再差，每 120 顆也有一個特別獎'); assert.equal(U.turn(s, U.ROUNDS[0], () => .5), null, '轉完就沒有了'); const had = P.mine(s); for (const id of [...bigs, ...U.BOX.union.specials, 'pvsign', 'herof', 'ppaddl']) assert.ok(had.has(id), id); assert.ok(!had.has('guild')); assert.equal(P.spent(s), 350 * U.PRICE, '送的 10 個用完才花金幣');
+  assert.deepEqual(at, [120, 240, 360], '運氣再差，每 120 顆也有一個特別獎'); assert.equal(U.turn(s, U.ROUNDS[0], () => .5), null, '轉完就沒有了'); const had = P.mine(s); for (const id of [...bigs, ...U.BOX.union.specials, 'pvsign', 'herof', 'ppaddl']) assert.ok(had.has(id), id); assert.ok(!had.has('guild')); assert.deepEqual([P.spent(s), U.turnCost(s)], [0, { coin: 0, gem: 350 * U.PRICE }], '送的 10 個用完才花鑽石'); { const old = { ...s, coined: { union: 40 } }; assert.deepEqual(U.turnCost(old), { coin: 40 * U.COIN, gem: 310 * U.PRICE }, '改用鑽石以前轉的，照當時的金幣算'); assert.equal(P.spent(old), 40 * U.COIN); }
   C.settle(s); C.mergeAll(s); const home = C.town(s).filter(b => b.part === 'guild'); assert.deepEqual([home.length, home[0].lv, home[0].from.length], [1, 7, 12]); const b = C.readBackup(JSON.stringify({ ...s, v: 1 })); assert.equal(U.turns(b), 360); assert.equal(Object.keys(b.town.into).length, 11, '合成的紀錄也留著'); assert.ok(R.rewards(s, NOW).titles.find(t => t.id === 'ncuk').got);
   const two = st(); for (let i = 0; i < 12; i++) U.turn(two, U.ROUNDS[0], () => 0); assert.ok(U.gotten(two, 'union').length > 0, '0.5% 中了'); assert.equal(B.chests(two).filter(c => c.key.startsWith('xunion')).length, Object.values(two.draw.union0001).filter(id => id === 'x4').length);
 });
@@ -168,17 +168,24 @@ test('抽到自己買過的，換成的鑽石真的有進帳', () => {
   const s = st({ draw: { union0001: { 1: 'hoodie' } } }), dup = () => R.rewards(s, NOW).feats.find(f => f.id === 'tendr').n; assert.deepEqual([P.drawn(s).gem, dup()], [0, 0]); s.own.hoodie = 900; assert.deepEqual([P.drawn(s).gem, dup()], [10, 1]); assert.ok(P.mine(s).has('hoodie'));
 });
 
-test('鑽石換金幣：1 換 50，換掉的鑽石會扣，亂寫的不算', () => {
-  const s = st({ draw: { pine2612: { 1: 'g10', 2: 'g10' } } }), a = R.rewards(s, NOW); s.swap[NOW] = 7; const b = R.rewards(s, NOW); assert.deepEqual([b.gem - a.gem, b.coin - a.coin], [-7 + 1, 7 * R.RATE], '第一次換，成就會送 1 顆');
+test('改價錢：第一次打開新版就記下以前付錢轉了幾次，之後再轉不會多記；備份、兩台合併都留得住', () => {
+  const s = st(); for (let i = 0; i < 16; i++) U.turn(s, U.ROUNDS[0], () => .9); s.draw.onyx2612 = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 'c100'])); C.settle(s); assert.deepEqual(s.coined, { union: 6, onyx2612: 4 }); const was = R.rewards(s, NOW); assert.equal(P.spent(s), 6 * U.COIN + 4 * 100);
+  for (let i = 0; i < 3; i++) U.turn(s, U.ROUNDS[0], () => .9); C.settle(s); assert.equal(s.coined.union, 6); assert.ok(U.turnCost(s).gem === 3 * U.PRICE && R.rewards(s, NOW).coin >= was.coin, '新轉的用鑽石，金幣不會少'); assert.deepEqual(C.settle(C.readBackup(JSON.stringify(C.portable(s)))).coined, s.coined);
+  assert.deepEqual(C.land(s, C.merge3(s, { ...s }, { ...s, coined: undefined, name: '別台' })).coined, s.coined, '還沒更新的那台把它弄丟了，也留得住'); assert.deepEqual(C.merge3(st(), { ...st(), coined: { union: 2 } }, { ...st(), coined: { union: 5, onyx2612: 1 } }).coined, { union: 5, onyx2612: 1 });
+  assert.equal(C.readBackup(JSON.stringify({ v: 1, sessions: [], coined: { union: -4, 'x<': 5, onyx2612: 3 } })).coined.union, undefined);
+});
+
+test('鑽石換金幣：1 換 60，換掉的鑽石會扣，亂寫的不算', () => {
+  const s = st({ draw: { pine2612: { 1: 'g10', 2: 'g10' } } }), a = R.rewards(s, NOW); s.swap[NOW] = 7; const b = R.rewards(s, NOW); assert.deepEqual([b.gem - a.gem, b.coin - a.coin], [-7 + 2, 7 * R.RATE], '第一次換，成就會送 2 顆');
   assert.deepEqual(C.readBackup(JSON.stringify({ v: 1, sessions: [], swap: { [NOW]: 7, x: 5, [NOW + 1]: -3, [NOW + 2]: 'a' } })).swap, { [NOW]: 7 }); assert.deepEqual(C.merge3(st(), { ...st(), swap: { 1798000000000: 5 } }, { ...st(), swap: { 1798000000001: 6 } }).swap, { 1798000000000: 5, 1798000000001: 6 }, '兩台裝置各換一次都要算');
 });
 
 test('每日登入：連續、補簽卡、里程碑、全勤，全部從哪幾天打開過算出來', () => {
   const run = (from, n, h = 9) => Object.fromEntries(Array.from({ length: n }, (_, i) => [C.ymd(+new Date(from + 'T12:00') + i * 864e5), h])), at = (login, now) => LG.logins({ login }, +new Date(now + 'T12:00')), pick = (l, ...ks) => ks.map(k => l[k]);
-  assert.deepEqual(pick(at({}, '2026-10-01'), 'run', 'total', 'here', 'coin', 'gem'), [0, 0, false, 0, 0]); assert.deepEqual(pick(at(run('2026-10-01', 3), '2026-10-03'), 'run', 'total', 'here', 'coin', 'gem'), [3, 3, true, 120 + 130 + 140, 10], '第 3 天的里程碑是 10 顆鑽石');
+  assert.deepEqual(pick(at({}, '2026-10-01'), 'run', 'total', 'here', 'coin', 'gem'), [0, 0, false, 0, 0]); assert.deepEqual(pick(at(run('2026-10-01', 3), '2026-10-03'), 'run', 'total', 'here', 'coin', 'gem'), [3, 3, true, 200 + 220 + 240, 2 + 2 + 3 + 30], '第 3 天的里程碑是 30 顆鑽石');
   assert.deepEqual(pick(at(run('2026-10-01', 3), '2026-10-04'), 'run', 'here'), [3, false], '今天還沒打開，昨天有來就還在連續'); assert.equal(at(run('2026-10-01', 3), '2026-10-05').run, 0, '漏了一天又沒有補簽卡');
   assert.deepEqual(pick(at({ ...run('2026-10-01', 7), '2026-10-09': 9 }, '2026-10-09'), 'run', 'card', 'saved', 'best'), [8, 0, 1, 8], '用掉一張，從第 8 天接著算'); assert.deepEqual(pick(at({ ...run('2026-10-01', 14), '2026-10-18': 9 }, '2026-10-18'), 'run', 'card', 'best', 'again'), [1, 0, 14, 0], '漏三天，兩張不夠'); assert.equal(at({ ...run('2026-10-01', 7), ...run('2026-10-20', 7) }, '2026-10-26').again, 1);
-  assert.deepEqual([LG.prizeOn(1), LG.prizeOn(7), LG.prizeOn(8), LG.prizeOn(700)], [{ coin: 120, gem: 0 }, { coin: 300, gem: 5 }, { coin: 144, gem: 0 }, { coin: 600, gem: 10 }]); for (let n = 1; n < 60; n++) assert.ok(LG.prizeOn(n).coin >= U.PRICE && LG.prizeOn(n + 7).coin >= LG.prizeOn(n).coin, '每天至少夠轉一次扭蛋，連續愈多天，同一格不會變少');
+  assert.deepEqual([LG.prizeOn(1), LG.prizeOn(7), LG.prizeOn(8), LG.prizeOn(700)], [{ coin: 200, gem: 2 }, { coin: 500, gem: 15 }, { coin: 240, gem: 2 }, { coin: 1000, gem: 30 }]); for (let n = 1; n < 60; n++) assert.ok(LG.prizeOn(n).coin >= 200 && LG.prizeOn(n).gem > 0 && LG.prizeOn(n + 7).coin >= LG.prizeOn(n).coin && LG.prizeOn(n + 7).gem >= LG.prizeOn(n).gem, '每天至少夠抽一次石破花開，連續愈多天，同一格不會變少');
   assert.deepEqual([at(run('2026-11-01', 30), '2026-11-30').full, at(run('2026-11-01', 29), '2026-11-29').full], [1, 0]); assert.deepEqual([at(run('2026-10-01', 3, 4), '2026-10-03').hour(2, 5), at(run('2026-10-01', 3, 4), '2026-10-03').hour(4, 8)], [3, 0], '存的是幾點加 1');
   const s = st({ login: run('2026-10-01', 30) }), r = R.rewards(s, NOW), z = R.rewards(st(), NOW); assert.ok(P.mine(s).has('mornb') && !P.mine(s).has('sunlh')); assert.equal(U.tokens(s, NOW).spare - U.tokens(st(), NOW).spare, 5); assert.ok(B.chests(s, NOW).some(c => c.key === 'xlogin0001n3')); assert.equal(r.f.coin - z.f.coin, r.f.login.coin); assert.ok(r.titles.find(t => t.id === 'dailyk').got); assert.equal(new Set(LG.PATH.map(x => x[0])).size, LG.PATH.length);
   const back = C.readBackup(JSON.stringify({ v: 1, sessions: [], login: { '2026-10-01': 9, '2026-10-02': 99, nope: 3, '2026-10-03': 24 }, chest: { xlogin0001n3: 'g5' } })); assert.deepEqual(back.login, { '2026-10-01': 9, '2026-10-03': 24 }); assert.deepEqual(back.chest, { xlogin0001n3: 'g5' });
@@ -200,7 +207,12 @@ test('夥伴：八十隻都有介紹、有自己的姿勢、有地方可以拿',
 });
 
 test('稱號：一開始都沒有，代號可以放進好友看得到的欄位', () => {
-  assert.equal(R.rewards(st(), NOW).titles.filter(t => t.on || t.lv).length, 0); assert.ok(TITLES.every(t => /^[a-z0-9]{2,12}$/.test(t.id) && t.goal > 0 && (t.m == null ? t.gem > 0 : !t.gem))); assert.equal(titleOf('yeark.0').id, 'yeark'); assert.equal(titleOf('nope'), null);
+  assert.equal(R.rewards(st(), NOW).titles.filter(t => t.on || t.lv).length, 0); assert.ok(TITLES.every(t => /^[a-z0-9]{2,12}$/.test(t.id) && t.goal > 0 && (t.m == null || t.rank === 6 ? t.gem > 0 : !t.gem))); assert.equal(titleOf('yeark.0').id, 'yeark'); assert.equal(titleOf('nope'), null);
+});
+
+test('石破花開收齊一個月的 18 樣：少一樣就沒有稱號，齊了給稱號和 300 鑽，兩池二十四個都對得上', () => {
+  const whole = TITLES.filter(t => t.rank === 6); assert.equal(whole.length, 24); assert.equal(new Set(TITLES.map(t => t.name)).size, TITLES.length, '稱號重複了');
+  for (const side of ['onyx', 'petal']) for (const m of [0, 11]) { const p = D.poolAt(side, 2026, m), l = [...p.hide, ...p.rare], id = `${side === 'onyx' ? 'xst' : 'xfl'}${String(m + 1).padStart(2, '0')}`, get = n => { const s = st({ draw: { [p.key]: Object.fromEntries(l.slice(0, n).map((q, i) => [i + 1, q])) } }), rw = R.rewards(s, NOW); return [rw.titles.find(t => t.id === id), rw.gem]; }, [a, ga] = get(17), [b, gb] = get(18); assert.ok(!a.got && a.n === 17, id); assert.ok(b.got && b.gem === 300, id); assert.ok(gb - ga >= 300, id); }
 });
 
 test('給朋友看的穿搭：符合安全規則、不超過 200 字，稱號和插圖不會被擠掉', () => {
@@ -230,6 +242,9 @@ test('縮圖的姿勢：同一頁每一件都不一樣，限定的不會先露�
 
 test('圖都在：插圖、每個開場要用的檔案、離線清單', async () => {
   const src = file('../docs/js/arts.js'), ids = [...src.matchAll(/^ {2}\['([a-z]+)', '/gm)].map(m => m[1]); assert.equal(ids.length, 80); for (const id of [...ids, ...['gate', 'road', 'lawn', 'gate2', 'road2', 'lawn2', 'glow'].map(k => `sk-${k}`), ...['a', 'a2', 'at', 'b', 'b2', 'bt', 'p', 'cap'].map(k => `gr-${k}`)]) assert.ok(fs.existsSync(new URL(`../docs/art/${id}.webp`, import.meta.url)), id);
+  assert.equal(ARTS.length, 140); assert.equal(new Set(ARTS.map(a => a.id)).size, 140); for (const a of ARTS) { assert.ok(fs.existsSync(new URL(`../docs/art/${a.id}.webp`, import.meta.url)), a.id); assert.ok(a.name && a.who && a.how && a.text, a.id); }
+  // 合照：同一個月兩張單人照都有才有，隔壁月的不算
+  const has = (...l) => { const s = st({ draw: { [D.poolAt('onyx', 2027, 0).key]: Object.fromEntries(l.map((id, i) => [i + 1, id])) } }), rw = R.rewards(s, NOW); return id => ARTS.find(a => a.id === id).got(s, rw); }; assert.deepEqual([has('gaa01')('both01'), has('gaa01', 'faa02')('both01'), has('gaa01', 'faa01')('both01'), has('gaa01', 'faa01')('both02')], [false, false, true, false]);
   const js = fs.readdirSync(new URL('../docs/js', import.meta.url)).map(f => f.replace('.js', '')), sw = file('../docs/sw.js'), html = file('../docs/index.html'); for (const f of js) assert.ok(sw.includes(`'${f}'`), `sw.js 少了 ${f}`); for (const f of js) if (!['app', 'intro', 'films', 'films2', 'ocr', 'chat'].includes(f)) assert.ok(html.includes(`js/${f}.js`), `index.html 少了 ${f}`);
   assert.equal(new Set([...FOES, ...GIANTS, ...WORLDS].map(f => f.id)).size, 70); assert.deepEqual([...ROTA].sort(), FOES.map(f => f.id).sort());
   const weak = Object.fromEntries(FOES.map(f => [f.id, f.weak])); ROTA.forEach((_, i) => assert.equal(new Set([0, 1, 2, 3, 4].map(k => weak[ROTA[(i + k) % ROTA.length]])).size, 5, `從 ${ROTA[i]} 開始的五隻有重複的弱點`));

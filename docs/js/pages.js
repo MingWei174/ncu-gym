@@ -18,40 +18,43 @@ import { chart, KIND } from './stats.js';
 import * as T from './town.js';
 import { GEM7, SINS, STEP, VOWS } from './seven.js';
 import { RANK, titleOf } from './titles.js';
-import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, Sheet, speak, Trend, vibrate, Voice } from './ui.js';
+import { Art, Bars, DEAF, Gem, Icon, listen, Plate, SetBars, Sheet, speak, Trend, useView, vibrate, Views, Voice } from './ui.js';
+import { Recap } from './recap.js';
 import { sfx } from './sound.js';
 import { drawOath } from './wings.js';
 import { breed, cry, ITEMS } from './wear.js';
 
 // ---------- 圖表 ----------
-export function Charts({ st, go }) {
+export function Charts({ st, go, aim }) {
+  const view = ['part', 'shape', 'table'].includes(aim) ? aim : 'bars';
   const [kind, setKind] = useState('month'), [back, setBack] = useState(0), c = useMemo(() => chart(st, kind, back), [st, kind, back]), { sum, old } = c, open = k => { setKind(k); setBack(0); };
   const less = (a, b, unit) => (!old || (!old.sets && !old.ate) ? '' : a === b ? `跟${kind === 'month' ? '上個月' : '前一年'}一樣` : `比${kind === 'month' ? '上個月' : '前一年'}${a > b ? '多' : '少'} ${num(Math.abs(a - b))} ${unit}`);
   const tile = (n, unit, name, note) => html`<div class="stat"><small>${name}</small><p><b class="num">${n}</b> ${unit}</p>${note && html`<small>${note}</small>`}</div>`, body = C.bodyLines(st, i => { const t = +new Date(i.date + 'T12:00'); return t >= c.from && t < c.end; });
-  return html`<section><${Switch} now="stats" go=${go} /><div class="chips">${Object.entries(KIND).map(([k, t]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => open(k)}>${t}</button>`)}</div>
+  return html`<${Switch} now=${view} go=${go} /><section><div class="chips">${Object.entries(KIND).map(([k, t]) => html`<button class="chip" aria-pressed=${k === kind} onClick=${() => open(k)}>${t}</button>`)}</div>
       <${Pager} title=${c.title} more=${c.more && kind !== 'all'} back=${back} onMove=${setBack} />
-      <div class="stats">${tile(num(sum.days), '天', '練了', less(sum.days, old?.days, '天'))}${tile(num(sum.sets), '組', '做了', less(sum.sets, old?.sets, '組'))}${tile(sum.vol >= 1e4 ? num(Math.round(sum.vol / 100) / 10) : num(sum.vol), sum.vol >= 1e4 ? '公噸' : '公斤', '搬了')}${tile(num(sum.hit), '天', '蛋白質吃夠', sum.p != null ? `有記的日子平均 ${sum.p} g` : '')}</div>
+      ${view === 'bars' && html`<div class="stats">${tile(num(sum.days), '天', '練了', less(sum.days, old?.days, '天'))}${tile(num(sum.sets), '組', '做了', less(sum.sets, old?.sets, '組'))}${tile(sum.vol >= 1e4 ? num(Math.round(sum.vol / 100) / 10) : num(sum.vol), sum.vol >= 1e4 ? '公噸' : '公斤', '搬了')}${tile(num(sum.hit), '天', '蛋白質吃夠', sum.p != null ? `有記的日子平均 ${sum.p} g` : '')}</div>`}
       ${!sum.sets && !sum.ate && html`<p class="soft">這段時間還沒有紀錄。</p>`}</section>
-    <section><${Bars} key=${`s${kind}${back}`} name="組數" unit="組" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.sets }))} /></section>
+    ${view === 'bars' && html`<section><${Bars} key=${`s${kind}${back}`} name="組數" unit="組" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.sets }))} /></section>
     <section><${Bars} key=${`v${kind}${back}`} name="總重量" unit="公斤" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.vol }))} /><p class="soft">重量 × 次數，全部加起來。</p></section>
-    <section><${Bars} key=${`p${kind}${back}`} name=${kind === 'month' ? '每天的蛋白質' : '平均一天的蛋白質'} unit="g" goal=${c.goal} color="var(--amber)" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.p }))} />${!c.goal && html`<p class="soft">登錄 InBody 之後，這裡會多一條目標線。</p>`}${sum.k != null && html`<p class="soft">有記熱量的日子，平均 ${num(sum.k)} 大卡。</p>`}</section>
-    <section><h2>練了哪些部位</h2><${SetBars} rows=${Object.keys(MUSCLES).filter(m => m !== 'cardio').map(m => ({ name: MUSCLES[m], n: Math.round(sum.part[m] / c.weeks * 10) / 10 }))} label="平均每週組數" /><p class="soft">平均一週幾組。</p></section>
-    ${body.length > 0 && html`<section><h2>體態變化</h2>${body.map(x => html`<${Trend} key=${x.k + kind + back} name=${x.name} unit=${x.unit} points=${x.points} />`)}</section>`}
-    <section><details><summary>看數字</summary><table><tr><th></th><th>天</th><th>組</th><th>公斤</th><th>蛋白質</th></tr>${c.bars.filter(b => b.sets || b.ate).map(b => html`<tr class="num"><th scope="row">${b.name}</th><td>${b.days}</td><td>${b.sets}</td><td>${num(b.vol)}</td><td>${b.p != null ? `${b.p} g` : ''}</td></tr>`)}</table></details>
+    <section><${Bars} key=${`p${kind}${back}`} name=${kind === 'month' ? '每天的蛋白質' : '平均一天的蛋白質'} unit="g" goal=${c.goal} color="var(--amber)" rows=${c.bars.map(b => ({ label: b.label, name: b.name, v: b.p }))} />${!c.goal && html`<p class="soft">登錄 InBody 之後，這裡會多一條目標線。</p>`}${sum.k != null && html`<p class="soft">有記熱量的日子，平均 ${num(sum.k)} 大卡。</p>`}</section>`}
+    ${view === 'part' && html`<section><h2>練了哪些部位</h2><${SetBars} rows=${Object.keys(MUSCLES).filter(m => m !== 'cardio').map(m => ({ name: MUSCLES[m], n: Math.round(sum.part[m] / c.weeks * 10) / 10 }))} label="平均每週組數" /><p class="soft">平均一週幾組。</p></section>`}
+    ${view === 'shape' && html`<section><h2>體態變化</h2>${!body.length && html`<p>這段時間沒有登錄 InBody 或圍度。</p>`}${body.map(x => html`<${Trend} key=${x.k + kind + back} name=${x.name} unit=${x.unit} points=${x.points} />`)}</section>`}
+    <section>${view === 'table' && html`<table><tr><th></th><th>天</th><th>組</th><th>公斤</th><th>蛋白質</th></tr>${c.bars.filter(b => b.sets || b.ate).map(b => html`<tr class="num"><th scope="row">${b.name}</th><td>${b.days}</td><td>${b.sets}</td><td>${num(b.vol)}</td><td>${b.p != null ? `${b.p} g` : ''}</td></tr>`)}</table>`}
       <p class="soft">紀錄會一直留著，不會自動刪除。${st.cloud === true && st.online ? '也存在你的帳號裡。' : html`現在只存在這台，<button class="link" onClick=${() => go('more', 'backup')}>存到帳號</button>就不怕換手機。`}</p></section>`;
 }
 
 // ---------- 成就 ----------
 const LORE = ['cares', 'posts', 'excus', 'broke', 'bento', 'ninet', 'labra', 'stayi', 'polls', 'volun', 'recei', 'black', 'trips'];   // 中大的梗，其他的在隱藏成就
-export function Feats({ st, up, rw, go, say, look, aim, open }) {
-  const [tab, setTab] = useState(aim === 'title' ? 'title' : 'feat');
+export function Feats({ st, up, rw, go, say, look, aim, open, film }) {
+  const [tab, setTab] = useView(aim, 'feat', 'seven', 'title', 'recap');
   const secret = rw.feats.filter(f => f.hint), stops = rw.feats.filter(f => f.name.startsWith('環島')), sets = rw.feats.filter(f => f.region), ncu = inRegion('中大'), mine = rw.feats.filter(f => ncu.includes(f.id)), far = rw.feats.filter(f => f.mark && !f.hint && !mine.includes(f) && !stops.includes(f)), rest = rw.feats.filter(f => !f.mark && !f.hint && !f.region && !LORE.includes(f.id) && !(f.id in rw.f.seven.lv)), { next } = rw, ref = useRef();
   useEffect(() => { ref.current?.querySelector('.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
   const row = f => html`<div class=${`feat ${f.done ? 'done' : ''}`}><span class="badge" data-lv=${f.lv}>${f.mark ? html`<${Sight} id=${f.id} size=${52} dim=${!f.lv} />` : f.dog ? html`<${Face} d=${{ who: 'pet', wear: { dog: `${f.dog}.0` } }} size=${52} />` : html`<${Icon} n="cup" size=${26} />`}</span><div><div class="row between"><b>${f.name}${f.goals.length > 1 && f.lv ? ` ${'ⅠⅡⅢⅣⅤⅥⅦ'[f.lv - 1]}` : ''}</b><span class="gems">${f.done ? '完成' : html`<${Gem} size=${15} />+${f.gems[f.lv]}`}</span></div><small>${f.how}${f.mark ? `，蓋${MARKS[f.id][0].replace(/^(?=\w)/, ' ')}` : f.dog ? `，${ITEMS[f.dog].name}就會來` : ''}</small>${!f.done && html`<${Goal} f=${f} />`}</div></div>`;
-  const tabs = html`<div class="seg" role="group" aria-label="看哪一種">${[['feat', '成就'], ['seven', '罪與德'], ['title', `稱號 ${rw.titles.filter(t => t.got).length}/${rw.titles.length}`]].map(([k, t]) => html`<button aria-pressed=${tab === k} onClick=${() => setTab(k)}>${t}</button>`)}</div>`;
-  if (tab === 'seven') return html`<section>${tabs}</section><${Seven} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
-  if (tab === 'title') return html`<section>${tabs}<p>比成就難很多，達成就自動拿到。戴上以後，名字旁邊有名牌、腳下有光環，朋友在地圖上和你的頁面都看得到。</p></section><${Titles} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
-  return html`<section>${tabs}<${DailyCard} st=${st} open=${() => open('daily')} /></section><section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
+  const tabs = html`<${Views} now=${tab} pick=${setTab} list=${[['feat', 'cup', '成就'], ['seven', 'spark', '罪與德'], ['title', 'cap', '稱號'], ['recap', 'follow', '回顧']]} />`;
+  if (tab === 'recap') return html`${tabs}<${Recap} st=${st} up=${up} rw=${rw} say=${say} look=${look} film=${film} go=${go} />`;
+  if (tab === 'seven') return html`${tabs}<${Seven} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
+  if (tab === 'title') return html`${tabs}<section><p>拿到 <b class="num">${rw.titles.filter(t => t.got).length}/${rw.titles.length}</b> 個。比成就難很多，達成就自動拿到。戴上以後，名字旁邊有名牌、腳下有光環，朋友在地圖上和你的頁面都看得到。</p></section><${Titles} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
+  return html`${tabs}<section><${DailyCard} st=${st} open=${() => open('daily')} /></section><section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
       <div class="route" ref=${ref}>${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
       <button class="btn alt" onClick=${() => go('shop')}>去商店花掉</button></section>
     <section><h2>中大人才懂</h2><p class="soft">從大家抱怨中大的話和這幾年的新聞變來的，只留梗，不點名任何人。還有幾個藏在隱藏成就，五個變成了校園地標。</p>${rw.feats.filter(f => LORE.includes(f.id)).map(row)}</section>
@@ -76,7 +79,7 @@ function Seven({ st, up, rw, say, look }) {
 // 稱號：每張都是自己的角色站在那個特效裡。還沒拿到的一樣看得到，才知道在拚什麼
 function Titles({ st, up, rw, say, look }) {
   const put = t => { const off = st.title === t.id; up(s => { s.title = off ? '' : t.id; }); vibrate(20); say(off ? '稱號拿下來了' : `戴上「${t.name}」了`); };
-  return [5, 4, 3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2>${r === 4 ? html`<p class="soft">集滿一個星座的八件限定，名字和特效才會打開。背後那張星圖就是那個星座。</p>` : r === 5 ? html`<p class="soft">全鎮最高級的稱號：十二個星座全部集滿，或是七宗罪和七美德全部走到第七階。</p>` : ''}<div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
+  return [5, 6, 4, 3, 2, 1].map(r => html`<section key=${r}><h2>${RANK[r]} <small class="num">${rw.titles.filter(t => t.rank === r && t.got).length}/${rw.titles.filter(t => t.rank === r).length}</small></h2>${r === 4 ? html`<p class="soft">集滿一個星座的八件限定，名字和特效才會打開。背後那張星圖就是那個星座。</p>` : r === 5 ? html`<p class="soft">全鎮最高級的稱號：十二個星座全部集滿，或是七宗罪和七美德全部走到第七階。</p>` : r === 6 ? html`<p class="soft">石破花開一個月的 18 樣全部收齊才有：人物、姿勢和十六樣稀有賞。兩池各十二個，第一次拿到會播專屬的進場動畫。</p>` : ''}<div class="titles">${rw.titles.filter(t => t.rank === r).map(t => html`<div key=${t.id} class=${`ttl ${t.got ? 'got' : ''} ${st.title === t.id ? 'on' : ''}`} style=${`--a:${t.ink[0]};--b:${t.ink[1]}`}>
       <${Art} w=${170} h=${190} every=${50} deps=${[t.id, JSON.stringify(st.wear.me)]} label=${`${t.name}的特效`} draw=${(x, w, h, s) => { if (t.sign && !t.got) { x.fillStyle = '#FFE27A'; x.font = '700 84px Rounded, sans-serif'; x.textAlign = 'center'; return x.fillText('？', w / 2, h * .62 + 5 * Math.sin(s * 2)); } aura(x, t, w / 2, h - 34, 104, s, 0); T.put(x, still(look.me, { h: 142, res: 2, turn: -12 }), w / 2, h - 34); aura(x, t, w / 2, h - 34, 104, s, 1); }} />
       <${Plate} t=${t.sign && !t.got ? { ...t, name: '？？？' } : t} /><small>${t.how}</small>${t.got ? html`<button class=${`btn ${st.title === t.id ? 'alt' : ''}`} onClick=${() => put(t)}>${st.title === t.id ? '拿下來' : '戴上'}</button>` : html`<${Goal} f=${t} />${t.gem > 0 && html`<small class="row" style="gap:4px;justify-content:center"><${Gem} size=${14} />+${t.gem}</small>`}`}</div>`)}</div></section>`);
 }

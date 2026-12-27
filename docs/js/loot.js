@@ -12,7 +12,7 @@ import { ITEMS } from './wear.js';
 export const TIERS = ['', '木箱', '銀箱', '金箱', '星光箱'], SURE = 30;   // 每 30 箱至少一個大獎
 // [種類, 名稱, 木、銀、金、星光箱各幾 %]，每一欄加起來都是 100
 export const TABLE = [['c', '金幣', 56, 42, 28, 20], ['g', '鑽石', 22, 24, 26, 26], ['t', '松果賞的籤', 9, 12, 14, 14], ['s', '彩虹種子', 6, 10, 14, 12], ['i', '商店裡的東西', 6, 10, 14, 0], ['w', '世界魔王限定', 0, 0, 0, 22], ['j', '大獎', 1, 2, 4, 6]];
-const CASH = { c: [[100, 150, 200], [200, 250, 400], [400, 500, 800], [600, 800, 1200]], g: [[3, 4, 5], [5, 6, 8], [8, 10, 15], [12, 15, 25]], t: [[1], [1], [1, 2], [2, 3]] }, CAP = [[800, 10], [1500, 20], [3000, 45]];   // CAP：商店裡的東西最貴開到多少
+const CASH = { c: [[200, 300, 400], [400, 500, 800], [800, 1000, 1500], [1200, 1600, 2400]], g: [[6, 8, 10], [10, 12, 16], [16, 20, 30], [25, 30, 50]], t: [[1], [1], [1, 2], [2, 3]] }, CAP = [[800, 10], [1500, 20], [3000, 45]];   // CAP：商店裡的東西最貴開到多少
 const SHOP = Object.values({ ...ITEMS, ...GOODS });
 export const WORLDLY = SHOP.filter(i => i.limit === 'world').map(i => i.id);
 // 大獎：已經辦過或正在辦的活動的 A、B、C 賞，加上商店裡最貴的那些
@@ -38,7 +38,7 @@ const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 export function open(st, key, now = Date.now(), rnd = random) {
   const c = chests(st, now).find(x => x.key === key); if (!c || c.got) return null; const t = c.tier - 1, any = a => a[Math.floor(rnd() * a.length)];
   let r = rnd() * 100, kind = until(st) < 2 ? 'j' : TABLE.find(row => (r -= row[2 + t]) < 0)[0];
-  if (pools[kind]) { const had = mine(st), left = pools[kind](t, now).filter(i => !had.has(i.id)); if (left.length) return st.chest[key] = any(left).id; if (kind === 'j') return st.chest[key] = 'g60'; kind = 'g'; }
+  if (pools[kind]) { const had = mine(st), left = pools[kind](t, now).filter(i => !had.has(i.id)); if (left.length) return st.chest[key] = any(left).id; if (kind === 'j') return st.chest[key] = 'g120'; kind = 'g'; }
   if (kind === 's') return st.chest[key] = 's1';
   const n = any(CASH[kind][t]); return st.chest[key] = `${kind}${n}${kind === 't' ? (onNow(now) || pine(now)).key : ''}`;
 }

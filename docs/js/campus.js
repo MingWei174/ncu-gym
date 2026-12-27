@@ -58,7 +58,7 @@ export const lots = n => { lot(n - 1); return LOTS.slice(0, n); };
 const WAY = { 基隆: 72, 台北: 92, 新北: 108, 桃園: 126, 新竹: 146, 苗栗: 160, 台中: 174, 彰化: 188, 南投: 198, 雲林: 210, 嘉義: 224, 台南: 244, 高雄: 266, 屏東: 290, 台東: 326, 花蓮: 4, 宜蘭: 38, 馬祖: 134, 金門: 180, 澎湖: 204 };
 // 中大的放在校園裡差不多的位置
 export const HERE = { lulin: [-3, -4], dish: [0, -4], banyan: [-1, 2], cone: [0, 1], lake: [2, 0], creek: [-2, 3], library: [1, 3], taiji: [4, 2], gate: [1, 10], snack: [-1, 6], friend: [3, -2], oldli: [0, 4], song: [3, 4], zhixi: [-1, -1], kting: [2, 3], study: [-2, -1], nine9: [-2, -3], ihous: [-3, 4], girl4: [-3, 5], scoot: [0, 7],
-  stele: [0, 8], ncu60: [2, 8], bstop: [2, 10], climb: [5, -4] };
+  stele: [0, 8], ncu60: [2, 8], bstop: [2, 10], climb: [5, -4], yiren: [4, -2], sci1d: [1, -4], radar: [4, 4] };
 export function homes(marks) {
   const out = {}, used = new Set(), take = (id, b) => { out[id] = b; used.add(b.join()); };
   for (const [id] of marks) if (HERE[id]) take(id, HERE[id]);

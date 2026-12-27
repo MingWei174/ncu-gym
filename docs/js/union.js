@@ -6,7 +6,7 @@ import { duetKeys } from './duet.js';
 import { logins } from './login.js';
 
 const many = (id, n) => Array(n).fill(id);
-export const SIZE = 30, PRICE = 120, LUCK = .005, SINCE = '2026-12-26';
+export const SIZE = 30, PRICE = 5, COIN = 120, LUCK = .005, SINCE = '2026-12-26';   // PRICE：轉一次幾顆鑽石。COIN 是 2026-12-27 以前的價錢，那時候用金幣
 // 每一台：特別獎（每一顆另外有 0.5% 會多掉一個，都有了就不再掉）、轉幾顆一定有一個、只有這台轉得到的房子
 export const BOX = {
   union: { name: '學生會扭蛋', specials: ['bsketc', 'ncugirl', 'ncuboy'], sure: 120, house: 'guild', home: '學生會館' },
@@ -63,13 +63,15 @@ export const gotten = (st, m) => BOX[m].specials.filter(id => rounds(m).some(r =
 export const until = (st, m) => { const n = gotten(st, m).length, b = BOX[m]; return n >= b.specials.length ? 0 : Math.max(1, b.sure * (n + 1) - turns(st, m)); };   // 再幾顆一定有特別獎
 export const pieces = (st, m) => rounds(m).filter(r => box(st, r).includes(BOX[m].house)).map(r => r.n);
 
-// 扭蛋代幣：一個轉一次，兩台都能用，從紀錄算。用完才花金幣；之後練出新的代幣，金幣會自己退回來
+// 扭蛋代幣：一個轉一次，兩台都能用，從紀錄算。用完才花鑽石；之後練出新的代幣，鑽石會自己退回來
 export function tokens(st, now = Date.now()) {
   const on = d => d >= SINCE, days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, fed = Object.keys(st.food).filter(d => on(d) && st.food[d].goal && intake(st.food[d].items).p >= st.food[d].goal).length, get = weekly(st);
   let full = 0, beat = 0; for (let w = monday(+new Date(SINCE + 'T12:00')); w <= now; w = monday(w + 7.5 * 864e5)) { if (quests(st, w, get).every(q => q.done)) full++; beat += boss(st, w, get).list.filter(b => !b.left).length; }
   const from = [['一開始送', 10], [`練一天 2 個（${days} 天）`, days * 2], [`蛋白質吃夠一天 1 個（${fed} 天）`, fed], [`三個週任務都完成，那週 5 個（${full} 週）`, full * 5], [`打倒一隻魔王 1 個（${beat} 隻）`, beat], ['每日登入送的', logins(st, now).key], ['石破花開抽到的', duetKeys(st)]], free = from.reduce((n, [, k]) => n + k, 0), used = turns(st);
   return { from, free, used, spare: Math.max(0, free - used), paid: Math.max(0, used - free) };
 }
+// 花了多少。改成用鑽石以前就轉的，照當時的金幣算，不會突然變成欠鑽石（st.coined 是改價那一刻記下來的，寫在 core.js 的 settle）
+export const turnCost = st => { const p = tokens(st).paid, old = Math.min(p, st.coined?.union || 0); return { coin: old * COIN, gem: (p - old) * PRICE }; };
 // 轉一顆：先決定、先存檔，再播動畫。回傳第幾顆、是什麼、有沒有多掉特別獎。rnd 給測試用
 export function turn(st, r, rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) {
   const left = inside(st, r).flatMap(x => x.left); if (!left.length || !isOpen(st, r)) return null;

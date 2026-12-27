@@ -1,0 +1,95 @@
+// 專屬回顧動畫：開場、玩了多久、練、吃、走、抽獎、收集、你是哪一種人。沒有紀錄的那一段跳過，所以每個人的長度不一樣；配樂照這裡的分鏡接（sound.js 的 recap）
+import { doll, fit, flash, label, party, unit, wash, words } from './films.js';
+import { aura, glow, rays, rgba, rnd, starry, TAU } from './fx.js';
+import { dash, dots, focus, INK, mini, out, pup, seg, shout, spring } from './intro.js';
+import { cutAt } from './sound.js';
+import { like } from './sums.js';
+import { titleOf } from './titles.js';
+
+const { sin, cos, PI, min, max, floor, abs, hypot } = Math, num = n => Math.round(n).toLocaleString();
+const down = (x, W, H, ...c) => { const g = x.createLinearGradient(0, 0, 0, H); c.forEach((k, i) => g.addColorStop(i / (c.length - 1), k)); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+const ell = (x, a, b, w, h, c, r = 0) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, w, h, r, 0, 7); x.fill(); }, box = (x, a, b, w, h, r, c, line = 0) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); if (line) { x.lineWidth = line; x.strokeStyle = INK; x.lineJoin = 'round'; x.stroke(); } };
+// 大數字：從 0 滾上去，停下來的時候彈一下。上面是說明，下面是換算
+function count(x, W, X, Y, n, unit, name, note, t, u, c = '#FFE27A') {
+  const k = out(t / 1.25), s = num(n * k), z = fit(x, `${num(n)}${unit}`, W * .92, 104 * u), pop = t > 1.25 ? 1 + .09 * sin(min(1, (t - 1.25) / .3) * PI) : 1; if (t < 0) return;
+  label(x, name, X, Y - z * .98, 25 * u, '#FFFFFF'); shout(x, `${s}${unit}`, X, Y, z, c, -.025, pop); const q = spring((t - 1.35) / .35); if (note && q > 0) { x.save(); x.translate(X, Y + z * .95); x.scale(q, q); label(x, note, 0, 0, min(24 * u, fit(x, note, W * .8, 24 * u)), INK, '#FFFFFF'); x.restore(); }
+}
+const ground = (x, W, H, y, c, d) => { x.fillStyle = c; x.beginPath(); x.moveTo(-10, H + 10); x.lineTo(-10, y + 14); x.quadraticCurveTo(W / 2, y - 18, W + 10, y + 14); x.lineTo(W + 10, H + 10); x.fill(); if (d) { x.fillStyle = d; x.fillRect(0, y + 40, W, 4); } };
+
+// ---- 一：放映機倒數，布幕打開 ----
+function open(x, W, H, t, u, { me, pet, d }) {
+  const X = W / 2; if (t < 1.26) {
+    const n = 3 - floor(t / .42), k = t / .42 % 1; x.fillStyle = '#D9CDB8'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(80,60,40,.35)'; x.beginPath(); x.moveTo(X, H / 2); x.arc(X, H / 2, hypot(W, H), -PI / 2, -PI / 2 + k * TAU); x.fill(); x.strokeStyle = '#3A2A1E'; x.lineWidth = 3 * u; for (const r of [128, 146]) { x.beginPath(); x.arc(X, H / 2, r * u, 0, 7); x.stroke(); } x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.moveTo(X, 0); x.lineTo(X, H); x.stroke(); shout(x, n, X, H / 2 + 6 * u, 170 * u, '#3A2A1E', 0, 1 + .06 * (1 - k));
+    x.fillStyle = 'rgba(60,40,20,.4)'; for (let i = 0; i < 14; i++) { const a = rnd(i + floor(t * 16) * 3) * W, b = rnd(i + 9 + floor(t * 16)) * H; x.fillRect(a, b, 1.6 * u, (4 + rnd(i) * 30) * u); } return;
+  }
+  const q = t - 1.26, k = out(q / .8); down(x, W, H, '#2A1452', '#6A3AA8', '#F0A05A'); rays(x, X, H * .74, hypot(W, H) * .8, 24, t * .1, '#FFE9B0', .5); glow(x, X, H * .7, 320 * u, '#FFF3D0', .9); box(x, -10, H * .8, W + 20, H * .3, 0, '#8A5A34'); box(x, -10, H * .8, W + 20, 9 * u, 0, '#C98B4A'); for (let i = 0; i < 9; i++) { x.fillStyle = 'rgba(60,30,10,.18)'; x.fillRect(i * W / 8, H * .8, 3 * u, H * .2); }
+  doll(x, pet, 'hi', X + 106 * u, H * .87, 230 * u, t, -18); doll(x, me, 'wave', X - 74 * u, H * .9, 330 * u, t, 14);
+  for (const s of [-1, 1]) { x.save(); x.translate(X + s * k * W * .56, 0); for (let i = 0; i < 7; i++) { const a = i / 6 * W * .56, w = W * .1; const g = x.createLinearGradient(s * a - w / 2, 0, s * a + w / 2, 0); g.addColorStop(0, '#7A1428'); g.addColorStop(.5, '#D8304A'); g.addColorStop(1, '#7A1428'); x.fillStyle = g; x.fillRect(s * a - w / 2, 0, w, H * (.82 + .02 * sin(i * 2 + t * 3))); } x.restore(); }
+  box(x, -10, -10, W + 20, H * .075, 0, '#A81E36'); for (let i = 0; i < 9; i++) { x.fillStyle = i % 2 ? '#C92C46' : '#A81E36'; x.beginPath(); x.arc((i + .5) * W / 9, H * .062, W / 17, 0, PI); x.fill(); x.fillStyle = '#F6C64A'; x.fillRect((i + .5) * W / 9 - W / 24, H * .062 + W / 19, W / 12, 4 * u); }
+  const name = `${d.name}的回顧`; if (q > .5) words(x, name, X, H * .22, fit(x, name, W, 74 * u), '#FFE27A', q - .5, -.03); const w = spring((q - 1.05) / .3); if (w > 0) { x.save(); x.translate(X, H * .33); x.scale(w, w); label(x, `松鼠鎮的第 ${num(d.day)} 天`, 0, 0, 25 * u, '#5A2875', '#FFFFFF'); x.restore(); }
+}
+// ---- 二：玩了多久。天空跟著時針轉，白天、晚上一直換 ----
+function clock(x, W, H, t, u, { me, d }) {
+  const X = W / 2, Y = H * .6, a = out(t / 1.6) * 3, day = .5 + .5 * cos(a * TAU), R = 150 * u, mix = (p, q) => `rgb(${p.map((v, i) => v + (q[i] - v) * day | 0)})`; down(x, W, H, mix([24, 20, 70], [92, 176, 240]), mix([88, 60, 140], [190, 230, 250]), mix([210, 120, 130], [255, 240, 200]));
+  for (let i = 0; i < 24; i++) starry(x, rnd(i) * W, rnd(i + 30) * H * .6, 7 * u * (1 - day), '#FFFFFF', 1 - day); for (const [s, c, z] of [[0, '#FFE27A', 34], [.5, '#F4F0FF', 27]]) { const q = (a + s) * TAU - PI / 2; glow(x, X + cos(q) * R * 1.75, Y + sin(q) * R * 1.75, z * 2.4 * u, c, .7); ell(x, X + cos(q) * R * 1.75, Y + sin(q) * R * 1.75, z * u, z * u, c); }
+  ground(x, W, H, H * .84, '#4E9A62'); for (const s of [-1, 1]) { x.strokeStyle = INK; x.lineWidth = 12 * u; x.lineCap = 'round'; x.beginPath(); x.moveTo(X + s * R * .5, Y + R * .8); x.lineTo(X + s * R * .72, Y + R * 1.24); x.stroke(); ell(x, X + s * R * .62, Y - R * .92, 40 * u, 30 * u, '#F2B632', s * .6); }
+  ell(x, X, Y, R + 14 * u, R + 14 * u, INK); ell(x, X, Y, R + 6 * u, R + 6 * u, '#7A3B9A'); ell(x, X, Y, R * .88, R * .88, '#FFFDF4'); for (let i = 0; i < 12; i++) { const q = i / 12 * TAU; x.save(); x.translate(X + sin(q) * R * .74, Y - cos(q) * R * .74); x.rotate(q); box(x, -3 * u, -9 * u, 6 * u, (i % 3 ? 11 : 18) * u, 3 * u, i % 3 ? '#B8A8CC' : '#5A2875'); x.restore(); }
+  for (const [q, L, w, c] of [[a * TAU * .5, .44, 11, INK], [a * TAU * 6, .66, 7, INK], [t * TAU * .5, .72, 3, '#E2403A']]) { x.save(); x.translate(X, Y); x.rotate(q); box(x, -w / 2 * u, -R * L, w * u, R * L + 12 * u, w * u, c); x.restore(); } ell(x, X, Y, 9 * u, 9 * u, '#E2403A'); doll(x, me, 'think', X + 122 * u, H * .93, 210 * u, t, -22);
+  const h = d.play.sec >= 3600; count(x, W, X, H * .22, d.play.sec ? (h ? Math.round(d.play.sec / 3600) : d.play.sec / 60) : d.play.opened, d.play.sec ? (h ? ' 小時' : ' 分鐘') : ' 天', d.play.sec ? '你在鎮上待了' : '你來過鎮上', d.play.sec && d.play.opened > 1 ? `打開過 ${num(d.play.opened)} 天` : '', t - .1, u);
+}
+// ---- 三：練。大象一隻一隻疊上來 ----
+function eleph(x, X, Y, s, sq = 0, c = '#A9B4CE') {
+  x.save(); x.translate(X, Y); x.scale(s * (1 + sq * .18), s * (1 - sq * .2)); x.lineWidth = 3.4; x.strokeStyle = INK; x.lineJoin = 'round'; const e = (a, b, w, h, k, r = 0) => { x.fillStyle = k; x.beginPath(); x.ellipse(a, b, w, h, r, 0, 7); x.fill(); x.stroke(); };
+  for (const a of [-24, 22]) { x.fillStyle = '#8F9AB8'; x.beginPath(); x.roundRect(a - 9, -20, 18, 21, 7); x.fill(); x.stroke(); } e(0, -34, 38, 26, c); x.beginPath(); x.moveTo(-37, -40); x.quadraticCurveTo(-50, -36, -46, -24); x.stroke(); e(34, -52, 23, 22, c); e(20, -52, 13, 18, '#C9A8C4', .2); x.fillStyle = c; x.beginPath(); x.moveTo(48, -58); x.quadraticCurveTo(70, -48, 62, -24); x.quadraticCurveTo(60, -16, 66, -14); x.lineTo(56, -10); x.quadraticCurveTo(48, -26, 46, -38); x.fill(); x.stroke(); x.fillStyle = INK; x.beginPath(); x.arc(42, -56, 2.8, 0, 7); x.fill(); x.fillStyle = 'rgba(255,120,150,.5)'; x.beginPath(); x.arc(38, -46, 4.6, 0, 7); x.fill(); x.restore();
+}
+function lift(x, W, H, t, u, { me, d }) {
+  const X = W / 2, base = H * .9; wash(x, W, H, X, H * .5, '#FFD98A', '#F28A4A', '#7A2A5A'); rays(x, X, H * .6, hypot(W, H) * .7, 20, t * .14, '#FFFFFF', .35); dots(x, 0, H, W, -H * .4, 17 * u, 'rgba(90,20,60,.14)'); ground(x, W, H, H * .87, '#5A2454');
+  const heavy = d.train.kg >= 5e3, n = heavy ? min(10, max(1, Math.round(d.train.kg / 5e3))) : 0, rows = [4, 3, 2, 1]; let i = 0; for (let r = 0; r < 4 && i < n; r++) for (let j = 0; j < rows[r] && i < n; j++, i++) { const at = .35 + i * .15, k = (t - at) / .26; if (k <= 0) continue; const e = min(1, k) ** 2, land = k > 1 ? max(0, 1 - (k - 1) * 1.6) : 0; eleph(x, X - 66 * u + (j - (rows[r] - 1) / 2) * 78 * u, base - r * 58 * u - (1 - e) * H * .8, .92 * u, land * .8, ['#A9B4CE', '#C4B2D8', '#B5C7D8'][i % 3]); }
+  doll(x, me, heavy ? 'cheer' : 'deadl', X + (heavy ? 124 : 0) * u, H * .94, (heavy ? 250 : 340) * u, t, -20); count(x, W, X, H * .2, d.train.kg >= 1e4 ? d.train.kg / 1e3 : d.train.kg, d.train.kg >= 1e4 ? ' 公噸' : ' 公斤', `${num(d.train.days)} 天，${num(d.train.sets)} 組，一共搬了`, like.kg(d.train.kg), t - .1, u, '#FFF0A8');
+}
+// ---- 四：吃。便當塔往上長，鏡頭跟著爬 ----
+function meal(x, X, Y, s, i) {
+  x.save(); x.translate(X, Y); x.scale(s, s); box(x, -58, -34, 116, 34, 9, ['#E8573C', '#F2A24A', '#5FA86A', '#4C86C8'][i % 4], 4); box(x, -52, -44, 104, 18, 7, '#FFFDF4', 3); for (const [a, c] of [[-36, '#FFFFFF'], [-10, '#C9783A'], [14, '#5FB05A'], [35, '#F6C64A']]) ell(x, a, -40, 12, 7, c); ell(x, 35, -40, 4.4, 3.4, '#FFF6D0'); x.restore();
+}
+function eat(x, W, H, t, u, { me, d }) {
+  const X = W / 2, k = out((t - .15) / 1.7), n = 14, up = k * (n * 38 * u - H * .1); down(x, W, H, '#8ED8F2', '#D8F4F0', '#FFF3C8'); for (let i = 0; i < 6; i++) { const a = rnd(i) * W, b = (rnd(i + 3) * H * 1.3 + up * .4) % (H * 1.2) - 40 * u; for (const [p, q, r] of [[0, 0, 34], [-34, 6, 22], [32, 6, 25]]) ell(x, a + p * u, b + q * u, r * u, r * .55 * u, 'rgba(255,255,255,.85)'); }
+  x.save(); x.translate(0, up); ground(x, W, H * 1.6, H * .92, '#7FC46E'); for (let i = 0; i < floor(n * k) + 1; i++) meal(x, X - 78 * u + 5 * u * sin(i * 2.2 + t * 2) * min(1, i / 6), H * .9 - i * 38 * u, u * 1.02, i); x.restore();
+  doll(x, me, 'cheer', X + 96 * u, H * .97, 300 * u, t, -16); for (let i = 0; i < 7; i++) { const p = (t * .55 + i / 7) % 1, a = X + (240 - p * 330) * u, b = H * (.55 - .22 * sin(p * PI)) + i % 2 * 20 * u; x.save(); x.translate(a, b); x.rotate(p * 7 + i); ell(x, 0, 0, 13 * u, 17 * u, i % 3 ? '#FFF3E0' : '#F6D9A8'); x.lineWidth = 2.6 * u; x.strokeStyle = INK; x.stroke(); x.restore(); }
+  count(x, W, X, H * .2, d.food.kcal || d.food.protein, d.food.kcal ? ' 大卡' : ' 公克蛋白質', `記了 ${num(d.food.meals)} 樣，一共吃下`, `${d.food.kcal ? like.kcal(d.food.kcal) : like.protein(d.food.protein)}`, t - .1, u, '#FF7A3C'); if (d.food.kcal && d.food.protein) { const q = spring((t - 1.75) / .35); if (q > 0) { x.save(); x.translate(X, H * .385); x.scale(q, q); label(x, `蛋白質 ${num(d.food.protein)} 公克`, 0, 0, 23 * u, '#FFFFFF', '#E8573C'); x.restore(); } }
+}
+// ---- 五：走路。踩著一顆小星球，小隊跟在後面 ----
+function walk(x, W, H, t, u, { me, d, crew }) {
+  const X = W / 2, R = 420 * u, Y = H * .84 + R * .72, a = t * .62; down(x, W, H, '#3A4AA8', '#8A7AE0', '#FFC8A8'); for (let i = 0; i < 40; i++) starry(x, rnd(i) * W, rnd(i + 9) * H * .7, (3 + 5 * rnd(i + 4)) * u, '#FFFFFF', .4 + .6 * abs(sin(t * 2 + i))); glow(x, X, Y - R, 320 * u, '#FFE9B0', .5);
+  x.save(); x.translate(X, Y); x.rotate(-a); ell(x, 0, 0, R, R, '#6DB56E'); ell(x, 0, 0, R * .955, R * .955, '#8CCB7E'); for (let i = 0; i < 44; i++) { x.save(); x.rotate(i / 44 * TAU); const m = i * 3 % 4; if (m === 0) { box(x, -5 * u, -R - 34 * u, 10 * u, 38 * u, 3 * u, '#8A5A34'); ell(x, 0, -R - 54 * u, 27 * u, 30 * u, i % 2 ? '#F58FB4' : '#4FA860'); } else if (m === 1) { box(x, -21 * u, -R - 34 * u, 42 * u, 38 * u, 4 * u, '#FFF3DC', 2.4 * u); x.fillStyle = '#E2574C'; x.beginPath(); x.moveTo(-28 * u, -R - 32 * u); x.lineTo(0, -R - 60 * u); x.lineTo(28 * u, -R - 32 * u); x.fill(); } else if (m === 2) { ell(x, 0, -R - 7 * u, 23 * u, 14 * u, '#5EA85E'); } else { box(x, -3 * u, -R - 46 * u, 6 * u, 50 * u, 2 * u, '#5A4A7E'); ell(x, 0, -R - 50 * u, 9 * u, 9 * u, '#FFE27A'); } x.restore(); } x.restore();
+  const go = abs(sin(t * 7)); crew.slice(0, 5).forEach((id, i) => { const q = -.13 - i * .085; mini(x, id, 'step', X + sin(q) * R, Y - cos(q) * R - abs(sin(t * 8 + i)) * 7 * u, 92 * u, t + i * .2, 80); }); doll(x, me, 'run', X + 34 * u, Y - R + 6 * u - go * 8 * u, 250 * u, t * 1.6, 58); for (let i = 0; i < 6; i++) { const p = (t * 1.4 + i / 6) % 1; ell(x, X - (10 + p * 150) * u, Y - R + (p * p * 26 - 4) * u, 13 * u * (1 - p), 9 * u * (1 - p), `rgba(255,255,255,${.7 * (1 - p)})`); }
+  count(x, W, X, H * .2, d.walk.steps, ' 步', `一天最多走了 ${num(d.walk.best?.[1] || 0)} 步`, like.steps(d.walk.steps), t - .1, u);
+}
+// ---- 六：抽獎。籤、扭蛋、寶石一起掉下來 ----
+function draw(x, W, H, t, u, { me, d }) {
+  const X = W / 2, l = d.luck, C = ['#FF6B8A', '#FFB347', '#5CC8FF', '#B08CFF', '#6FE3A0']; wash(x, W, H, X, H * .5, '#8E5FD6', '#4A2A92', '#160C30'); rays(x, X, H * .52, hypot(W, H) * .7, 24, -t * .16, '#FFE9A8', .5); focus(x, W, H, X, H * .5, t, 'rgba(255,255,255,.12)', 50, .4);
+  for (let i = 0; i < 34; i++) { const p = (t * (.42 + rnd(i) * .3) + rnd(i + 5)) % 1.15 - .08, a = rnd(i + 2) * W, b = p * H * 1.05, m = i % 3; x.save(); x.translate(a, b); x.rotate(t * (1 + rnd(i)) * (i % 2 ? 2 : -2) + i); const z = (.7 + rnd(i + 8) * .6) * u; x.scale(z, z); if (m === 0) { box(x, -27, -15, 54, 30, 6, C[i % 5], 3); shout(x, '★', 0, 1, 17, '#FFFFFF', 0, 1, 1); } else if (m === 1) { ell(x, 0, 0, 21, 21, '#FFFFFF'); x.fillStyle = C[i % 5]; x.beginPath(); x.arc(0, 0, 21, PI, TAU); x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.beginPath(); x.arc(0, 0, 21, 0, 7); x.moveTo(-21, 0); x.lineTo(21, 0); x.stroke(); } else { x.fillStyle = '#8FE3FF'; x.strokeStyle = INK; x.lineWidth = 3; x.beginPath(); x.moveTo(-20, -8); x.lineTo(-11, -20); x.lineTo(11, -20); x.lineTo(20, -8); x.lineTo(0, 20); x.closePath(); x.fill(); x.stroke(); } x.restore(); }
+  doll(x, me, l.rare ? 'trophy' : 'think', X, H * .95, 330 * u, t, -10); count(x, W, X, H * .2, l.n, ' 抽', '籤、扭蛋、寶石，一共', l.rare ? `抽到 ${l.rare} 個隱藏賞和特別獎` : '隱藏賞還在路上', t - .1, u); const q = spring((t - 1.75) / .35); if (q > 0) { x.save(); x.translate(X, H * .385); x.scale(q, q); label(x, l.coin || l.gem ? `花了 ${num(l.coin)} 金幣${l.gem ? `、${num(l.gem)} 鑽石` : ''}` : '全部都是免費抽的', 0, 0, 22 * u, INK, '#FFE27A'); x.restore(); }
+}
+// ---- 七：收集。成就、稱號、夥伴掛成一面牆 ----
+const TROOP = ['iron', 'bone', 'sis', 'egg', 'wood', 'snowy'];
+function shelf(x, W, H, t, u, { me, d, crew }) {
+  const X = W / 2; down(x, W, H, '#F6D9A8', '#F2C27E', '#D99A54'); for (let i = 0; i < 12; i++) { x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(i * W / 11, 0, W / 22, H); }
+  [['成就', d.feats, '#F2B632'], ['稱號', d.titles, '#B08CFF'], ['地標', d.marks, '#5CC8FF'], ['夥伴', d.pals, '#FF8AA8'], ['小隊', crew.all, '#6FD08A'], ['打倒魔王', d.beat, '#FF7A5C']].forEach(([name, n, c], i) => { const k = spring((t - .12 - i * .16) / .32); if (k <= 0) return; const a = X + (i % 3 - 1) * 122 * u, b = H * (.17 + floor(i / 3) * .2); x.save(); x.translate(a, b); x.rotate((i % 2 ? 1 : -1) * .05 + .02 * sin(t * 3 + i)); x.scale(k, k); x.strokeStyle = '#8A5A34'; x.lineWidth = 3 * u; x.beginPath(); x.moveTo(-26 * u, -46 * u); x.lineTo(0, -74 * u); x.lineTo(26 * u, -46 * u); x.stroke(); box(x, -54 * u, -48 * u, 108 * u, 104 * u, 16 * u, '#FFFDF6', 4 * u); box(x, -54 * u, 26 * u, 108 * u, 30 * u, [0, 0, 16 * u, 16 * u], c); shout(x, num(n * out((t - .2 - i * .16) / .8)), 0, -10 * u, (n > 999 ? 34 : 44) * u, c); x.fillStyle = '#FFFFFF'; x.font = `700 ${17 * u}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 0, 42 * u); x.restore(); });
+  box(x, -10, H * .83, W + 20, H * .2, 0, '#A8703A'); box(x, -10, H * .83, W + 20, 8 * u, 0, '#D9A05E'); const hop = i => abs(sin(t * 6 + i)) * 14 * u; const slow = i => floor((t + i * .03) * 6) / 6; crew.slice(0, 6).forEach((id, i) => mini(x, id, 'wave', X + (i - 2.5) * 62 * u, H * .82 - hop(i + 3), 84 * u, slow(i) + i * .3, -12)); TROOP.slice(0, 4).forEach((id, i) => { const k = spring((t - .7 - i * .1) / .35); if (k > 0) pup(x, id, ['coach', 'yay', 'pump', 'five'][i], X + [-140, -64, 78, 146][i] * u, H * .92 - hop(i) + (1 - k) * 200 * u, 170 * u, slow(i + 6) + i, i < 2 ? 14 : -14); }); doll(x, me, 'hips', X + 6 * u, H * .97, 250 * u, t, -8);
+}
+// ---- 八：你是哪一種人 ----
+function reveal(x, W, H, t, u, { me, pet, d }) {
+  const X = W / 2, Y = H * .8, hit = 1.26, q = t - hit; if (q < 0) {
+    x.fillStyle = '#0E0720'; x.fillRect(0, 0, W, H); const s = sin(t * 5); for (const k of [-1, 1]) { x.save(); x.globalAlpha = .34; x.fillStyle = '#FFF3C4'; x.beginPath(); x.moveTo(X + k * W * .4, -10); x.lineTo(X + k * s * W * .28 - 90 * u, Y + 20 * u); x.lineTo(X + k * s * W * .28 + 90 * u, Y + 20 * u); x.fill(); x.restore(); } x.filter = 'brightness(0)'; doll(x, me, d.kind.pose, X, Y, 360 * u, t, -10, { key: 'dark' }); x.filter = 'none'; const a = min(1, t * 4); x.save(); x.globalAlpha = a; label(x, '所以，你是', X, H * .2, 34 * u, '#FFFFFF', 'rgba(0,0,0,0)'); x.restore(); for (let i = 0; i < 3; i++) if (t > .3 + i * .26) ell(x, X + (i - 1) * 30 * u, H * .27, 7 * u, 7 * u, '#FFE27A'); return;
+  }
+  wash(x, W, H, X, H * .5, '#FFF6D0', '#FFC04A', '#8E3FA8'); rays(x, X, H * .52, hypot(W, H) * .8, 24, t * .2, '#FFFFFF', .8); const badge = titleOf(me.title); aura(x, badge, X, Y, 250 * u, t, 0); doll(x, pet, 'yay', X + 128 * u, Y + 22 * u - abs(sin(t * 6)) * 14 * u, 210 * u, t, -18); doll(x, me, d.kind.pose, X - (pet ? 26 : 0) * u, Y + 6 * u, 370 * u * (1 + .12 * max(0, 1 - q * 4)), t, -10, { key: 'lit' }); aura(x, badge, X, Y, 250 * u, t, 1); party(x, W, H, q, u, 54);
+  const z = fit(x, d.kind.name, W, 82 * u); words(x, d.kind.name, X, H * .17, z, '#7A3B9A', q + .02, -.035); const k = seg(q, .7, 1.05); if (k > 0) { x.save(); x.globalAlpha = k; const z = max(15 * u, min(20 * u, fit(x, d.kind.line, W * .86, 20 * u))); x.font = `700 ${z}px GoRound, sans-serif`; const L = ['']; for (const c of d.kind.line) { if (x.measureText(L.at(-1) + c).width > W * .8 && !'，。、'.includes(c)) L.push(''); L[L.length - 1] += c; } const h = (L.length * 29 + 20) * u, y = H * .865; box(x, W * .06, y, W * .88, h, 18 * u, 'rgba(255,255,255,.94)', 3.4 * u); L.forEach((l, i) => { x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l, X, y + (24 + i * 29) * u); }); x.restore(); }
+  const w = spring((q - 1.5) / .3); if (w > 0) { x.save(); x.translate(X, H * .27); x.scale(w, w); label(x, '明天也一起練', 0, 0, 25 * u, '#FFFFFF', '#7A3B9A'); x.restore(); } flash(x, W, H, 1 - q * 5);
+}
+const LEN = 3.36;   // 一段八拍
+const show = d => [[open, 3.36], [clock, d.play.sec || d.play.opened], [lift, d.train.sets], [eat, d.food.meals], [walk, d.walk.steps], [draw, d.luck.n], [shelf, 1]].filter((s, i) => !i || s[1] > 0).map(s => s[0]);
+const REEL = { name: '我的回顧', long: 28, buzz: [], ready: ({ d }) => { const n = show(d).length; REEL.long = n * LEN + 5.6; REEL.buzz = Array.from({ length: n }, (_, i) => [i * LEN, 18]).concat([[n * LEN + 1.26, [40, 40, 120]]]); cutAt(n, LEN); }, draw: (x, W, H, t, data) => {
+  const u = unit(W, H), list = show(data.d), i = floor(t / LEN), s = list[i], q = t - i * LEN, o = { ...data, crew: Object.assign([...data.crew], { all: data.d.crew.length }) }; if (!s) return reveal(x, W, H, t - list.length * LEN, u, o); s(x, W, H, q, u, o);
+  if (i && q < .16) { dash(x, W, H, t, 'rgba(255,255,255,.8)', 30, 9); flash(x, W, H, .8 - q * 5); }
+} };
+export const REPLAY_REELS = { recap: REEL };

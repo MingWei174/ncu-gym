@@ -239,7 +239,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
   const look = b => { const l = map.lots[b.at], [x, y] = P(l.x + .5, l.y + .5); fly(x, y - 20, Math.max(HOME[2], W.z)); };
   const visit = id => { const home = decos.find(b => b.deco === id); if (home) return look(home); const [i, j] = data.at[id], [x, y] = P(i * PITCH + 1, j * PITCH + 1); fly(x, y - 40, Math.max(1, Math.min(1.3, W.z))); };
-  useEffect(() => { W.dirty = true; }, [side]);
+  useEffect(() => { W.dirty = true; W.used = performance.now(); }, [side, away]);
   useEffect(() => { if (data.visit && !away) { visit(data.visit.id); } }, [data.visit, away]);   // 從圖鑑按「去看看」
 
   // 有新房子、升級、打到魔王：等看得到地圖的時候才演
@@ -274,7 +274,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
       raf = requestAnimationFrame(loop);
       const n = now.current, t = performance.now(); for (const k in W.fx) if (t - W.fx[k].t0 > 1300) delete W.fx[k]; W.ghosts = W.ghosts.filter(f => t - f.t0 < 420);
       const busy = W.ptr.size || W.carry || W.v || W.fly || Object.keys(W.fx).length || W.ghosts.length;
-      if (document.hidden || !W.w || (n.away && !W.dirty) || (!busy && !W.dirty && (calm.matches || ms - last < (t - W.used > 45e3 ? 110 : 38)))) return;   // 沒人在動就畫慢一點，省電
+      if (document.hidden || !W.w || (n.away && !W.dirty) || (!busy && !W.dirty && (calm.matches || ms - last < (t - W.used > 45e3 ? 64 : W.cost > 14 ? 46 : 30)))) return;   // 沒人在動就畫慢一點，省電；畫一張要很久的裝置也慢一點
       const dt = Math.min(50, ms - last); last = ms; W.dirty = false;
       if (W.fly) { const f = W.fly, k = ease((t - f.t0) / 600); W.x = f.x0 + (f.x - f.x0) * k; W.y = f.y0 + (f.y - f.y0) * k; W.z = f.z0 + (f.z - f.z0) * k; if (k >= 1) W.fly = null; }
       if (W.v) { W.x -= W.v.x * dt / W.z; W.y -= W.v.y * dt / W.z; const f = .994 ** dt; W.v.x *= f; W.v.y *= f; if (Math.hypot(W.v.x, W.v.y) < .02) W.v = null; }
@@ -284,7 +284,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
       const open = W.w - n.side; W.cx = open / 2; W.res = W.D * (W.z > 1.05 ? 1.5 : 1);
       ctx.save(); ctx.translate(open / 2 - W.w / 2, 0);
       Object.assign(W.view, { w: W.w + n.side, h: W.h, x: W.x + n.side / 2 / W.z, y: W.y, z: W.z, res: W.res, dpr: W.D, busy: !!busy });
-      W.hits = drawTown(ctx, W.view, { ...n.data, map: n.map, sel: n.sel, twins: n.twins, moving: n.moving, carry: W.carry, fx: W.fx, ghosts: W.ghosts, tone: tn, weather: 1 }, calm.matches ? .4 : ms / 1000); ctx.restore();
+      W.hits = drawTown(ctx, W.view, { ...n.data, map: n.map, sel: n.sel, twins: n.twins, moving: n.moving, carry: W.carry, fx: W.fx, ghosts: W.ghosts, tone: tn, weather: 1 }, calm.matches ? .4 : ms / 1000); ctx.restore(); W.cost = (W.cost || 0) * .9 + (performance.now() - t) * .1;
       if (n.sel && tip.current) { const l = n.map.lots[n.list.find(b => b.k === n.sel).at], [a, b] = P(l.x + .5, l.y + .5); tip.current.style.transform = `translate(${Math.round((a - W.x) * W.z + open / 2)}px, ${Math.round((b - W.y) * W.z + W.h / 2 + 30 * W.z)}px)`; }
       const off = Math.hypot(W.x - HOME[0], W.y - HOME[1]) * W.z > Math.min(open, W.h) * .62; if (off !== W.off) { W.off = off; setLost(off); }
     };
@@ -299,7 +299,8 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     // 手指：一根拖、兩根縮放，第三根不理；一根拖完放開還會滑一下。兩根的時候不記速度，不然會把兩根手指的距離當成滑的速度，整張地圖飛出去
     const spot = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, zoom = (k, p) => { const z = Math.min(1.9, Math.max(FAR, W.z * k)), q = 1 / W.z - 1 / z; W.x += (p.x - W.cx) * q; W.y += (p.y - W.h / 2) * q; W.z = z; W.dirty = true; };
     const drag = on => { clearTimeout(quiet); on ? document.body.classList.add('panning') : (quiet = setTimeout(() => document.body.classList.remove('panning'), 260)); };
-    const down = e => { W.used = performance.now(); el.setPointerCapture(e.pointerId); if (e.isPrimary) W.ptr.clear(); const p = spot(e); W.ptr.set(e.pointerId, p); W.v = W.fly = null; clearTimeout(W.hold); if (W.ptr.size === 1) { W.tap = { ...p, t: performance.now() }; W.hold = setTimeout(() => W.tap && el.dispatchEvent(new CustomEvent('hold', { detail: p })), 420); } else W.tap = null; W.trail = [{ ...p, t: performance.now() }]; };
+    const wake = () => { W.used = performance.now(); }, any = ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown']; for (const k of any) addEventListener(k, wake, { passive: true, capture: true });   // 在別頁捲動也算有人在用，不然一直看紀錄，旁邊的地圖會慢下來，要點一下才變順
+    const down = e => { el.setPointerCapture(e.pointerId); if (e.isPrimary) W.ptr.clear(); const p = spot(e); W.ptr.set(e.pointerId, p); W.v = W.fly = null; clearTimeout(W.hold); if (W.ptr.size === 1) { W.tap = { ...p, t: performance.now() }; W.hold = setTimeout(() => W.tap && el.dispatchEvent(new CustomEvent('hold', { detail: p })), 420); } else W.tap = null; W.trail = [{ ...p, t: performance.now() }]; };
     const move = e => {
       const a = W.ptr.get(e.pointerId); if (!a) return; const p = spot(e), two = [...W.ptr.keys()].slice(0, 2), other = two.includes(e.pointerId) && W.ptr.get(two.find(id => id !== e.pointerId)); if (W.carry) { W.ptr.set(e.pointerId, p); W.carry.p = p; return aim(); }
       if (W.tap && near(p, W.tap) < 7) return;
@@ -316,7 +317,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     const wheel = e => { e.preventDefault(); W.v = W.fly = null; zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), spot(e)); };
     const keys = e => { const s = 60 / W.z, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (k) { e.preventDefault(); W.x += k[0]; W.y += k[1]; W.dirty = true; } if (e.key === '+' || e.key === '-') zoom(e.key === '+' ? 1.2 : 1 / 1.2, { x: W.cx, y: W.h / 2 }); if (e.key === 'Escape') { setSel(''); setMoving(null); } };
     const on = [['pointerdown', down], ['pointermove', move], ['pointerup', lift], ['pointercancel', lift], ['wheel', wheel, { passive: false }], ['keydown', keys]]; for (const x of on) el.addEventListener(...x);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); stop(); clearTimeout(W.hold); for (const x of on) el.removeEventListener(...x); document.body.classList.remove('panning'); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); stop(); clearTimeout(W.hold); for (const k of any) removeEventListener(k, wake, true); for (const x of on) el.removeEventListener(...x); document.body.classList.remove('panning'); };
   }, []);
 
   // 點到什麼：從最前面的開始找，透明的地方不算

@@ -19,12 +19,12 @@ test('金幣：一天最多算 20 組，刪掉紀錄就扣回去', () => {
   one.sessions = []; assert.equal(R.rewards(one, NOW).coin, start);
 });
 
-// 一週練三天、每天打開、吃夠四天、走路和日記照一般的量，算四週：活動、星座、松果箱、扭蛋全部抽完要的金幣，賺得到大部分，但不會太多
-test('一個月賺多少：活動抽得完大部分，不用每天練', async () => {
+// 一週練三天、每天打開、吃夠四天、走路和日記照一般的量，算四週：活動、星座、松果箱都抽得完，還剩一些抽石破花開，但兩池都抽滿就不夠；鑽石夠把扭蛋轉完一輪
+test('一個月賺多少：活動抽得完，石破花開抽一部分，不用每天練', async () => {
   const P = await import('../docs/js/prize.js'), U = await import('../docs/js/union.js'), T0 = +new Date('2027-02-01T00:00'), s = st({ inbody: [{ date: '2027-01-20', kg: 70, smm: 32, pbf: 20, bmr: 1600 }] }), goal = C.proteinGoal(s), want = C.macros(s).k, end = T0 + 28 * C.DAY - 36e5;
   for (let i = 0; i < 28; i++) { const d = C.ymd(T0 + (i + .5) * C.DAY), w = i % 7; s.login[d] = 20; s.steps[d] = 6000 + w * 500; if (w % 2) s.diary[d] = { mood: 3, text: '' }; if (w < 4) s.food[d] = { goal, items: [{ name: '便當', p: goal, k: want * .9 }] }; if ([0, 2, 4].includes(w)) s.sessions.push(ses(d, times(15, j => set(['bench', 'latpull', 'squat', 'curl', 'shpress'][(j / 3 | 0) % 5], 40, 10)))); }
-  const got = R.rewards(C.settle(s), end).coin, evs = [P.RUNS.find(e => e.id === 'lion'), P.STARS.find(e => e.from <= '2027-02-01' && e.to > '2027-02-01'), P.pine(end)], cost = evs.reduce((n, e) => n + (P.size(e) - P.tickets(s, e).free) * e.price, 0) + Math.max(0, U.SIZE - U.tokens(s, end).free) * U.PRICE;
-  assert.ok(got > cost * .55 && got < cost * 1.1, `四週賺 ${got}，全部抽完還要 ${cost}`); assert.ok(R.rewards(s, end).f.login.coin >= 28 * 120);
+  const D = await import('../docs/js/duet.js'), got = R.rewards(C.settle(s), end).coin, evs = [P.RUNS.find(e => e.id === 'lion'), P.STARS.find(e => e.from <= '2027-02-01' && e.to > '2027-02-01'), P.pine(end)], cost = evs.reduce((n, e) => n + (P.size(e) - P.tickets(s, e).free) * e.price, 0), rest = 2 * (D.CAP - D.tries(s, 'onyx2702').free) * D.PRICE, gems = R.rewards(s, end).f;
+  assert.ok(got > cost && got < cost + rest * .5, `四週賺 ${got}，活動要 ${cost}，石破花開抽滿要 ${rest}`); assert.ok(gems.login.gem + gems.days * R.BONUS.day + gems.boss * R.BONUS.boss > U.SIZE * U.PRICE, '光靠登入、練習、魔王的鑽石，也夠轉完一輪扭蛋');
 });
 
 test('商店：錢不夠買不了，買了會扣錢，沒買的穿不上', () => {
@@ -125,9 +125,9 @@ test('從中大的梗變來的成就：連續、重複、隔很久、請假卡�
 });
 
 test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
-  const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域');
+  const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域'); assert.equal(all.length, 170); assert.deepEqual(Object.keys(R.REGIONS).map(r => R.inRegion(r).length), [27, 46, 34, 33, 16, 14]);
   const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
-  assert.deepEqual(east.goals, [6, 10, 12, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  assert.deepEqual(east.goals, [6, 10, 12, 15, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
   s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').n, 3);
   assert.ok(!R.rewards(st(), NOW).soon.length);
 });

@@ -128,7 +128,7 @@ export function useTear({ st, up, say, rw, g, ev, film }) {
   const pick = n => (picks.includes(n) ? setPicks(picks.filter(x => x !== n)) : picks.length < MOST ? (setPicks([...picks, n]), vibrate(8), sfx('tap')) : say(`一次最多${word} ${MOST} ${unit}`));
   const pull = nos => {
     const s = ref.current, k = tickets(s, ev), pay = Math.max(0, nos.length - k.spare), sum = pay * ev.price, coin = rewards(s).coin; if (!k.left) return say(ev.star ? '這片天空摘完了' : '整箱都撕完了');
-    if (sum > coin) return say(`免費籤有 ${k.spare} 張，另外 ${pay} ${unit}要 ${num(sum)} 金幣，還差 ${num(sum - coin)}`); if (pay && !confirm(`${k.spare ? `免費籤 ${k.spare} 張，另外 ${pay} ${unit}` : '免費籤用完了，'}用 ${num(sum)} 金幣，好嗎？`)) return;
+    if (sum > coin) return say({ coin: sum - coin }); if (pay && !confirm(`${k.spare ? `免費籤 ${k.spare} 張，另外 ${pay} ${unit}` : '免費籤用完了，'}用 ${num(sum)} 金幣，好嗎？`)) return;
     const list = pulls(s, ev, nos); if (!list.length) return;
     up(x => { for (const it of list) { (x.draw[ev.key] ||= {})[it.no] = it.id; if (isLand(it.id) && !it.dup) seat(x, it.id); } }); setPicks([]); setNow({ list, end: k.left === list.length && { no: 0, id: ev.last, dup: mine(s).has(ev.last) || list.some(it => it.id === ev.last) ? 60 : 0 } });
   };

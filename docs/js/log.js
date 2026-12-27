@@ -3,7 +3,7 @@ import { html, useMemo, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { EX, HALL, MUSCLES } from './data.js';
 import { chart } from './stats.js';
-import { Icon, Sheet } from './ui.js';
+import { Icon, Sheet, Views } from './ui.js';
 
 export const num = n => n.toLocaleString();
 export const short = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
@@ -21,10 +21,12 @@ export function Moves({ st, s, part, pen }) {
       <div>${ids.map(i => { const t = C.setText(st, { ...s.sets[i], start: s.start }); return html`<button class="set num" aria-label=${`修改 ${e?.name || ''} ${t}`} onClick=${() => pen({ at: [s.start, i] })}>${t}${s.sets[i].rir != null && html`<small>剩 ${s.sets[i].rir > 3 ? '4+' : s.sets[i].rir}</small>`}</button>`; })}</div></li>`; })}</ul>`;
 }
 // 一整天。list 是那天的每一次訓練
-export function Day({ st, up, say, d, list, part, pen, title = dayText(d) }) {
-  const [whole, setWhole] = useState(null), kg = list.reduce((n, s) => n + C.volume(st, s, true), 0), now = whole && C.visit(st, whole);
-  return html`<div class="day"><div class="row between"><h3>${title}</h3><span class="num soft">${list.reduce((n, s) => n + s.sets.length, 0)} 組${kg ? `，${num(kg)} 公斤` : ''}</span></div>
-    ${list.filter(s => !part || s.sets.some(x => EX[x.ex]?.main === part)).map(s => html`<div key=${s.start}><p class="visit"><small class="num">${[s === st.active ? '訓練中' : s.name, s.end && `${C.hm(C.minuteOf(s.start))} 開始`, s.end - s.start > 6e4 && `${Math.round((s.end - s.start) / 6e4)} 分鐘`, st.gyms[s.gym]?.name, s.quiet && '離峰加成'].filter(Boolean).join('，')}</small>${s !== st.active && html`<button class="link" onClick=${() => setWhole(s.start)}>換日期、刪除</button>`}</p>
+// fold：一開始收起來，點標題才打開（紀錄頁一個月很長）
+export function Day({ st, up, say, d, list, part, pen, title = dayText(d), fold }) {
+  const [shut, setShut] = useState(fold), [whole, setWhole] = useState(null), kg = list.reduce((n, s) => n + C.volume(st, s, true), 0), now = whole && C.visit(st, whole);
+  const head = html`<h3>${title}</h3><span class="num soft">${list.reduce((n, s) => n + s.sets.length, 0)} 組${kg ? `，${num(kg)} 公斤` : ''}</span>`;
+  return html`<div class="day">${fold == null ? html`<div class="row between">${head}</div>` : html`<button class="dayh" aria-expanded=${!shut} onClick=${() => setShut(!shut)}>${head}<${Icon} n=${shut ? 'down' : 'up'} size=${18} /></button>`}
+    ${shut && html`<p class="soft">${[...new Set(list.flatMap(s => s.sets.map(x => EX[x.ex]?.name || '已刪除的動作')))].join('、')}</p>`}${!shut && list.filter(s => !part || s.sets.some(x => EX[x.ex]?.main === part)).map(s => html`<div key=${s.start}><p class="visit"><small class="num">${[s === st.active ? '訓練中' : s.name, s.end && `${C.hm(C.minuteOf(s.start))} 開始`, s.end - s.start > 6e4 && `${Math.round((s.end - s.start) / 6e4)} 分鐘`, st.gyms[s.gym]?.name, s.quiet && '離峰加成'].filter(Boolean).join('，')}</small>${s !== st.active && html`<button class="link" onClick=${() => setWhole(s.start)}>換日期、刪除</button>`}</p>
       <${Moves} st=${st} s=${s} part=${part} pen=${pen} /></div>`)}
     ${now && html`<${Sheet} title=${`${dayText(C.ymd(now.start))} ${now.name}`} onClose=${() => setWhole(null)}><p>${C.brief(now.sets)}</p>
       <label class="f">換到哪一天<input type="date" max=${C.ymd()} value=${C.ymd(now.start)} onChange=${e => { const v = e.target.value; if (!v || v > C.ymd() || v === C.ymd(now.start)) return; up(x => { C.moveVisit(x, now.start, v); }); setWhole(null); say(`整次換到 ${dayText(v)} 了`); }} /></label>
@@ -32,7 +34,8 @@ export function Day({ st, up, say, d, list, part, pen, title = dayText(d) }) {
       <p class="soft">只想改一組，關掉這裡，直接點那一組。</p><//>`}</div>`;
 }
 
-export const Switch = ({ now, go }) => html`<div class="seg" role="group" aria-label="怎麼看">${[['log', '明細'], ['stats', '圖表']].map(([k, t]) => html`<button aria-pressed=${k === now} onClick=${() => k !== now && go(k)}>${t}</button>`)}</div>`;
+// 紀錄這一區的切換鈕：明細自己一頁，其他四個在圖表那一頁（pages.js 的 Charts）
+export const Switch = ({ now, go }) => html`<${Views} now=${now} pick=${k => k !== now && (k === 'log' ? go('log') : go('stats', k))} list=${[['log', 'log', '明細'], ['bars', 'stats', '圖表'], ['part', 'train', '部位'], ['shape', 'body', '體態'], ['table', 'grid', '數字']]} />`;
 // 換月、換年的那一列
 export const Pager = ({ title, more, back, onMove }) => html`<div class="row between pager"><button class="btn alt icon" aria-label="往前" disabled=${!more} onClick=${() => onMove(back + 1)}><${Icon} n="left" size=${20} /></button><h2>${title}</h2><button class="btn alt icon" aria-label="往後" disabled=${!back} onClick=${() => onMove(back - 1)}><${Icon} n="right" size=${20} /></button></div>`;
 
@@ -40,11 +43,11 @@ export const Pager = ({ title, more, back, onMove }) => html`<div class="row bet
 export function Book({ st, up, say, go, pen }) {
   const [back, setBack] = useState(0), [pick, setPick] = useState(''), [part, setPart] = useState(''), c = useMemo(() => chart(st, 'month', back), [st, back]), { sum } = c, move = n => { setBack(n); setPick(''); setPart(''); };
   const month = C.ymd(c.from).slice(0, 7), has = v => v.some(s => s.sets.some(x => EX[x.ex]?.main === part)), list = useMemo(() => C.days(st), [st]).filter(([d, v]) => d.startsWith(month) && (!pick || d === pick) && (!part || has(v))), parts = Object.keys(MUSCLES).filter(m => sum.part[m]), it = c.by[pick], lead = (new Date(c.from).getDay() + 6) % 7;
-  return html`<section><${Switch} now="log" go=${go} /><${Pager} title=${c.title} more=${true} back=${back} onMove=${move} />
+  return html`<${Switch} now="log" go=${go} /><section><${Pager} title=${c.title} more=${true} back=${back} onMove=${move} />
       <p class="num sums"><span>練了 <b>${sum.days}</b> 天</span><span><b>${num(sum.sets)}</b> 組</span><span><b>${num(sum.vol)}</b> 公斤</span></p>
       <div class="cal">${[...'一二三四五六日'].map(x => html`<b>${x}</b>`)}${Array.from({ length: lead }, () => html`<span></span>`)}${c.bars.map((b, i) => { const k = C.ymd(b.from), d = c.by[k], n = d?.sets || 0; return html`<button disabled=${b.future} aria-pressed=${pick === k} aria-label=${`${b.name}，${n ? `${n} 組` : '沒有練'}${d?.hit ? '，蛋白質吃夠' : ''}`} class=${`d${n > 15 ? 3 : n > 7 ? 2 : n ? 1 : 0}`} onClick=${() => setPick(pick === k ? '' : k)}>${i + 1}${d?.hit && html`<i></i>`}</button>`; })}</div>
       ${pick ? html`<div class="row between wrap"><p>${it?.p != null ? `蛋白質 ${it.p} g${it.hit ? '，吃夠了' : ''}${it.k != null ? `，${num(it.k)} 大卡` : ''}` : dayText(pick)}</p><button class="btn" onClick=${() => pen({ day: pick })}>${pick === C.ymd() ? '記一組' : `補記 ${short(pick)}`}</button></div>` : html`<p class="soft">顏色越深，那天做越多組；橘點是蛋白質吃夠。點一天只看那天，也可以補記。</p>`}</section>
     ${parts.length > 1 && !pick && html`<div class="chips one only">${[['', '全部'], ...parts.map(m => [m, MUSCLES[m]])].map(([m, t]) => html`<button class="chip" aria-pressed=${part === m} onClick=${() => setPart(m)}>${t}</button>`)}</div>`}
-    ${list.length ? list.map(([d, v]) => html`<section key=${d}><${Day} st=${st} up=${up} say=${say} d=${d} list=${v} part=${part} pen=${pen} /></section>`) : html`<section><p>${pick ? `${dayText(pick)}沒有訓練紀錄。` : '這個月還沒有訓練紀錄。'}</p>${!pick && html`<p class="soft">按右下角的 ＋ 記第一組，或點月曆上的日子補記。</p>`}</section>`}
-    ${list.length > 0 && html`<p class="soft hintline">點任何一組就能改重量、次數、動作或日期，也能刪掉。</p>`}`;
+    ${list.length ? list.map(([d, v], i) => html`<section key=${d + part + !!pick}><${Day} st=${st} up=${up} say=${say} d=${d} list=${v} part=${part} pen=${pen} fold=${i > 0 && !part} /></section>`) : html`<section><p>${pick ? `${dayText(pick)}沒有訓練紀錄。` : '這個月還沒有訓練紀錄。'}</p>${!pick && html`<p class="soft">按右下角的 ＋ 記第一組，或點月曆上的日子補記。</p>`}</section>`}
+    ${list.length > 0 && html`<p class="soft hintline">點日期打開那一天；點任何一組就能改重量、次數、動作或日期，也能刪掉。</p>`}`;
 }

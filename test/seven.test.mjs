@@ -34,6 +34,6 @@ test('七美德數的東西', () => {
 
 test('稱號和鑽石：第四階一個、第七階一個，湊齊七條再一個，多記一筆不會變少', () => {
   const s = st({ sessions: times(100, i => ses(C.ymd(+new Date('2024-01-01T12:00') + i * 7 * C.DAY), [set('bench')])).concat(times(100, i => ses(C.ymd(+new Date('2024-01-03T12:00') + i * 7 * C.DAY), [set('bench')])), times(100, i => ses(C.ymd(+new Date('2024-01-05T12:00') + i * 7 * C.DAY), [set('bench')]))) });
-  const r = R.rewards(s, NOW), t = id => r.titles.find(t => t.id === id); assert.equal(r.f.seven.lv.v7dili, 7); assert.ok(t('v7dilia').got && t('v7dilib').got && !t('v7all').got && !t('x7all').got); assert.equal(t('x7all').n, r.f.seven.all); const x = r.feats.find(x => x.id === 'v7dili'); assert.ok(x.done); assert.equal(x.gems.reduce((a, n) => a + n, 0), 145);
+  const r = R.rewards(s, NOW), t = id => r.titles.find(t => t.id === id); assert.equal(r.f.seven.lv.v7dili, 7); assert.ok(t('v7dilia').got && t('v7dilib').got && !t('v7all').got && !t('x7all').got); assert.equal(t('x7all').n, r.f.seven.all); const x = r.feats.find(x => x.id === 'v7dili'); assert.ok(x.done); assert.equal(x.gems.reduce((a, n) => a + n, 0), 218, '成就的鑽石多五成');
   const n = r.f.seven; s.sessions.push(ses(day(1), [set('squat', 80), set('squat', 60, { rir: 0, rest: 120 })])); const m = R.rewards(s, NOW).f.seven; for (const q of SEVEN) assert.ok(m[q.id] >= n[q.id], q.name);
 });

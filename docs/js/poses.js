@@ -8,16 +8,16 @@ import { DOGS, G, hill, hue, wave } from './cast.js';
 import { at, chain, egg, limb, mix, pic, ring, spot } from './figure.js';
 
 const I = at(), PINK = '#F2607D'; export const GOLD = '#FFC94A';
-// ---------- 旁邊的小東西 ----------
-export const heart = (m, s, c = PINK, o) => [-1, 1].map(k => limb(m, [0, -s * .72, 0], s * .1, [k * s * .42, s * .24, 0], s * .48, c, { S: [1, 1, .62], glow: .3, gloss: .7, ...o }));
-export const star5 = (m, s, c = GOLD, o) => [0, 1, 2, 3, 4].map(i => limb(m, [0, 0, 0], s * .36, [Math.sin(i * 1.2566) * s, Math.cos(i * 1.2566) * s, 0], s * .1, c, { S: [1, 1, .5], glow: .5, ...o }));
-export const spark = (m, s, c = '#FFE7A0') => [0, 90].map(a => egg(G(m, 0, 0, 0, 0, 0, a), [s, s * .2, s * .16], c, { glow: .9 }));
-export const note = (m, s, c) => [egg(G(m, 0, 0, 0, 0, 0, 24), [s * .34, s * .25, s * .2], c, { glow: .3 }), limb(m, [s * .3, s * .05, 0], s * .06, [s * .3, s * 1.1, 0], s * .06, c, { glow: .3 }), limb(m, [s * .3, s * 1.1, 0], s * .1, [s * .72, s * .78, 0], s * .06, c, { glow: .3 })];
-export const zed = (m, s, c = '#8FB4E8') => [[[-1, 1], [1, 1]], [[1, 1], [-1, -1]], [[-1, -1], [1, -1]]].map(([a, b]) => limb(m, [a[0] * s * .5, a[1] * s * .5, 0], s * .14, [b[0] * s * .5, b[1] * s * .5, 0], s * .14, c, { glow: .5 }));
-export const drop = (m, s, c = '#7CC4F0') => [limb(m, [0, -s * .3, 0], s * .34, [0, s * .7, 0], s * .04, c, { gloss: .9, glow: .25 })];
+// ---------- 旁邊的小東西 ----------。fly：會飄的，畫人的時候會繞開臉（doll.js 的 dodge）
+export const heart = (m, s, c = PINK, o) => [-1, 1].map(k => limb(m, [0, -s * .72, 0], s * .1, [k * s * .42, s * .24, 0], s * .48, c, { S: [1, 1, .62], glow: .3, gloss: .7, fly: 1, ...o }));
+export const star5 = (m, s, c = GOLD, o) => [0, 1, 2, 3, 4].map(i => limb(m, [0, 0, 0], s * .36, [Math.sin(i * 1.2566) * s, Math.cos(i * 1.2566) * s, 0], s * .1, c, { S: [1, 1, .5], glow: .5, fly: 1, ...o }));
+export const spark = (m, s, c = '#FFE7A0') => [0, 90].map(a => egg(G(m, 0, 0, 0, 0, 0, a), [s, s * .2, s * .16], c, { glow: .9, fly: 1 }));
+export const note = (m, s, c) => [egg(G(m, 0, 0, 0, 0, 0, 24), [s * .34, s * .25, s * .2], c, { glow: .3, fly: 1 }), limb(m, [s * .3, s * .05, 0], s * .06, [s * .3, s * 1.1, 0], s * .06, c, { glow: .3, fly: 1 }), limb(m, [s * .3, s * 1.1, 0], s * .1, [s * .72, s * .78, 0], s * .06, c, { glow: .3, fly: 1 })];
+export const zed = (m, s, c = '#8FB4E8') => [[[-1, 1], [1, 1]], [[1, 1], [-1, -1]], [[-1, -1], [1, -1]]].map(([a, b]) => limb(m, [a[0] * s * .5, a[1] * s * .5, 0], s * .14, [b[0] * s * .5, b[1] * s * .5, 0], s * .14, c, { glow: .5, fly: 1 }));
+export const drop = (m, s, c = '#7CC4F0') => [limb(m, [0, -s * .3, 0], s * .34, [0, s * .7, 0], s * .04, c, { gloss: .9, glow: .25, fly: 1 })];
 const acorn = (m, s = 1) => [egg(G(m, 0, -.08 * s, 0), [.24 * s, .32 * s, .24 * s], '#D98B3A', { gloss: .5 }), limb(m, [0, -.32 * s, 0], .08 * s, [0, -.46 * s, 0], .02 * s, '#D98B3A'), egg(G(m, 0, .12 * s, 0), [.28 * s, .16 * s, .28 * s], '#7A4A28'), limb(m, [0, .22 * s, 0], .045 * s, [.05 * s, .38 * s, 0], .04 * s, '#7A4A28')];
 const bone = (m, s = 1, c = '#FBF3E2') => [limb(m, [-.36 * s, 0, 0], .1 * s, [.36 * s, 0, 0], .1 * s, c), ...[-1, 1].flatMap(x => [-1, 1].map(y => egg(G(m, x * .42 * s, y * .12 * s, 0), [.15 * s, .15 * s, .13 * s], c)))];
-export const petal = (m, s, c = '#F8B4C8') => egg(m, [s, s * .55, s * .16], c, { glow: .25 });
+export const petal = (m, s, c = '#F8B4C8') => egg(m, [s, s * .55, s * .16], c, { glow: .25, fly: 1 });
 export const flower = (m, s, c = '#FFFFFF', d = '#F2B632') => [...[0, 1, 2, 3, 4].map(i => egg(G(m, Math.sin(i * 1.2566) * s * .5, Math.cos(i * 1.2566) * s * .5, 0, 0, 0, -i * 72), [s * .3, s * .42, s * .12], c)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d)];
 export const branch = (m, o = {}) => { const c = '#8A5B34'; return [...chain(m, [[0, -1.0, 0, .07], [.05, -.35, 0, .085], [-.03, .35, 0, .08], [.06, 1.0, 0, .06]], c, {}, 3), limb(m, [0, .4, 0], .05, [.3, .72, .06], .035, c), limb(m, [0, -.1, 0], .045, [-.26, .2, .05], .03, c), ...(o.bloom ? [[.34, .8, .08], [.08, 1.06, .05], [-.3, .28, .08], [.14, .6, .1]].flatMap(([x, y, z], i) => flower(at(...spot(m, [x, y, z])), .2, i % 2 ? '#FFFFFF' : '#F8B4C8')) : [egg(G(m, .36, .8, .08, 0, 0, -40), [.15, .07, .04], '#5FA85A')]), egg(G(m, .06, 1.02, 0), [.055, .02, .055], '#E0BE8C')]; };
 const bowl = m => { const y = '#F3E7A6'; return [egg(m, [.62, .26, .5], y, { e: [.45, .55], clip: [0, 1, 0, .1], gloss: .4 }), ring(G(m, 0, .1, 0), [.55, .06, .43], y, { gloss: .4 }), egg(G(m, 0, .06, 0), [.54, .05, .42], '#8A5B34', { e: [.6, .7] }), ...[[-.26, .12], [.02, -.14], [.26, .1]].map(([a, b], i) => limb(m, [a - .08, .13, b], .06, [a + .1, .13, b + (i - 1) * .1], .06, y, { gloss: .4 })), ...Array.from({ length: 14 }, (_, i) => egg(G(m, Math.sin(i * 2.4) * .44, .1, Math.cos(i * 1.7) * .32), [.045, .035, .045], i % 2 ? '#7A4A28' : '#A06A3C'))]; };

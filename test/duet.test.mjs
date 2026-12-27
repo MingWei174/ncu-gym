@@ -28,25 +28,25 @@ test('一個月一池最多 100 抽，兩池、每個月分開算，隔年同一
 });
 
 test('隱藏賞先給人再給姿勢，稀有賞只給還沒有的，全部都有了換鑽石', () => {
-  const s = st(), go = (...r) => D.pull(s, P, mine(s), roll(...r)); assert.equal(go(S).id, 'chen01'); assert.ok(mine(s).has('pkstand'), '站姿跟著人一起來'); assert.equal(go(S).id, 'pking01'); assert.equal(go(S).id, 'g25');
-  const got = new Set(); for (let i = 0; i < P.rare.length; i++) got.add(go(R0, .999).id); assert.deepEqual([...got].sort(), [...P.rare].sort()); assert.equal(go(R0, .5).id, 'g2'); assert.equal(D.pull(s, F, mine(s), roll(R0, 0)).id, 'tfl01', '另一池不受影響');
+  const s = st(), go = (...r) => D.pull(s, P, mine(s), roll(...r)); assert.equal(go(S).id, 'chen01'); assert.ok(mine(s).has('pkstand'), '站姿跟著人一起來'); assert.equal(go(S).id, 'pking01'); assert.equal(go(S).id, D.SPARE.S);
+  const got = new Set(); for (let i = 0; i < P.rare.length; i++) got.add(go(R0, .999).id); assert.deepEqual([...got].sort(), [...P.rare].sort()); assert.equal(go(R0, .5).id, D.SPARE.R); assert.equal(D.pull(s, F, mine(s), roll(R0, 0)).id, 'tfl01', '另一池不受影響');
 });
 
 test('八級的房子：抽到幾份就幾級，每個月累積在同一棟，滿了換鑽石', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 6, 9, 12, 16, 19, 20, 99].map(D.levelOf), [0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 8]); assert.equal(C.topOf('onyxh'), 8);
   const s = st(); for (let i = 0; i < 3; i++) D.pull(s, P, mine(s), () => H); D.pull(s, D.poolAt('onyx', 2027, 1), mine(s), () => H); D.pull(s, F, mine(s), () => H); C.settle(s); const h = p => C.town(s).filter(b => b.part === p); assert.deepEqual([h('onyxh').length, h('onyxh')[0].lv, h('bloomh')[0].lv], [1, 3, 1]);
   assert.ok(Object.values(s.town.at).length >= 2, '抽到就有地方蓋'); const before = C.town(s).length; C.mergeAll(s); assert.equal(C.town(s).length, before, '不用合成，也不會被一鍵合成吃掉');
-  for (let i = 0; i < 16; i++) D.pull(s, P, mine(s), () => H); assert.equal(D.copies(s, 'onyx'), 20); assert.equal(D.pull(s, P, mine(s), () => H).id, 'g4');
+  for (let i = 0; i < 16; i++) D.pull(s, P, mine(s), () => H); assert.equal(D.copies(s, 'onyx'), 20); assert.equal(D.pull(s, P, mine(s), () => H).id, D.SPARE.H);
 });
 
 test('免費抽：每個月每池 5 次，練一天各多 1 次；先花的金幣之後會退', () => {
   const s = st({ sessions: ['2027-01-04', '2027-01-04', '2027-01-06', '2026-12-31'].map(ses) }); assert.equal(D.tries(s, P.key).free, D.GIFT + 2); assert.equal(D.tries(s, F.key).free, D.GIFT + 2); assert.equal(D.tries(s, 'onyx2612').free, D.GIFT + 1);
-  for (let i = 0; i < 10; i++) D.pull(s, P, mine(s), () => N); assert.deepEqual([D.tries(s, P.key).paid, D.duetSpent(s), spent(s)], [3, 300, 300]); s.sessions.push(ses('2027-01-08')); assert.equal(spent(s), 200, '又練一天，退一抽'); assert.equal(D.tries(s, P.key).spare, 0);
-  const got = R.rewards(s, NOW).coin; s.draw = {}; assert.equal(R.rewards(s, NOW).coin, got + 200, '錢包真的扣了那兩抽');
+  for (let i = 0; i < 10; i++) D.pull(s, P, mine(s), () => N); assert.deepEqual([D.tries(s, P.key).paid, D.duetSpent(s), spent(s)], [3, 600, 600]); s.coined = { [P.key]: 2 }; assert.equal(spent(s), 400, '漲價以前抽的兩次照 100 算'); s.coined = {}; s.sessions.push(ses('2027-01-08')); assert.equal(spent(s), 400, '又練一天，退一抽'); assert.equal(D.tries(s, P.key).spare, 0);
+  const got = R.rewards(s, NOW).coin; s.draw = {}; assert.equal(R.rewards(s, NOW).coin, got + 400, '錢包真的扣了那兩抽');
 });
 
 test('抽不會賺錢：全部換成金幣，平均比一抽便宜', () => {
-  const v = id => ({ c: +id.slice(1), g: id.slice(1) * R.RATE, k: 150, s: 0, x: 0 }[id[0]]), low = D.COMMON.reduce((n, [id, w]) => n + v(id) * w / 1000, 0), full = low + .165 * 2 * R.RATE + .03 * 4 * R.RATE + .005 * 25 * R.RATE;
+  const v = id => ({ c: +id.slice(1), g: id.slice(1) * R.RATE, k: 0, s: 0, x: 0 }[id[0]]), low = D.COMMON.reduce((n, [id, w]) => n + v(id) * w / 1000, 0), full = low + .165 * v(D.SPARE.R) + .03 * v(D.SPARE.H) + .005 * v(D.SPARE.S);
   assert.ok(low < D.PRICE * .75, `普通賞平均 ${low}`); assert.ok(full < D.PRICE, `全部都有之後 ${full}`);
 });
 

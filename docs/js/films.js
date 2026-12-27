@@ -10,13 +10,15 @@ import { drawMark } from './marks.js';
 import { MORE_REELS } from './films2.js';
 import { LAST_REELS } from './films3.js';
 import { NEW_REELS } from './films4.js';
+import { REPLAY_REELS } from './replay.js';
+import { REIGN_REELS } from './reigns.js';
 import { WAY_REELS } from './stroll.js';
 import * as T from './town.js';
 
 const { sin, cos, PI, min, max, floor, abs, hypot } = Math, unit = (W, H) => min(W / 390, H / 760), PARTY = ['#7A3B9A', '#FF6B8B', '#FFFFFF', '#3BA776', '#F6872E', '#5CC8FF'];
 const wash = (x, W, H, cx, cy, ...c) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, hypot(W, H) * .62); c.forEach((k, i) => g.addColorStop(i / (c.length - 1), k)); x.fillStyle = g; x.fillRect(0, 0, W, H); }, flash = (x, W, H, k, c = '#FFFFFF') => { if (k > 0) { x.fillStyle = rgba(c, min(1, k)); x.fillRect(0, 0, W, H); } };
 // 夥伴做不了松鼠的姿勢，就換一個意思差不多的
-const PETS = { hips: 'guard', cheer: 'yay', trophy: 'yay', box: 'five', chest: 'howl', flex: 'yay', deadl: 'beg', spin: 'dash', row: 'beg', jump: 'yay' }, act = (d, pose) => (d.who === 'me' ? pose : PETS[pose] || pose);
+const PETS = { hips: 'guard', cheer: 'yay', trophy: 'yay', box: 'five', chest: 'howl', flex: 'yay', deadl: 'beg', spin: 'dash', row: 'beg', jump: 'yay', wave: 'hi', run: 'dash', think: 'sniff', squat: 'beg', munch: 'slow' }, act = (d, pose) => (d.who === 'me' ? pose : PETS[pose] || pose);
 const doll = (x, d, how, X, Y, h, t, turn, o = {}) => { const pose = act(d, how); cel(x, `${d.who}-${d.wear?.dog || ''}-${pose}-${o.key || turn}`, X, Y, h, t, (p, a, b, s, q) => drawDoll(p, { ...d, pose }, a, b, s, { t: q, turn, toon: .045, ...o })); };
 const boom = (x, X, Y, r, c = '#FFE36B', n = 13) => { x.save(); x.translate(X, Y); x.rotate(-.1); x.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * PI, q = (i % 2 ? .52 : .94 + rnd(i) * .5) * r; x.lineTo(cos(a) * q, sin(a) * q); } x.closePath(); x.fillStyle = c; x.fill(); x.lineWidth = r * .07; x.strokeStyle = INK; x.lineJoin = 'round'; x.stroke(); x.restore(); };
 const party = (x, W, H, t, u, n = 46) => { for (let i = 0; i < n; i++) { const p = t * (.24 + rnd(i) * .18) - rnd(i + 9) * .5; if (p < 0) continue; x.save(); x.translate(rnd(i + 3) * W + sin(t * 2 + i) * 14 * u, H * (p % 1.1 - .06)); x.rotate(t * 4 + i); x.fillStyle = PARTY[i % 6]; x.fillRect(-6 * u, -3.4 * u * cos(t * 5 + i), 12 * u, 6.8 * u * cos(t * 5 + i)); x.restore(); } };
@@ -130,6 +132,6 @@ function title(x, W, H, t, { me, title: n, rank }) {
 export const REELS = {
   foe: { name: '魔王登場', long: 5, buzz: [[1, 40], [1.4, 50], [1.8, 70], [2.2, [60, 40, 160]]], draw: foe }, win: { name: '打倒魔王', long: 5.5, buzz: [[1.5, [120]], [2.98, 50]], draw: win }, best: { name: '新紀錄', long: 4.6, buzz: [[.8, 30], [.98, 40], [1.3, 30], [1.48, 40], [2, [90, 40, 90]]], draw: best }, level: { name: '升級', long: 4.2, buzz: [[1.85, [40, 40, 140]]], draw: level },
   mate: { name: '新夥伴', long: 4.8, buzz: [[.25, 30], [.47, 30], [.69, 30], [1.6, [40, 40, 90]]], draw: mate }, build: { name: '地標蓋好了', long: 5, buzz: [[.1, 20], [.38, 20], [.66, 20], [.94, 20], [1.95, 80]], draw: build }, pull: { name: '拔出來', long: 3.1, buzz: [[.1, 60], [.62, 80], [1.18, [30, 30, 60]]], draw: pull }, title: { name: '頒稱號', long: 4.7, buzz: [[1.68, [60, 40, 160]]], draw: title },
-  ...MORE_REELS, ...LAST_REELS, ...NEW_REELS, ...WAY_REELS,
+  ...MORE_REELS, ...LAST_REELS, ...NEW_REELS, ...WAY_REELS, ...REIGN_REELS, ...REPLAY_REELS,
 };
 export { boom, doll, fit, flash, label, party, puff, strip, unit, wash, words };   // films2.js 也用同一套筆

@@ -7,7 +7,7 @@ import { above, add3, GOLD, heart, HIP, lift, note, petal, rise, spark, star5, z
 
 const O = at(), W = '#FFFFFF', TAU = Math.PI * 2, size = k => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1], fr = x => x - Math.floor(x), many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat(), two = f => [-1, 1].flatMap(f), hands = f => f.A.arms.map(a => spot(f.A.root, a.F)), mid = f => { const [a, b] = hands(f); return a.map((v, i) => (v + b[i]) / 2); };
 const text = (key, t, bg, fg, w, h, size) => pic(`ac-${key}`, w, h, x => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.font = `700 ${size}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, w / 2, h / 2 + 2, w - 10); });
-const confetti = (p, n = 12) => many(n, i => { const q = fr(p + i / n), a = i * 2.4; return egg(at(Math.sin(a) * (1.2 + q * .9), 4.8 - q * 4.5, .2 + Math.cos(a) * .9, i * 40 + q * 500, 0, i * 50), [.1, .06, .02], ['#F2607D', '#FFC94A', '#5CC4F2', '#7CC48A', '#B07CFF'][i % 5], { glow: .3 }); });
+const confetti = (p, n = 12) => many(n, i => { const q = fr(p + i / n), a = i * 2.4; return egg(at(Math.sin(a) * (1.2 + q * .9), 4.8 - q * 4.5, .2 + Math.cos(a) * .9, i * 40 + q * 500, 0, i * 50), [.1, .06, .02], ['#F2607D', '#FFC94A', '#5CC4F2', '#7CC48A', '#B07CFF'][i % 5], { glow: .3, fly: 1 }); });
 const puff = (p, n, x, z, c = W, w = 1) => many(n, i => { const [q, h] = rise(p, n, i), a = i / n * TAU; return egg(at(x + Math.sin(a) * (.5 + q) * w, .12 + q * .3, z + Math.cos(a) * (.4 + q * .7) * w), [.2 * h + .01, .15 * h + .01, .2 * h + .01], c, { glow: .3 }); });
 export const ACTS = [
   // ---- 學生會扭蛋 ----

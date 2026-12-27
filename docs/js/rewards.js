@@ -11,14 +11,15 @@ import { GEM7, SEVEN, trials } from './seven.js';
 import { drawn, EVENTS, LAMPS, mine, spent } from './prize.js';
 import { litOf, SIGNS } from './signs.js';
 import { TITLES } from './titles.js';
-import { BOX, boxAt, cleared, gotten, rounds } from './union.js';
+import { BOX, boxAt, cleared, gotten, rounds, turnCost } from './union.js';
 import { breed, ITEMS, outfit } from './wear.js';
 
 // 一天最多算 20 組，免得為了金幣硬練。step、link：連打的魔王每打掉三分之一、打倒一隻（phase、boss 是以前一週一隻的時候）；steps：每 1,000 步，一天最多算 10,000 步
 export const RATE = 60;   // 1 顆鑽石換幾個金幣。同一級的東西大約 1 比 90，換的時候打折，鑽石才留得住；再高的話，買完一整箱每月松果箱就會倒賺
 // 全部從紀錄重算，所以調高以後，以前練的也照新的給。一週練三天、大概照著做，一個月約 15,000 金幣，活動抽得完大部分（test/rewards.test.mjs 有算給你看）
-export const WAGE = { start: 500, set: 5, cap: 20, day: 80, protein: 60, kcal: 40, quest: 120, phase: 60, boss: 240, step: 30, link: 100, team: 300, steps: 8, diary: 20, visit: 30, pair: 150 };
-export const BONUS = { boss: 2, team: 5 };   // 每贏一次給幾顆鑽石
+export const WAGE = { start: 500, set: 10, cap: 20, day: 150, protein: 120, kcal: 80, quest: 250, phase: 120, boss: 480, step: 60, link: 200, team: 600, steps: 15, diary: 40, visit: 60, pair: 300 };
+export const BONUS = { boss: 5, team: 15, day: 2, full: 10, pair: 5 };   // 鑽石：打倒一隻魔王、隊伍贏一次、練一天、三個週任務都完成的那週、跟朋友約好一起練
+const UP = 1.5;   // 成就的鑽石一律多五成，下面每一列寫的是原本的數字
 
 // 地標：名稱、在哪裡、介紹、果果說的話。放在哪一格由 campus.js 照方位排
 export const MARKS = {
@@ -175,9 +176,30 @@ export const MARKS = {
   ludao: ['綠島燈塔', '台東', '1937 年有一艘大郵輪在這裡觸礁，島上的人把乘客都救了上來。美國紅十字會募款，蓋了這座 33 公尺高的燈塔說謝謝。', '幫別人一次，換來一座燈塔。所以我很認真幫你數次數。'],
   kmbri: ['金門大橋', '金門', '2022 年 10 月通車，全長 5.4 公里，把大金門和小金門接起來。以前要等船，現在開車五分鐘。橋塔的樣子是一串高粱穗。', '五公里都在海上，風很大。核心收緊，就不會被吹走。'],
   mazus: ['媽祖巨神像', '馬祖', '站在南竿的山上，本體高 28.8 公尺，用 365 塊花崗岩疊起來，剛好是一年的天數。走上去要爬四百多級階梯。', '一天一塊，疊了一年。這不就是我的訓練紀錄嗎。'],
+  // 第七批
+  yiren: ['依仁堂', '中央大學', '中大的體育館。籃球館、排球館、體適能教室、韻律教室和技擊教室都在裡面，體育室也在這裡辦公。', '這間打球，那間打拳。我在中間當裁判，兩邊都判松果贏。'],
+  sci1d: ['科一館天文台', '中央大學', '科學一館的天文台，裡面有一台 24 吋望遠鏡，中大早期的天文研究就是從這裡起步的。', '圓頂慢慢打開的時候，我以為它要拿堅果給我。'],
+  radar: ['雷達車 TEAM-R', '中央大學', '大氣系的移動式氣象雷達，2008 年由國科會補助成立。哪裡要下大雨，它就開到哪裡；2015 年 5 月到苗栗銅鑼等過梅雨。', '別人看到下雨往屋裡跑，它往雨裡開。'],
+  yuanh: ['圓山大飯店', '台北', '紅柱子、金屋頂，主樓 1973 年蓋好，87 公尺高，當年全台灣最高。地底下有兩條密道：東邊那條 84 階，西邊那條旁邊是 20 公尺長的溜滑梯。', '逃難還可以用溜的。我願意每天逃一次。'],
+  beili: ['北投圖書館', '台北', '2006 年底啟用，台灣第一座綠建築圖書館。用木頭和鋼架搭的，遠看像一艘停在樹林裡的船；屋頂有太陽能板，雨水收集起來沖馬桶。', '蓋的時候一棵樹都沒砍，樹上的鄰居全體起立鼓掌。'],
+  goldw: ['黃金瀑布', '新北', '金瓜石的舊礦坑一直湧出含鐵的水，流過的石頭都染成金黃色。不是汙染，是礦脈自己的顏色，最後流進陰陽海。', '看起來是金的，撿起來是石頭。跟我上次撿到的松果一樣。'],
+  sanxi: ['三峽老街', '新北', '1911 年留到現在的紅磚街屋，一整排大約 260 公尺。抬頭看每一間的山牆，上面還刻著當年的店號和姓氏。', '兩邊都是牛角香。從街頭走到街尾，口袋裡多了四個。'],
+  smang: ['司馬庫斯巨木', '新竹', '尖石鄉海拔 1,500 公尺的部落，全台灣最晚有電的地方。走大約五公里的步道進去，盡頭是一群紅檜巨木。', '我們六個手牽手，還是差一個人。'],
+  airpt: ['桃園國際機場', '桃園', '1979 年 2 月 26 日啟用，那時候只有一條跑道、一座航廈。2019 年換了新塔台，65 公尺高，樣子學的是野柳的女王頭。', '行李超重了。打開一看，裡面只有啞鈴。'],
+  klisl: ['基隆嶼', '基隆', '海底火山噴出來的小島，24 公頃，最高 182 公尺。每年 4 月到 10 月開放登島，爬 1,137 階可以走到黑白直條紋的燈塔。', '爬到第 1,000 階的時候，我跟樓梯說：下次再聊。'],
+  cowra: ['飛牛牧場', '苗栗', '通霄的牧場。1975 年招了一群年輕人，每個人養 12 頭乳牛，開了一個酪農村；1995 年起開放給大家來看牛。', '這裡的牛真的會飛嗎？我站著等了一個下午。'],
+  miyah: ['宮原眼科', '台中', '1927 年宮原武熊醫師開的眼科，當年是台中最大的一間。後來荒廢了好多年，修好以後賣的是冰淇淋，口味有六十幾種。', '看眼睛的地方變成看冰淇淋的地方。大家眼睛都亮了，算有治好。'],
+  lukan: ['鹿港龍山寺', '彰化', '1786 年蓋的。戲台上面的八卦藻井是 1831 年做的，台灣留下來最早的一座，木頭一塊卡著一塊往上疊，沒有用釘子。', '抬頭看太久，脖子好痠。這算不算練到頸部？'],
+  gondl: ['日月潭纜車', '南投', '從湖邊一路拉到九族文化村，全長 1,877 公尺，86 個車廂，最高的地方海拔 1,044 公尺。2009 年底開始載人。', '它吊著八十六個車廂，手都不會痠。我要問它平常怎麼練。'],
+  jhsha: ['劍湖山摩天輪', '雲林', '古坑的大摩天輪，88 公尺高。跨年的時候，煙火是從輪子上放出來的。', '轉一圈又回到原來的地方。但是看過風景，就不一樣了。'],
+  hinok: ['檜意森活村', '嘉義', '1914 年起蓋的林業宿舍，以前叫檜町。將近三十棟木造房子用原本的工法修了四年，電影《KANO》也在這裡拍過。', '整個村子都是木頭味。這是最高等級的香水。'],
+  zeela: ['安平古堡', '台南', '1624 年荷蘭人在這裡蓋了熱蘭遮堡，現在只剩下一段老城牆。大家照相的瞭望塔其實是 1944 年蓋的，紅色尖頂 1975 年才加上去。', '四百年的牆，樹根都長進去了。他們現在是室友。'],
+  sailr: ['船帆石', '屏東', '從旁邊的台地滾下來的珊瑚礁岩，18 公尺高。遠看像一張船帆，近看有人說像美國總統尼克森的側臉。', '滾到這裡以後，它就決定不走了。看海看到現在。'],
+  sugar: ['花蓮糖廠', '花蓮', '光復鄉的糖廠，1921 年設立，2002 年停止製糖。大煙囪還在，池子裡養了一大群錦鯉，現在大家是專程來吃冰的。', '不做糖了，改賣冰。這個轉行我給滿分。'],
+  zhais: ['翟山坑道', '金門', '1961 年開始挖，1966 年完工，水道 357 公尺，可以藏 42 艘小艇。現在秋天會在裡面辦音樂會，船上拉琴，整個山洞都是回音。', '我在裡面唱了一句，它還我三句。'],
 };
 // 一個區域的地標全部解鎖，再多給一次鑽石。後面的數字是以前每一批有幾個：地標變多以後，先收集到這麼多也給一次
-export const REGIONS = { 中大: [['中央大學', '玉山國家公園'], 10, 13, 15, 20], 北部: [['基隆', '台北', '新北', '桃園', '新竹', '宜蘭'], 10, 14, 26, 35], 中部: [['苗栗', '台中', '彰化', '南投', '雲林'], 8, 10, 19, 25], 南部: [['嘉義', '台南', '高雄', '屏東'], 8, 11, 21, 27], 東部: [['花蓮', '台東'], 6, 6, 10, 12], 離島: [['澎湖', '金門', '馬祖'], 6, 9, 11] };
+export const REGIONS = { 中大: [['中央大學', '玉山國家公園'], 10, 13, 15, 20, 24], 北部: [['基隆', '台北', '新北', '桃園', '新竹', '宜蘭'], 10, 14, 26, 35, 39], 中部: [['苗栗', '台中', '彰化', '南投', '雲林'], 8, 10, 19, 25, 29], 南部: [['嘉義', '台南', '高雄', '屏東'], 8, 11, 21, 27, 30], 東部: [['花蓮', '台東'], 6, 6, 10, 12, 15], 離島: [['澎湖', '金門', '馬祖'], 6, 9, 11, 13] };
 export const inRegion = r => Object.keys(MARKS).filter(id => REGIONS[r][0].includes(MARKS[id][1]));
 // ---------- 地標和大型建築放在哪 ----------
 const HOMES = homes(Object.entries(MARKS).map(([id, m]) => [id, m[1]])), HELD = new Set(Object.values(HERE).map(String));   // HELD：校園裡留給中大地標的位子
@@ -338,6 +360,27 @@ const RULES = [
   ['ludao', '整晚都亮著', '晚上九點以後練，累積 18 天', '天', [18], [7], f => f.late],
   ['kmbri', '兩邊接起來了', '跟隊友一起打贏魔王 8 次', '次', [8], [8], f => f.team],
   ['mazus', '三百六十五塊石頭', '總共做滿 365 組', '組', [365], [6], f => f.setsum],
+  // 第七批
+  ['yiren', '每一間教室都去過', '用過 10 種不同的器材', '種', [10], [4], f => f.equip.size],
+  ['sci1d', '天黑才開始上課', '晚上九點以後練，累積 6 天', '天', [6], [4], f => f.late],
+  ['radar', '追著雨跑', '連續 10 天都走滿 8,000 步', '天', [10], [7], f => f.strode],
+  ['yuanh', '密道八十四階', '腿累積練 84 組', '組', [84], [5], f => f.part.legs],
+  ['beili', '從裡面綠到外面', '記下蔬菜或水果 60 次', '次', [60], [7], f => f.green],
+  ['goldw', '一車一車推出來', '總共舉起 400,000 公斤', '公斤', [4e5], [8], f => f.volume],
+  ['sanxi', '從街頭吃到街尾', '一共記下 160 樣吃的', '樣', [160], [5], f => f.meals],
+  ['smang', '手牽手量一圈', '跟好友約好一起練，累積 6 天', '天', [6], [6], f => f.pairs],
+  ['airpt', '趕早班機', '早上十點以前練，累積 8 天', '天', [8], [5], f => f.early],
+  ['klisl', '一階一分鐘', '有氧累積 1,137 分鐘', '分鐘', [1137], [9], f => f.cardio],
+  ['cowra', '一天一瓶', '蛋白質吃夠 75 天', '天', [75], [8], f => f.trees],
+  ['miyah', '先忍住，再排隊', '記的東西裡連續 10 天沒有炸物和含糖飲料', '天', [10], [6], f => f.clean],
+  ['lukan', '一根釘子都不用', '一次訓練只做徒手動作，累積 10 次', '次', [10], [6], f => f.bare],
+  ['gondl', '八十六個車廂', '引體向上（有輔助的也算）累積 86 組', '組', [86], [8], f => f.pulls],
+  ['jhsha', '八十八公尺，一天一公尺', '累積登入 88 天', '天', [88], [8], f => f.login.total],
+  ['hinok', '一棟一棟修起來', '松鼠鎮一共蓋過 29 棟房子', '棟', [29], [5], f => f.built],
+  ['zeela', '大砲也要有人推', '手臂累積練 160 組', '組', [160], [6], f => f.part.arms],
+  ['sailr', '海浪來了也不動', '棒式一口氣撐 90 秒', '秒', [90], [5], f => f.hold],
+  ['sugar', '甜得剛剛好', '熱量剛剛好 21 天', '天', [21], [7], f => f.fits],
+  ['zhais', '藏了四十二艘船', '累積練 42 天', '天', [42], [6], f => f.days],
   ['streak', '不斷線', '連續好幾週都有練', '週', [4, 12, 24, 40, 52], [3, 6, 10, 15, 25], f => f.streak],
   ['boss', '魔王剋星', '打贏魔王', '隻', [1, 5, 15, 50, 150, 300], [2, 5, 10, 15, 25, 40], f => f.boss],
   ['pr', '刷新紀錄', '同一個動作比以前的最好成績更強', '次', [5, 25, 80, 200], [2, 5, 10, 20], f => f.pr],
@@ -546,19 +589,19 @@ export const goodsOf = id => ITEMS[id] || GOODS[id];
 // 一次要問很多件的時候（角色那一頁問五十隻），把算好的 rewards(st) 當第三個參數傳進來，不要每一隻重算一次
 export const owns = (st, id, r) => !!(goodsOf(id) && (goodsOf(id).free || (r?.f.had || mine(st)).has(id) || (ITEMS[id]?.slot === 'dog' && (r || rewards(st)).dogs.includes(id)) || (ITEMS[id]?.feat && (r || rewards(st)).gifts.includes(id))));
 // 付了多少。st.own 記當時的價錢；舊版只記 1，那時候的價錢是 was
-const paid = (st, k) => Object.entries(st.own).reduce((n, [id, v]) => { const i = goodsOf(id); return i && (i.gem ? 'gem' : 'coin') === k ? n + (v > 1 ? v : i.was || i[k]) : n; }, 0);
+export const paid = (st, k) => Object.entries(st.own).reduce((n, [id, v]) => { const i = goodsOf(id); return i && (i.gem ? 'gem' : 'coin') === k ? n + (v > 1 ? v : i.was || i[k]) : n; }, 0);
 // 錢包、成就、解鎖的地標，一次算好
 export function rewards(st, now) {
-  const f = tally(st, now), feat = ([id, name, how, unit, goals, gems, get, hint]) => { const n = get(f), lv = goals.filter(g => n >= g).length; return { id, name, how, unit, goals, gems, n, lv, goal: goals[Math.min(lv, goals.length - 1)], done: lv === goals.length, mark: MARKS[id] && id, dog: DOGS[id] && id, hint }; }, feats = RULES.map(feat), got = new Set(feats.filter(x => x.mark && x.lv).map(x => x.id));
+  const f = tally(st, now), feat = ([id, name, how, unit, goals, gems, get, hint]) => { const n = get(f), lv = goals.filter(g => n >= g).length; return { id, name, how, unit, goals, gems: gems.map(g => Math.ceil(g * UP)), n, lv, goal: goals[Math.min(lv, goals.length - 1)], done: lv === goals.length, mark: MARKS[id] && id, dog: DOGS[id] && id, hint }; }, feats = RULES.map(feat), got = new Set(feats.filter(x => x.mark && x.lv).map(x => x.id));
   for (const r in REGIONS) { const ids = inRegion(r), [, gem, ...was] = REGIONS[r], goals = [...was, ids.length]; feats.push({ ...feat([`set-${r}`, `${r}收集完成`, `解鎖${r}的地標`, '個', goals, goals.map(() => gem), () => ids.filter(id => got.has(id)).length]), region: r }); }
   f.marks = got.size; feats.push(feat(['atlas', '台灣走透透', '收集幾座地標', '座', [10, 25, 50, 75, 100, 130, 150], [3, 6, 12, 25, 50, 80, 120], () => f.marks]));
-  feats.push(feat(['trips', '考察報告還沒交', '收集幾座中大以外的地標', '座', [5, 30, 80, 120], [2, 8, 25, 50], () => [...got].filter(id => MARKS[id][1] !== '中央大學').length]));
+  feats.push(feat(['trips', '考察報告還沒交', '收集幾座中大以外的地標', '座', [5, 30, 80, 120, 144], [2, 8, 25, 50, 90], () => [...got].filter(id => MARKS[id][1] !== '中央大學').length]));
   feats.push(feat(['godly', '中央你再神一點', '拿到幾個成就', '個', [25, 60, 120, 200, 260, 290], [3, 10, 25, 60, 100, 120], () => feats.filter(x => x.lv).length])); f.medals = feats.filter(x => x.lv).length; f.hush = feats.filter(x => x.hint && x.lv).length;
   // 快蓋好的：進度過半的地標，最近的三座先在地圖上搭鷹架
   const soon = feats.filter(x => x.mark && !x.lv && !x.hint && x.n >= x.goal / 2).sort((a, b) => b.n / b.goal - a.n / a.goal).slice(0, 3).map(x => [x.id, Math.round(x.n / x.goal * 20) / 20]);
   const won = drawn(st), titles = TITLES.map(t => { const n = Math.min(t.goal, t.get(f)); return { ...t, n, got: n >= t.goal }; }), sum = a => a.reduce((x, y) => x + y, 0), swap = sum(Object.values(st.swap));
-  const gem = f.login.gem + sum(feats.map(x => sum(x.gems.slice(0, x.lv)))) + f.boss * BONUS.boss + f.team * BONUS.team + sum(titles.filter(t => t.got).map(t => t.gem)) + won.gem;
-  return { f, feats, titles, crew: squad(st, f), coin: Math.max(0, f.coin + won.coin + swap * RATE - paid(st, 'coin') - spent(st)), gem: Math.max(0, gem - swap - paid(st, 'gem')), marks: [...got], dogs: feats.filter(x => x.dog && x.lv).map(x => x.id), gifts: Object.values(ITEMS).filter(i => i.feat && feats.find(x => x.id === i.feat[0])?.lv >= i.feat[1]).map(i => i.id), soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
+  const gem = f.login.gem + sum(feats.map(x => sum(x.gems.slice(0, x.lv)))) + f.boss * BONUS.boss + f.team * BONUS.team + f.days * BONUS.day + f.full * BONUS.full + f.pairs * BONUS.pair + sum(titles.filter(t => t.got).map(t => t.gem)) + won.gem;
+  return { f, feats, titles, crew: squad(st, f), coin: Math.max(0, f.coin + won.coin + swap * RATE - paid(st, 'coin') - spent(st)), gem: Math.max(0, gem - swap - paid(st, 'gem') - turnCost(st).gem), marks: [...got], dogs: feats.filter(x => x.dog && x.lv).map(x => x.id), gifts: Object.values(ITEMS).filter(i => i.feat && feats.find(x => x.id === i.feat[0])?.lv >= i.feat[1]).map(i => i.id), soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
 }
 // 買東西。成功回傳空字串，買不起就回傳還差多少
 export function buy(st, id) {

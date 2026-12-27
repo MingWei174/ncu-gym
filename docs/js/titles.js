@@ -1,4 +1,4 @@
-import { CROWNS } from './gifts.js';
+import { CROWNS, WHOLES } from './gifts.js';
 import { OATHS } from './seven.js';
 import { SIGNS } from './signs.js';
 // 稱號：比成就難拿很多，朋友看得到。戴上以後名字旁邊有名牌，角色四周有特效
@@ -97,10 +97,11 @@ const ROWS = [
   // ---- 星座神祕賞：集滿一個星座的八件才看得到名字 ----
   ...Object.values(SIGNS).map(s => [`z${s.id}`, s.title, 4, `集滿${s.name}神祕賞的八件限定`, '件', 8, f => f.lit[s.id], 'sign', [s.bg[2], s.bg[1]], s.id]),
   ...CROWNS,   // 石破花開的四十八個：本身就是獎品，不另外送鑽石
+  ...WHOLES,   // 一個月的十八樣全部收齊，兩池各十二個
   ...OATHS,   // 七宗罪和七美德的三十一個，在 seven.js
   ['zodik', '黃道之主', 5, '十二個星座全部集滿', '個', 12, f => f.signs, 'zodiac', ['#FFE9A8', '#8A5BE8']],
 ];
-export const RANK = ['', '稀有', '史詩', '傳說', '星座', '尊爵'], GEMS = [0, 15, 25, 50, 40, 300];
+export const RANK = ['', '稀有', '史詩', '傳說', '星座', '尊爵', '收齊'], GEMS = [0, 15, 25, 50, 40, 300, 300];
 // sign：哪個星座的。還沒拿到以前，名字是隱藏的
-export const TITLES = ROWS.map(([id, name, rank, how, unit, goal, get, fx, ink, sign, m]) => ({ id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem: m == null ? GEMS[rank] : 0 }));
+export const TITLES = ROWS.map(([id, name, rank, how, unit, goal, get, fx, ink, sign, m]) => ({ id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem: m == null || rank === 6 ? GEMS[rank] : 0 }));
 export const titleOf = id => TITLES.find(t => t.id === String(id || '').split('.')[0]) || null;

@@ -1,8 +1,8 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { CAP, copies, homeAt, levelOf, SIDES, sideOf } from './duet.js';
+import { CAP, copies, homeAt, levelOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
-import { BOX, boxAt, pieces, PIECES } from './union.js';
+import { BOX, boxAt, pieces, PIECES, tokens } from './union.js';
 import { FOE, FOES, GIANTS, ROTA, WORLDS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
 
 export const DAY = 864e5;
@@ -23,6 +23,7 @@ export const fresh = () => ({
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
   move: {}, aim: {},   // 健康 App 的活動時間、熱量、距離（哪一天），和三個圈的目標；步數一樣放在 steps
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
+  play: {}, mum: false,   // 哪一天玩了幾秒（畫面開著、有在用才算）；mum：不讓朋友看回顧的那幾個總數
   read: {}, meets: {}, paired: {}, visits: {}, login: {},   // login：哪幾天打開過（login.js）。 聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
@@ -359,6 +360,7 @@ const helper = st => (st.lead ? {} : { ...st.wear.pet });
 // 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
 export function settle(st) {
   st.sessions.sort((a, b) => a.start - b.start); st.wear.ai ||= helper(st);
+  st.coined ||= { union: tokens(st).paid, ...Object.fromEntries(Object.keys(st.draw).filter(sideOf).map(k => [k, tries(st, k).paid])) };   // 改價錢以前付錢抽了幾次，只記這一次，那幾次照舊價算
   const t = st.town; t.spot ||= {}; const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
@@ -897,11 +899,13 @@ export function readBackup(text) {
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
+  st.mum = !!d.mum; for (const [k, v] of Object.entries(d.play || {})) if (DAYS_.test(k) && n(v, 1, 86400)) st.play[k] = Math.round(v);
   for (const [k, v] of Object.entries(d.login || {})) if (DAYS_.test(k) && n(v, 1, 24)) st.login[k] = Math.round(v);
   for (const who of ['me', 'pet', 'ai']) st.wear[who] = Object.fromEntries(Object.entries(Object(d.wear?.[who])).filter(([k, v]) => /^[a-z]{2,8}$/.test(k) && (v === '' || /^[a-z0-9]{2,12}\.\d$/.test(v)))); if (!d.wear?.ai) st.wear.ai = helper(st);
   for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,3})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
   for (const [k, v] of Object.entries(d.swap || {})) if (/^\d{12,14}$/.test(k) && n(v, 1, 1e5)) st.swap[k] = Math.round(v);
+  if (isMap(d.coined)) st.coined = Object.fromEntries(Object.entries(d.coined).filter(([k, v]) => (k === 'union' || sideOf(k)) && n(v, 0, 1e4) != null).map(([k, v]) => [k, Math.round(v)]));
   for (const [k, v] of Object.entries(d.world || {})) if (DAYS_.test(k) && n(v, 0, 3) != null) st.world[k] = Math.round(v);
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
@@ -924,13 +928,15 @@ export function portable(st) {
 export const canon = x => JSON.stringify(x, (k, v) => (isMap(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));   // 欄位順序固定，內容一樣就會是同一段文字
 // 雲端那份放回這台。正在練的那次在雲端是一筆普通紀錄，要放回「訓練中」，不然會算兩次
 export function land(st, far) {
-  const o = { ...far }; for (const k of LOCAL) if (k in st) o[k] = st[k];
+  const o = { ...far, coined: merge3(0, st.coined, far.coined, 'coined') }; for (const k of LOCAL) if (k in st) o[k] = st[k];
   const mine = st.active && far.sessions.find(s => s.start === st.active.start);
   return mine ? { ...o, active: { ...st.active, sets: mine.sets }, sessions: far.sessions.filter(s => s !== mine) } : o;
 }
 const KEYS = { sessions: 'start', inbody: 'date', tpl: 'id', custom: 'id' }, isMap = x => !!x && typeof x === 'object' && !Array.isArray(x), json = JSON.stringify;
 // o 是上次同步時的樣子，a 是這台，b 是雲端。只有一邊改過就用改過的；兩邊都改過，清單合併、其他以這台為準
 export function merge3(o, a, b, key) {
+  if (key === 'coined' && (a || b)) return Object.fromEntries(Object.keys({ ...a, ...b }).map(k => [k, Math.max(a?.[k] || 0, b?.[k] || 0)]));   // 只會越記越多；還沒更新的那台會把這格弄丟，要留住
+  if (key === 'play' && a && b) { const base = o && Object.keys(o).length, out = {}; for (const k of Object.keys({ ...a, ...b })) out[k] = base ? Math.max(0, (a[k] || 0) + (b[k] || 0) - (o[k] || 0)) : Math.max(a[k] || 0, b[k] || 0); return out; }   // 兩台各玩了一段，加起來；沒有共同的起點就取多的，不重複算
   if (json(a) === json(b) || json(b) === json(o)) return a;
   if (json(a) === json(o)) return b;
   const id = KEYS[key], list = x => Array.isArray(x) ? x : [];

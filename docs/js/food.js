@@ -111,8 +111,8 @@ function Graph({ st }) {
       <h3>熱量從哪裡來</h3><div class="mix" role="img" aria-label=${`蛋白質 ${Math.round(sum.p * 400 / all)}%，碳水 ${Math.round(sum.c * 400 / all)}%，脂肪 ${Math.round(sum.f * 900 / all)}%`}>${[['蛋白質', sum.p * 4, 'var(--beam)'], ['碳水', sum.c * 4, 'var(--floor)'], ['脂肪', sum.f * 9, 'var(--green)']].map(([t, v, col]) => html`<span style=${`flex:${v};--c:${col}`}><b class="num">${Math.round(v / all * 100)}%</b><small>${t}</small></span>`)}</div>`}<p class="soft">只算有記的那幾天。按著長條看數字。</p>`}`;
 }
 
-export function Food({ st, up, say, soc, go }) {
-  const today = C.ymd(), [day, setDay] = useState(today), [view, setView] = useState('day'), [cal, setCal] = useState(false), [fix, setFix] = useState(null), hop = n => C.ymd(new Date(day + 'T12:00').getTime() + n * C.DAY), [q, setQ] = useState(''), [list, setList] = useState([]), [pick, setPick] = useState(null), [sheet, setSheet] = useState(null);
+export function Food({ st, up, say, soc, go, view }) {
+  const today = C.ymd(), [day, setDay] = useState(today), [cal, setCal] = useState(false), [fix, setFix] = useState(null), hop = n => C.ymd(new Date(day + 'T12:00').getTime() + n * C.DAY), [q, setQ] = useState(''), [list, setList] = useState([]), [pick, setPick] = useState(null), [sheet, setSheet] = useState(null);
   const log = st.food[day]?.items || [], e = C.intake(log), goal = C.proteinGoal(st), m = C.macros(st), en = C.energy(st), past = useMemo(() => C.eaten(st).slice(0, 6), [st.food]), shut = () => { setSheet(null); setPick(null); };
   const add = (...items) => { up(s => { C.eat(s, day, ...items); }); shut(); setQ(''); say(`${day === today ? '' : `${short(day)} `}加了${items.length > 1 ? ` ${items.length} 樣` : items[0].name}`); };
   useEffect(() => { if (q.trim()) foods().then(setList).catch(() => say('食物資料載不到，先按「自己輸入」')); }, [!!q.trim()]);
@@ -128,9 +128,8 @@ export function Food({ st, up, say, soc, go }) {
     if (r) { setSheet(null); setPick({ ...r, code: c, note: '資料來自 Open Food Facts，是大家一起填的，跟包裝標示對一下。' }); } else setSheet({ own: c });
   };
   const bar = (k, name, unit) => { const max = k === 'p' ? goal : m?.[k]; return html`<div class="eat"><span>${name}</span><div class="meter"><i style=${`width:${max ? Math.min(100, e[k] / max * 100) : 0}%`}></i></div><span class="num">${e[k].toLocaleString()}${max ? html`<small> / ${max.toLocaleString()} ${unit}</small>` : html`<small> ${unit}</small>`}</span></div>`; };
-  const seg = html`<div class="seg" role="group" aria-label="怎麼看">${[['day', '每一天'], ['graph', '圖表']].map(([k, t]) => html`<button aria-pressed=${view === k} onClick=${() => setView(k)}>${t}</button>`)}</div>`;
-  if (view === 'graph') return html`<section>${seg}<${Graph} st=${st} /></section>`;
-  return html`<section>${seg}<div class="row between pager"><button class="btn alt icon" aria-label="前一天" onClick=${() => setDay(hop(-1))}><${Icon} n="left" size=${20} /></button><button class="daybtn" aria-expanded=${cal} onClick=${() => setCal(!cal)}><h2>${day === today ? '今天' : day === C.ymd(Date.now() - C.DAY) ? '昨天' : dayText(day)}吃的</h2><${Icon} n="down" size=${18} /></button><button class="btn alt icon" aria-label="後一天" disabled=${day >= today} onClick=${() => setDay(hop(1))}><${Icon} n="right" size=${20} /></button></div>
+  if (view === 'graph') return html`<section><${Graph} st=${st} /></section>`;
+  return html`<section><div class="row between pager"><button class="btn alt icon" aria-label="前一天" onClick=${() => setDay(hop(-1))}><${Icon} n="left" size=${20} /></button><button class="daybtn" aria-expanded=${cal} onClick=${() => setCal(!cal)}><h2>${day === today ? '今天' : day === C.ymd(Date.now() - C.DAY) ? '昨天' : dayText(day)}吃的</h2><${Icon} n="down" size=${18} /></button><button class="btn alt icon" aria-label="後一天" disabled=${day >= today} onClick=${() => setDay(hop(1))}><${Icon} n="right" size=${20} /></button></div>
       ${cal && html`<${Diary} key=${day.slice(0, 7)} st=${st} day=${day} onPick=${d => setDay(d)} />`}${day !== today && html`<button class="link" onClick=${() => setDay(today)}>回到今天</button>`}
       <div>${bar('k', '熱量', '大卡')}${bar('p', '蛋白質', 'g')}${bar('c', '碳水', 'g')}${bar('f', '脂肪', 'g')}</div>
       ${!goal ? html`<p class="soft">先在下面登錄體重，就會算出每天要吃幾克蛋白質。</p>` : e.p >= goal ? html`<p>蛋白質吃夠了，果果的腮幫子塞滿了。</p>` : html`<p>蛋白質還差 ${goal - e.p} g${C.combo(goal - e.p).length ? `，可以補：${C.combo(goal - e.p).join('、')}` : ''}。</p>`}

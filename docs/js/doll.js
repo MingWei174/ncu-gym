@@ -20,12 +20,14 @@ export function reach(d, turn = -12, t) {   // t：只問那一刻，不給就�
   const n = t == null ? 6 * beats(d) : 1; for (let i = 0; i < n; i++) for (const q of model({ ...d, g: d.g || NONE }, { t: t ?? i / 6 * LOOP, pose: d.pose }).parts) {
     const m = mul(cam, q.m), S = q.S;
     if (q.k < 2) { const r = q.k ? [S[0] + S[1], S[1] * q.e[0], S[2] + S[1]] : S, e = j => Math.hypot(m[j] * r[0], m[4 + j] * r[1], m[8 + j] * r[2]) * (!q.k && Math.min(...q.e) < .5 ? 1.25 : 1); see(m[12], m[13], e(0), e(1)); }
-    else for (const p of q.k > 2 ? [q.P, S.map((n, j) => (q.P[j] + 2 * n + q.Q[j]) / 4), q.Q] : [q.P, q.Q]) { const r = q.k > 2 ? q.e[0] : p[3], [X, Y] = spot(m, p); see(X, Y, r, r); }
+    else for (const p of q.k === 3 ? [q.P, S.map((n, j) => (q.P[j] + 2 * n + q.Q[j]) / 4), q.Q] : [q.P, q.Q]) { const r = q.k === 3 ? q.e[0] : p[3], [X, Y] = spot(m, p); see(X, Y, r, r); }
   }
   const out = { top, low, side }; far.set(key, out); return out;
 }
 // 平常的框放不下就往上、往下多拍一點，人還是一樣大。up、down 是多幾個單位
 const room = d => { const r = reach(d), up = Math.max(0, r.top - 5.7), down = Math.max(0, -.34 - r.low); return { look: FULL.look + (up - down) / 2, size: FULL.size + up + down, up }; };
+// 飄的東西（花瓣、愛心、音符）從人的臉前面經過的時候，往旁邊推開，不擋到眼睛嘴巴。只有人會用到，夥伴的臉小
+const dodge = (parts, { m, r }, turn) => { if (!parts.some(q => q.air)) return parts; const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180), R = r * 1.22; return parts.map(q => { if (!q.air) return q; const x = q.m[12] - m[12], z = q.m[14] - m[14], X = x * c + z * s, Z = z * c - x * s, Y = q.m[13] - m[13] + r * .1, near = Math.min(1, Math.max(0, (Z + .2) * 2.5)), d = Math.hypot(X, Y) || .01, k = ((d ** 6 + R ** 6) ** (1 / 6) / d - 1) * near; if (k < .004) return q; const n = [...q.m], a = (X || .01) * k; n[12] += a * c; n[14] += a * s; n[13] += Y * k; return { ...q, m: n }; }); };
 let soft = 1, slow = 0;   // 沒有顯示卡的電腦畫不動：連續幾張都超過 60 毫秒，就畫小一半再放大
 // d：{ who: 'me' 或 'pet', g: 肌肉量, wear: 穿搭（狗是哪一隻、什麼姿勢也在裡面）, pose: 指定別的姿勢 }。x、y 是腳底中間，h 是整張圖多高（身體大約佔七成）；face 只畫頭，這時 x、y 是圖的正中間
 export function drawDoll(ctx, d, x, y, h, o = {}) {
@@ -34,6 +36,7 @@ export function drawDoll(ctx, d, x, y, h, o = {}) {
     if (d.who !== 'me') return; const s = o.face ? h / 40 : h * .72 / 72; ctx.save(); ctx.translate(x - 36 * s, y - (o.face ? 19 : 71) * s); ctx.scale(s, s); drawHero(ctx, 0, 0, d.g || NONE, o.t || 0); return ctx.restore();
   }
   const from = performance.now(), m = model({ ...d, g: d.g || NONE }, { ...o, turn: o.head, pose: o.pose || d.pose }), side = o.face ? 0 : m.side; if (o.stone) m.parts = m.parts.map(q => ({ ...q, c: mix(q.c, o.stone, .82), wrap: undefined, pic: undefined, gloss: 1.1, glow: 0 }));   // stone：變成一座雕像
+  if (d.who === 'pet' && DOGS[breed(d.wear)]?.human) m.parts = dodge(m.parts, m.orb[0], o.turn || 0);
   if (m.back && !o.face && !o.stone && !o.plain) { ctx.save(); ctx.translate(x, y); ctx.scale(one, one); m.back(ctx, o.t || 0); ctx.restore(); }
   ctx.drawImage(render(m.parts, W, H, { orb: m.orb, turn: o.turn || 0, tip: o.tip ?? 5, side, toon: o.toon ?? (d.who === 'pet' && DOGS[breed(d.wear)]?.toon ? Math.min(.05, Math.max(.012, 1.7 * v.size / H)) : 0), look: v.look, size: v.size }), 0, 0, W, H, x - w / 2 + side * one, y - (o.face ? h / 2 : (v.look + v.size / 2) * one), w, v.size * one);
   if (m.front && !o.face && !o.stone && !o.plain) { ctx.save(); ctx.translate(x, y); ctx.scale(one, one); m.front(ctx, o.t || 0); ctx.restore(); }

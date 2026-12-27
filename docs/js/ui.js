@@ -56,6 +56,13 @@ const ICONS = {
   cloud: 'M7.2 18.6a4.3 4.3 0 0 1-.5-8.6 5.6 5.6 0 0 1 10.9 1.2 3.7 3.7 0 0 1-.4 7.4z',
   photo: 'M4.8 7.8h2.8L9 5.4h6l1.4 2.4h2.8A1.8 1.8 0 0 1 21 9.6v8a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.6v-8a1.8 1.8 0 0 1 1.8-1.8zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
 };
+// 一頁裡面有好幾個功能：最上面一排切換鈕，一次只看一個，不用往下找。list 是 [代號, 圖示, 名稱, 幾則新的]
+export const Views = ({ list, now, pick }) => html`<div class="views" role="group" aria-label="這一頁的功能">${list.map(([k, n, t, dot]) => html`<button key=${k} aria-pressed=${k === now} onClick=${() => pick(k)}><${Icon} n=${n} size=${21} />${t}${dot > 0 && html`<i class="num">${dot}</i>`}</button>`)}</div>`;
+// 現在看哪一個；aim 是從別頁點過來指定的。切換就回到最上面
+export function useView(aim, ...known) {
+  const [v, set] = useState(known.includes(aim) ? aim : known[0]); useEffect(() => { if (known.includes(aim)) set(aim); }, [aim]);
+  return [v, k => { set(k); document.getElementById('page')?.scrollTo(0, 0); }];
+}
 export const Icon = ({ n, size = 24 }) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
 
 // 金幣中間是一支啞鈴，鑽石是切面

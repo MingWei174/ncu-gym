@@ -3,15 +3,15 @@
 import { DAY, ymd } from './core.js';
 import { BLOOMS, STONES, two } from './moons.js';
 
-export const CAP = 100, PRICE = 100, MOST = 10, GIFT = 5;   // 一池一個月最多幾抽、一抽多少金幣、一次最多幾抽、每個月每池先送幾抽
+export const CAP = 100, PRICE = 200, WAS = 100, MOST = 10, GIFT = 5;   // 一池一個月最多幾抽、一抽多少金幣（WAS 是 2026-12-27 以前的價錢）、一次最多幾抽、每個月每池先送幾抽
 // [代號, 名稱, 千分之幾]，加起來 1000
 export const TIERS = [['S', '隱藏賞', 5], ['H', '特別賞', 30], ['R', '稀有賞', 165], ['N', '普通賞', 800]];
-export const COMMON = [['c50', 270], ['c100', 120], ['c200', 20], ['g1', 150], ['g3', 30], ['k1', 110], ['s1', 75], ['x4', 25]];
-const SPARE = { S: 'g25', H: 'g4', R: 'g2' };   // 這一種的東西都有了，就換成鑽石
+export const COMMON = [['c100', 270], ['c200', 120], ['c500', 20], ['g3', 150], ['g10', 30], ['k1', 110], ['s1', 75], ['x4', 25]];
+export const SPARE = { S: 'g60', H: 'g10', R: 'g4' };   // 這一種的東西都有了，就換成鑽石
 export const STEPS = [1, 2, 4, 6, 9, 12, 16, 20];   // 特別賞的房子：一共抽到幾份，就是第幾級。每個月都是同一棟，份數一直累積
 export const SIDES = {
-  onyx: { side: 'onyx', name: '曜石星廊', kind: '誕生石', house: 'onyxh', home: '曜辰殿', who: 'chen', hero: '石曜辰', pose: '十二石歸位', stand: 'pkstand', list: STONES, hide: m => [`chen${m}`, `pking${m}`], rare: m => [`tst${m}`, `gla${m}`, `gtw${m}`, `gde${m}`, `gst${m}`, `gma${m}`, `gdr${m}`, `gha${m}`, `gwe${m}`, `gka${m}`, `gkb${m}`, `gaa${m}`, `gab${m}`, `bst${m}`] },
-  petal: { side: 'petal', name: '浮花秘境', kind: '月份花語', house: 'bloomh', home: '令月閣', who: 'yue', hero: '花令月', pose: '吹成一顆心', stand: 'pystand', list: BLOOMS, hide: m => [`yue${m}`, `pblow${m}`], rare: m => [`tfl${m}`, `fla${m}`, `fpa${m}`, `fde${m}`, `fca${m}`, `fdr${m}`, `fsu${m}`, `fha${m}`, `fbo${m}`, `fka${m}`, `fkb${m}`, `faa${m}`, `fab${m}`, `bfl${m}`] },
+  onyx: { side: 'onyx', name: '曜石星廊', kind: '誕生石', house: 'onyxh', home: '曜辰殿', who: 'chen', hero: '石曜辰', pose: '十二石歸位', stand: 'pkstand', more: [], list: STONES, hide: m => [`chen${m}`, `pking${m}`], rare: m => [`tst${m}`, `gla${m}`, `gtw${m}`, `gde${m}`, `gst${m}`, `gma${m}`, `gdr${m}`, `gha${m}`, `gwe${m}`, `gpe${m}`, `gor${m}`, `gka${m}`, `gkb${m}`, `gaa${m}`, `gab${m}`, `bst${m}`] },
+  petal: { side: 'petal', name: '浮花秘境', kind: '月份花語', house: 'bloomh', home: '令月閣', who: 'yue', hero: '花令月', pose: '吹成一顆心', stand: 'pystand', more: ['pylick', 'pyrub', 'pyboth'], list: BLOOMS, hide: m => [`yue${m}`, `pblow${m}`], rare: m => [`tfl${m}`, `fla${m}`, `fpa${m}`, `fde${m}`, `fca${m}`, `fdr${m}`, `fsu${m}`, `fha${m}`, `fbo${m}`, `fbe${m}`, `fgh${m}`, `fka${m}`, `fkb${m}`, `faa${m}`, `fab${m}`, `bfl${m}`] },
 };
 export const homeAt = part => Object.keys(SIDES).find(s => SIDES[s].house === part), sideOf = key => key.match(/^(onyx|petal)\d{4}$/)?.[1];
 // 某一池的某個月：key 是存檔的代號，from、to 是第一天和最後一天的隔天
@@ -34,7 +34,7 @@ export function pull(st, p, had, rnd = dice) {
   const k = by(TIERS, rnd() * 1000), fresh = ids => ids.filter(id => !had.has(id)), left = fresh(p.rare), id = k === 'N' ? by(COMMON, rnd() * 800) : k === 'H' ? (copies(st, p.side) < STEPS.at(-1) ? p.house : SPARE.H) : k === 'S' ? fresh(p.hide)[0] || SPARE.S : left[Math.floor(rnd() * left.length)] || SPARE.R;
   got[no] = id; return { no, id, tier: k };
 }
-// 花在這裡的金幣、抽到的扭蛋代幣
-export const duetSpent = st => Object.keys(st.draw).filter(sideOf).reduce((n, k) => n + tries(st, k).paid * PRICE, 0);
+// 花在這裡的金幣（漲價以前抽的照舊價）、抽到的扭蛋代幣
+export const duetSpent = st => Object.keys(st.draw).filter(sideOf).reduce((n, k) => { const p = tries(st, k).paid, old = Math.min(p, st.coined?.[k] || 0); return n + old * WAS + (p - old) * PRICE; }, 0);
 export const duetKeys = st => Object.entries(st.draw).reduce((n, [k, d]) => n + (sideOf(k) ? Object.values(d).filter(id => id === 'k1').length : 0), 0);
 export const leftDays = (p, now = Date.now()) => Math.max(1, Math.ceil((new Date(p.to + 'T00:00') - now) / DAY));
