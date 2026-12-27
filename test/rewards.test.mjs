@@ -6,6 +6,7 @@ import * as K from '../docs/js/campus.js';
 import { chart, daily } from '../docs/js/stats.js';
 import * as R from '../docs/js/rewards.js';
 import { ITEMS, outfit, SLOTS } from '../docs/js/wear.js';
+import { GOODS } from '../docs/js/goods.js';
 
 const NOW = +new Date('2026-12-23T20:00'), set = (ex, kg = 40, reps = 10) => ({ ex, kg, reps, rest: null, t: null });
 const ses = (day, sets, more = {}) => ({ start: +new Date(day + 'T18:00'), end: +new Date(day + 'T19:00'), gym: 'ncu', plan: null, name: '自由訓練', crowd: null, quiet: false, sets, ...more });
@@ -76,8 +77,13 @@ test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const at = Object.values(R.sites(st())); assert.equal(new Set(at.map(String)).size, ids.length); assert.ok(at.every(p => K.canSit(...p)));
   // 中大的在校園裡，其他縣市的在校園外面
   for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]), id);
-  // 以前拖到校外的那一格，校園變大以後變成別的：搬到最近的空位，不佔中大地標的位子；其他拖過的不動
-  const moved = R.sites(st({ town: { at: {}, into: {}, spot: { taipei101: '-6,-4', jiufen: '-12,4' } } })); assert.ok(!K.canSit(-6, -4)); assert.deepEqual(moved.taipei101, [-6, -2]); assert.deepEqual(moved.jiufen, [-12, 4]); for (const [id, p] of Object.entries(K.HERE)) assert.deepEqual(moved[id], p); assert.equal(new Set(Object.values(moved).map(String)).size, ids.length);
+  // 每一區的地標都在園區裡差不多的方位，而且每一區都還有空位可以加新的
+  const zones = r => new Set(R.inRegion(r).map(id => K.zoneOf(...R.HOMES[id]))), spare = z => K.ISLE.filter(p => K.zoneOf(...p) === z && !Object.values(R.HOMES).some(q => q.join() === p.join())).length; assert.deepEqual([...zones('離島')], ['i']); for (const [r, z] of [['北部', 'n'], ['中部', 'm'], ['南部', 's'], ['東部', 'e']]) assert.ok(R.inRegion(r).filter(id => K.zoneOf(...R.HOMES[id]) === z).length > R.inRegion(r).length * .6, r); for (const z of 'nmsei') assert.ok(spare(z) >= 8, `${z} 剩 ${spare(z)} 格`);
+  // 地圖重排那一次：校園裡的不動，散在校外的地標回園區、大型建築排進新城；之後自己搬的就不動
+  const old = st({ own: { wheel: 1, carou: 1, swanl: 1 } }); old.town = { at: {}, into: {}, star: 1, spot: { taipei101: '-12,-4', wheel: '-12,4', carou: '20,-2', swanl: '-3,6', jiufen: '4,6' } }; const again = s => C.settle(C.readBackup(JSON.stringify(s))), back = again(old); let at2 = R.sites(back);
+  assert.deepEqual([at2.taipei101, at2.swanl, at2.jiufen], [R.HOMES.taipei101, [-3, 6], [4, 6]]); assert.ok(K.inCity(...at2.wheel) && K.inCity(...at2.carou)); R.moveSite(back, 'taipei101', R.HOMES.penghu.join()); R.moveSite(back, 'wheel', '-20,10'); at2 = R.sites(again(back)); assert.deepEqual([at2.taipei101, at2.penghu, at2.wheel], [R.HOMES.penghu, R.HOMES.taipei101, [-20, 10]]); for (const [id, p] of Object.entries(K.HERE)) assert.deepEqual(at2[id], p); assert.equal(new Set(Object.values(at2).map(String)).size, ids.length + 3);
+  // 買的、抽的混著來，前面蓋好的不會因為多了一座就自己搬家
+  const s = C.settle(st()), lands = Object.values(GOODS).filter(g => g.slot === 'land').map(g => g.id), was = {}; lands.forEach((id, n) => { if (n % 3) s.own[id] = 1; else (s.draw.pine2612 ||= {})[n + 1] = id; R.seat(s, id); const now = R.sites(s); for (const k in was) assert.deepEqual(now[k], was[k], `${id} 把 ${k} 擠走了`); was[id] = now[id]; });
 });
 
 test('練出來的地標、隱藏成就：部位、時段、時間各算各的，事後補記的不算時段', () => {

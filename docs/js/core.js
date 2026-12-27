@@ -1,5 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { SEAT } from './campus.js';
+import { BLOCKS, HERE, inCity, inside, SEAT } from './campus.js';
 import { CAP, copies, homeAt, levelOf, primeOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
@@ -364,6 +364,12 @@ export function settle(st) {
   st.coined ||= { union: tokens(st).paid, ...Object.fromEntries(Object.keys(st.draw).filter(sideOf).map(k => [k, tries(st, k).paid])) };   // 改價錢以前付錢抽了幾次，只記這一次，那幾次照舊價算
   st.prime ||= primeOf(st);   // 石破花開改規則那一次補送的原色版，也只看這一次
   const t = st.town; t.spot ||= {}; if (!t.star) { for (const id of Object.keys(SEAT)) delete t.spot[id]; t.star = 1; }   // 天文台蓋好那一次，把已經有的星宮都搬過去；之後自己搬走的不動
+  // 地圖重排那一次：校園裡的都不動（沒拖過的照以前的順序補滿校園空位，先記下來）；散在校外的，地標回到台灣模型園區自己的位子，大型建築照順序排進松果新城
+  if (!t.isle) {
+    const at = v => v.split(',').map(Number), here = id => t.spot[id] && inside(...at(t.spot[id])), full = new Set(Object.keys(t.spot).filter(here).map(id => t.spot[id])), city = BLOCKS.filter(b => inCity(...b)); for (const id in HERE) if (!t.spot[id]) full.add(HERE[id].join());
+    const room = BLOCKS.filter(b => inside(...b) && !full.has(b.join())); for (const id of lands(st)) if (!here(id) && (t.spot[id] || !SEAT[id])) { const to = (t.spot[id] ? city : room.length ? room : city).shift(); if (to) t.spot[id] = to.join(); }
+    for (const id of Object.keys(t.spot)) if (!inside(...at(t.spot[id])) && !GOODS[id]) delete t.spot[id]; t.isle = 1;
+  }
   const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
@@ -720,6 +726,17 @@ export const MOVE = { steps: ['步數', '步', 1, 2e5, 0], min: ['活動時間',
 const fitMove = (k, v) => { const [, , lo, hi, p] = MOVE[k], n = v === '' || v == null ? NaN : +(+v).toFixed(p); return n >= lo && n <= hi ? n : null; };
 export const aimOf = st => ({ steps: 6000, min: 90, kcal: 500, ...st.aim });
 export const moveAt = (st, d) => ({ ...(st.steps[d] && { steps: st.steps[d] }), ...st.move[d] });
+// 從使用的第一天到今天，五項的總覽。兩個月內一天一格，一年內一週一格，更久就一個月一格；每一格是有記的日子平均一天多少
+export function moveAll(st, now = Date.now()) {
+  const kept = [...Object.keys(st.steps), ...Object.keys(st.move)].sort(), today = ymd(now), first = [ymd(st.since || now), ...kept].sort()[0], noon = d => +new Date(d + 'T12:00'), n = Math.round((noon(today) - noon(first)) / DAY) + 1, step = n <= 62 ? 'day' : n <= 430 ? 'week' : 'month', rows = [], sum = Object.fromEntries(Object.keys(MOVE).map(k => [k, 0])), top = {}; let days = 0, full = 0;
+  for (let i = 0; i < n; i++) {
+    const d = ymd(noon(first) + i * DAY), at = step === 'day' ? d : step === 'week' ? ymd(monday(noon(d))) : d.slice(0, 7); if (rows.at(-1)?.at !== at) rows.push({ at, d, to: d, n: 0, all: {}, by: {} }); const r = rows.at(-1), x = moveAt(st, d); r.to = d; if (!Object.keys(x).length) continue; r.n++; r.last = d; days++; full += RINGS.every(k => x[k] >= aimOf(st)[k]);
+    for (const k in x) { r.all[k] = (r.all[k] || 0) + x[k]; r.by[k] = (r.by[k] || 0) + 1; sum[k] += x[k]; if (!(top[k]?.v >= x[k])) top[k] = { v: x[k], d }; }
+  }
+  for (const r of rows) for (const k in r.all) r[k] = +(r.all[k] / r.by[k]).toFixed(MOVE[k][4]);
+  const many = Object.fromEntries(Object.keys(MOVE).map(k => [k, rows.reduce((a, r) => a + (r.by[k] || 0), 0)]));
+  return { first, n, step, rows, days, full, sum, top, avg: Object.fromEntries(Object.keys(MOVE).map(k => [k, many[k] ? +(sum[k] / many[k]).toFixed(MOVE[k][4]) : 0])) };
+}
 // x 裡有的欄位才改，空的就是刪掉
 export function putMove(st, d, x) {
   const m = { ...st.move[d] }; for (const k in MOVE) if (k in x) { const v = fitMove(k, x[k]), o = k === 'steps' ? st.steps : m, at = k === 'steps' ? d : k; v == null ? delete o[at] : o[at] = v; }
@@ -889,7 +906,7 @@ export function readBackup(text) {
   const DAYS_ = /^\d{4}-\d\d-\d\d$/, ID = /^[a-z0-9]{2,12}$/, deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
   for (const [k, v] of Object.entries(d.town?.at || {})) if ((deed(k) || /^deco\|[a-z0-9]{2,12}$/.test(k)) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
   for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
-  if (d.town?.star) st.town.star = 1;
+  for (const k of ['star', 'isle']) if (d.town?.[k]) st.town[k] = 1;
   for (const [id, v] of Object.entries(d.town?.spot || {})) if (ID.test(id) && /^-?\d{1,2},-?\d{1,2}$/.test(v)) st.town.spot[id] = v;
   for (const [id, v] of Object.entries(d.own || {})) if (ID.test(id)) st.own[id] = n(v, 1, 1e5) || 1;   // 記的是當時付多少；1 是舊版買的
   for (const [k, v] of Object.entries(d.steps || {})) if (DAYS_.test(k) && n(v, 1, 2e5)) st.steps[k] = Math.round(v);

@@ -13,9 +13,10 @@ export function Tour({ id, go, d, onVisit, onEnd }) {
   const p = PLACE[id], [box, setBox] = useState(null), [i, setI] = useState(0), [end, setEnd] = useState(''), el = useRef();
   useEffect(() => {
     let on = true; const live = () => on, look = setInterval(() => { const r = el.current?.isConnected && (el.current.matches('.map canvas') ? { left: innerWidth / 2 - 150, top: innerHeight / 2 - 150, width: 300, height: 250 } : el.current.getBoundingClientRect()); setBox(r ? [r.left - 7, r.top - 7, r.width + 14, r.height + 14].map(Math.round) : null); }, 60);
-    const stop = () => { if (el.last) onEnd(); }; addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true);
+    // 在地圖上：點一下只是關掉，不要順便點到後面的建築
+    const stop = e => { if (!el.last) return; if (p.path[0][0] === 'map' && e.type === 'pointerdown') e.stopPropagation(); onEnd(); }; addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true);
     (async () => {
-      go(''); await wait(420); el.last = false; if (p.path[0][0] === 'map') { onVisit(id); await wait(700); }
+      go(''); await wait(420); el.last = false; if (p.path[0][0] === 'map') { el.last = true; onVisit(id); await wait(700); if (!on) return; }
       for (let k = 0; k < p.path.length && on; k++) {
         const e = await seek(p.path[k], live), last = k === p.path.length - 1; if (!on) return; if (!e) { el.current = null; setEnd(/^(friends|team|rank|acct)$/.test(id) ? '這裡要先登入才看得到。' : '現在看不到這個按鈕，可能要先有紀錄，或還沒開放。'); await wait(400); el.last = true; return; }
         const inside = e.closest('#page'); if (inside && !e.closest('.views')) e.scrollIntoView({ block: 'center' }); el.current = e; setI(k); await wait(last ? 500 : 1050); if (!on) return; if (!last || p.path[k][0] === 'view' || p.path[k][0] === 'fair') { e.click(); await wait(380); } if (last) el.last = true;

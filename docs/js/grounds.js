@@ -1,7 +1,8 @@
-// 地面：環校道路、田徑場、球場、游泳池、棒球場、中大湖、大草坪、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
+// 地面：田徑場、球場、游泳池、棒球場、中大湖、大草坪、橢圓草坪、百花川。畫在 map.js 存著的那張地面上，鏡頭動的時候只搬圖
 // x 是已經轉成世界座標的畫筆：1 = 一塊地的寬，圓形畫出來會自己變成躺平的
 import { plaza } from './dome.js';
-import { AREAS, CAMPUS, inside, LOOP, PITCH as U, ROAD as W, toLoop } from './campus.js';
+import { AREAS, CAMPUS, inside, PITCH as U, ROAD as W } from './campus.js';
+import { outskirts } from './isle.js';
 import { petal } from './flora.js';
 import { gem } from './facet.js';
 import { BLOOMS } from './moons.js';
@@ -13,13 +14,7 @@ const stadium = (x, a, b, h, r) => { x.beginPath(); x.moveTo(a - h, b - r); x.li
 const word = (x, t, a, b, size, c, w) => { x.save(); x.translate(a, b); x.scale(.01, .01); x.font = `700 ${size * 100}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (w) { x.lineJoin = 'round'; x.strokeStyle = tint(w); x.lineWidth = size * 22; x.strokeText(t, 0, 0); } x.fillStyle = tint(c); x.fillText(t, 0, 0); x.restore(); };
 const up = (x, c, w, a, b, h) => run(x, c, w, [[a, b], [a - h, b - h]]);   // 直立的桿子：螢幕上往上，就是世界座標兩邊一起減
 
-// 路：先畫校外連過來的，再畫環校道路，最後是校園連到環校道路的出入口
-const GATES = [[2, -8, 0, -1], [8, 1, 1, 0], [1, 10, 0, 1], [-7, 1, -1, 0], [-6, 6, -1, 0]].map(([i, j, a, b]) => { const p = [i * U + 1 + a * (1 + W), j * U + 1 + b * (1 + W)]; return [p, toLoop(...p).p]; });
-export function roads(x, paths) {
-  const th = theme(), all = [...paths, ...GATES];
-  for (const p of all) run(x, th.kerb, .84, p); run(x, th.kerb, 1.18, LOOP, { close: 1 }); for (const p of all) run(x, th.road, .7, p); run(x, th.road, 1, LOOP, { close: 1 });
-  for (const p of paths) run(x, th.dash, .05, p, { dash: [.24, .24] }); run(x, th.dash, .055, LOOP, { close: 1, dash: [.34, .3] });
-}
+export const roads = x => outskirts(x, { run, rect, dot, word, tint, th: theme() });   // 校園外面的地和路，在 isle.js
 const DRAW = {
   // 田徑場：藍色跑道、一條一條深淺的草地
   field(x, a, b, w, h) {

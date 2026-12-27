@@ -285,9 +285,10 @@ test('校園格局：每塊建地、每個地標格都不重複，環校道路�
   // 校園放大到 16 × 19 格，放得下 500 棟以上；放大以前就有的 124 塊建地，號碼和位置都不能變，不然蓋好的房子會自己搬家
   assert.ok(K.HOMEY > 500, String(K.HOMEY)); assert.deepEqual([0, 50, 123].map(n => [L[n].i, L[n].j]), [[1, 2], [1, 4], [-3, -3]]); assert.ok(L.slice(0, 124).every(l => l.i > -4 && l.i < 5 && l.j > -5 && l.j < 8));
   assert.ok(L.every(l => K.kind(l.i, l.j) === 'lots')); assert.ok(K.BLOCKS.every(([i, j]) => K.kind(i, j) === 'site')); assert.deepEqual([K.kind(0, 0), K.kind(1, 1), K.kind(2, 2)], ['gym', 'plaza', 'gate']);
-  // 校園每個角落都在環校道路裡面，路也不會壓到房子；校外的地標不會蓋在路上
-  const r = (x, y) => Math.hypot(x - K.MID[0], y - K.MID[1]); for (const [i, j] of K.CAMPUS) for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2]]) { const x = i * K.PITCH + a, y = j * K.PITCH + b, { d, p } = K.toLoop(x, y); assert.ok(d > .9 && r(x, y) < r(...p), `${i},${j}`); }
-  for (const [i, j] of K.BLOCKS.filter(b => !K.inside(...b))) for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]]) assert.ok(K.toLoop(i * K.PITCH + a, j * K.PITCH + b).d > .5, `校外 ${i},${j} 壓到環校道路`);
+  // 捷運繞在校園外面；環狀公路包住校園、新城、園區、機場和車站，路和鐵路都不會壓到街廓
+  const inn = (P, x, y) => { let on = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const [p, q] = P[a], [u, v] = P[b]; if ((q > y) !== (v > y) && x < (u - p) * (y - q) / (v - q) + p) on = !on; } return on; }, four = l => l.flatMap(([i, j]) => [[0, 0], [2, 0], [0, 2], [2, 2]].map(([a, b]) => [i * K.PITCH + a, j * K.PITCH + b])), out = K.BLOCKS.filter(b => !K.inside(...b)), hold = [K.AIR, K.HUB].flatMap(([c, r, w, h]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => K.spot(c + a * w, r + b * h)));
+  for (const p of four(K.CAMPUS)) assert.ok(inn(K.METRO, ...p) && K.nearest(K.METRO, ...p).d > 1.2, `捷運壓到校園 ${p}`); for (const p of four(out.filter(b => K.inCity(...b)))) assert.ok(!inn(K.METRO, ...p) && K.nearest(K.METRO, ...p).d > 1.2, `捷運壓到新城 ${p}`); for (const p of [...four(K.BLOCKS), ...hold, ...K.SEA]) assert.ok(inn(K.LOOP, ...p) && K.nearest(K.LOOP, ...p).d > 2, `公路壓到 ${p}`); for (const p of K.LOOP) assert.ok(inn(K.RAIL, ...p) && K.nearest(K.RAIL, ...p).d > 2.2, '鐵路壓到公路'); for (const p of four(K.ISLE)) assert.ok(inn(K.SEA, ...p), `島跑到海外面 ${p}`);
+  assert.ok(out.filter(b => K.inCity(...b)).length > Object.values(GOODS).filter(g => g.slot === 'land').length, '新城放得下全部的大型建築');
 });
 
 test('專屬規劃：看體脂和經驗決定方向，跟自己選的不一樣要講出來；給 AI 的不含身體數值', () => {

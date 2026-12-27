@@ -170,11 +170,13 @@ export { rand };
 export const road = {
   kerb: () => flat(-ROAD - .05, -ROAD - .05, 2.1 + ROAD * 2, 2.1 + ROAD * 2, 0, TH.kerb, 1.6, TH.glow),
   track: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, TH.road, 1),
+  walk: () => flat(-ROAD, -ROAD, 2 + ROAD * 2, 2 + ROAD * 2, 0, TH.night || TH.trees ? TH.kerb : '#EBDDBE', 1),   // 模型園區走的是步道，不是馬路
   dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col(TH.dash, TH.glow); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
 };
 // kind：lots 建地、gym 重訓室、plaza 擂台、gate 鎮口、mark 地標、site 地標預定地。田徑場、湖這些大塊的在 grounds.js
-export function lawn(kind, seed) {
-  flat(0, 0, 2, 2, 0, TH.kerb, 2.4, TH.glow); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : TH.lawn, 1);
+const ZONES = { n: '#8FD0EC', m: '#6FBF74', s: '#FFD978', e: '#86DDCB', i: '#F9C6D6' };   // 模型園區：北中南東離島各染一點不同的顏色
+export function lawn(kind, seed, zone) {
+  flat(0, 0, 2, 2, 0, TH.kerb, 2.4, TH.glow); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : zone ? mix(hex(TH.lawn), hex(ZONES[zone]), .42) : TH.lawn, 1);
   if (kind === 'plaza') {   // 擂台：格子地磚，中間一圈
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) flat(.06 + i * .47, .06 + j * .47, .47, .47, 0, '#E2D5ED', 0);
     disc(1, 1, 0, .8, '#7A3B9A'); disc(1, 1, 0, .76, '#F6A034'); disc(1, 1, 0, .7, '#FFE9C7'); disc(1, 1, 0, .3, '#FFDCA3');
@@ -218,6 +220,15 @@ export const ODD = {
 // 主題有 shine 的話，晚上的樹像有打燈
 export const tree = v => { const keep = tone; if (TH.shine && tone === 'night') tone = 'lamp'; try { grow(v); } finally { tone = keep; } };
 const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
+// 山：模型園區中間還空著的地方就是中央山脈。v：0 有雪的高山、1 兩座連在一起、2 圓一點的綠山
+export const mount = v => {
+  const [a, b] = P(1, 1), odd = !!TH.trees || TH.night, G = odd ? TH.leaf[1] : '#4E9A5E', M = (x, y, w, h, snow, s) => {
+    const top = [x + w * .04, y - h], L = [[x - w * .5, y - h * .02], [x - w * .34, y - h * .3], [x - w * .2, y - h * .52], [x - w * .1, y - h * .82]], R = [[x + w * .14, y - h * .78], [x + w * .24, y - h * .5], [x + w * .38, y - h * .26], [x + w * .5, y]], F = [x + w * .06, y + w * .17], m1 = [x - w * .02, y - h * .6], m2 = [x + w * .1, y - h * .3], m3 = [x - w * .04, y - h * .08];
+    oval(x + 8, y + w * .05, w * .54, w * .2, SHADE, 2); poly([L[0], L[1], L[2], L[3], top, m1, m2, m3, F, [x - w * .26, y + w * .13]], lite(G, .16 + s), 1.2); poly([top, R[0], R[1], R[2], R[3], [x + w * .3, y + w * .12], F, m3, m2, m1], dark(G, .1 - s), 1.2);
+    for (const [u, k, d] of [[-.3, .22, .2], [-.18, .4, .16], [-.1, .2, .2], [-.36, .08, .12], [.2, .4, .14], [.3, .2, .16], [.16, .16, .14]]) poly([[x + w * u, y - h * k], [x + w * (u - d * .5), y - h * k + h * .2], [x + w * (u + d * .45), y - h * k + h * .19]], u < 0 ? lite(G, .3 + s) : dark(G, .2 - s), .8);
+    if (snow) { poly([L[3], top, m1, [x - w * .06, y - h * .7], [x - w * .12, y - h * .66], [x - w * .15, y - h * .72]], '#FFFFFF', .8); poly([top, R[0], [x + w * .17, y - h * .66], [x + w * .1, y - h * .7], [x + w * .05, y - h * .62], m1], '#D5DFF0', .8); } };
+  if (v === 0) M(a, b + 4, 156, 116, 1, 0); else if (v === 1) { M(a + 30, b - 8, 112, 92, 1, .06); M(a - 24, b + 8, 116, 74, 0, 0); } else { M(a - 30, b - 6, 104, 62, 0, .08); M(a + 24, b + 6, 120, 78, 0, 0); }
+};
 // 校園裡一直都在的房子：教學大樓（H，0、2、4、6 四種顏色）、宿舍（D，1）。2 × 2 塊地
 export function hall(v) {
   if (v % 2) { for (const [y, h] of [[.18, 62], [1.12, 54]]) { shade(.14, y, 1.66, .62, h); box(.14, y, 1.66, .62, 0, h, '#EDEFF5', '#FFFFFF'); L(.14, 1.8, y + .62, 0, 6, '#8FB0DC'); for (let z = 11; z < h - 6; z += 12) { for (let i = 0; i < 8; i++) wl(.22 + i * .195, .34 + i * .195, y + .62, z, z + 7); L(.16, 1.78, y + .63, z - 3, z - 1.4, '#8FB0DC', .2); for (const k of [.12, .36]) wr(y + k, y + k + .14, 1.8, z, z + 7); } box(.5, y + .16, .3, .28, h, 9, '#DDE2EC'); } return; }

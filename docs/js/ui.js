@@ -158,7 +158,7 @@ export function Sheet({ title, head, onClose, cls = '', side, children }) {
 }
 
 const path = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
-const ticks = (lo, hi) => { const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw); const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out; };
+export const ticks = (lo, hi) => { const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw); const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out; };
 
 // InBody 用：單一數值隨日期變化
 export function Trend({ name, unit, points }) {
@@ -213,9 +213,9 @@ export function SetBars({ rows, goal = 10, unit = '組', label = '這週組數' 
 // 直條圖：一天、一個月或一年一根，虛線是目標。按著看數字
 export function Bars({ rows, unit, goal, name, color = 'var(--beam)', onPick }) {
   const W = 340, H = 148, L = 34, R = 6, T = 10, B = 20, [pick, setPick] = useState(null), top = Math.max(goal ? goal * 1.15 : 1, ...rows.map(r => r.v || 0)) * 1.06, gap = (W - L - R) / rows.length, w = Math.min(26, gap * .7), Y = v => T + (1 - v / top) * (H - T - B), every = Math.ceil(rows.length / 8);
-  const cur = pick ?? rows.findLastIndex(r => r.v), at = rows[cur], move = e => { const b = e.currentTarget.getBoundingClientRect(); setPick(Math.min(rows.length - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width * W - L) / gap)))); };
+  const cur = pick ?? rows.findLastIndex(r => r.v), at = rows[cur], out = e => e.pointerType === 'mouse' && setPick(null), move = e => { const b = e.currentTarget.getBoundingClientRect(); setPick(Math.min(rows.length - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width * W - L) / gap)))); };
   return html`<div><div class="row between wrap" style="gap:0 10px"><h3>${name}</h3><span class="num">${at ? html`${at.name} <b>${(at.v || 0).toLocaleString()}</b> ${unit}` : ''}</span></div>
-    <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`${name}：${rows.filter(r => r.v).map(r => `${r.name} ${r.v.toLocaleString()} ${unit}`).join('、') || '沒有紀錄'}${goal ? `，目標 ${goal} ${unit}` : ''}`} onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setPick(null)} onClick=${() => onPick?.(cur)}>
+    <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`${name}：${rows.filter(r => r.v).map(r => `${r.name} ${r.v.toLocaleString()} ${unit}`).join('、') || '沒有紀錄'}${goal ? `，目標 ${goal} ${unit}` : ''}`} onPointerMove=${move} onPointerDown=${move} onPointerLeave=${out} onClick=${() => onPick?.(cur)}>
       ${ticks(0, top).map(v => html`<g><line class="g" x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} /><text x=${L - 6} y=${Y(v) + 4} text-anchor="end">${v >= 1e4 ? `${v / 1e4}萬` : v.toLocaleString()}</text></g>`)}
       ${rows.map((r, i) => { const x = L + i * gap + (gap - w) / 2, y = Y(r.v || 0), q = Math.min(4, w / 2, H - B - y); return html`<g>${r.v > 0 && html`<path d=${`M${x} ${H - B}V${y + q}q0 ${-q} ${q} ${-q}H${x + w - q}q${q} 0 ${q} ${q}V${H - B}z`} fill=${color} opacity=${pick == null || i === cur ? 1 : .45} />`}${i % every === 0 && html`<text x=${x + w / 2} y=${H - 5} text-anchor="middle">${r.label}</text>`}</g>`; })}
       ${goal > 0 && html`<line x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" />`}

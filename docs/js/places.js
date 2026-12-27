@@ -28,6 +28,7 @@ moves｜動作示範｜示範|動作(庫|教學|頁)|怎麼做動作｜side:動�
 gear｜依器材找動作｜(器材|機器|機台).{0,6}(動作|怎麼用|能練)｜side:動作 view:依器材
 did｜我做過的動作｜(做|練)過.{0,4}動作｜side:動作 view:我做過的
 learn｜觀念｜觀念|楷教練|知識｜side:觀念 view:新手
+steps｜活動總覽｜活動總覽|(步數|活動|距離).{0,4}(總覽|圖表|變化)|從第一天.{0,4}(步數|活動)｜side:散步 view:活動 see:從第一天
 walk｜步數和健康 App｜步數|散步|走路|健康 ?app|活動紀錄｜side:散步 view:活動 see:讀健康
 pots｜花盆｜花盆|種子|種花|拔起來｜side:散步 view:花盆
 crew｜松鼠小隊｜小隊｜side:散步 view:小隊
@@ -54,7 +55,13 @@ title｜稱號｜稱號|名牌｜side:成就 view:稱號
 recap｜回顧｜回顧|分享圖|總共.{0,4}(練|玩|抽)｜side:回顧 view:回顧
 dex｜圖鑑｜圖鑑｜side:圖鑑 view:角色
 mark｜地標｜地標｜side:圖鑑 view:地標
-dome｜天文台｜天文台|星宮|十二座建築｜map
+dome｜天文台｜天文台|星宮|十二座建築｜map:校園右上角
+zcity｜松果新城｜松果新城|新城|大型建築.{0,3}區｜map:左邊
+zisle｜台灣與離島模型園區｜台灣與離島模型園區|模型園?區|園區|(台灣|離島)區｜map:右邊
+zair｜松果國際機場｜松果國際機場|機場|飛機｜map:上面
+zrail｜松果車站｜松果車站|火車|車站|台鐵｜map:下面
+zhsr｜高鐵松果站｜高鐵松果站|高鐵｜map:下面，車站前面
+zmrt｜捷運｜捷運｜map:校園外面那一圈
 art｜插圖｜插圖｜side:圖鑑 view:插圖
 show｜重看動畫｜(重看|再看|回看).{0,4}動畫|動畫.{0,4}(重看|再看)|^動畫在|短片｜side:圖鑑 view:動畫
 house｜合成房子｜合成|房子.{0,4}(升級|合)｜side:圖鑑 view:房子
@@ -75,7 +82,7 @@ report｜成果報告｜報告|做成圖片｜slip see:成果報告`;
 export const PLACES = ROWS.trim().split('\n').map(r => r.split('｜')).map(([id, name, find, path]) => ({ id, name, find: new RegExp(find, 'i'), path: path.split(' ').reduce((a, w) => (/^[a-z]+(:|$)/.test(w) ? [...a, w] : [...a.slice(0, -1), `${a.at(-1)} ${w}`]), []).map(w => w.split(':')) }));
 export const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
 // 在哪，寫成一句話
-export const FIX = { map: '地圖右上角，環校道路裡面', add: '右下角的 ＋', set: '左上角金幣旁邊的齒輪', slip: '左下角那張今天的紙條', strip: '左上角的抽獎票' }, SAYS = { side: t => `右邊的「${t === '問' ? '問' : t}」`, nav: t => `下面選單的「${t}」`, view: t => `上面切到「${t}」`, fair: t => `上面選「${t}」`, who: t => `右上切到「${t}」`, see: t => `找「${t}」` };
+export const FIX = { add: '右下角的 ＋', set: '左上角金幣旁邊的齒輪', slip: '左下角那張今天的紙條', strip: '左上角的抽獎票' }, SAYS = { map: t => `地圖${t}`, side: t => `右邊的「${t === '問' ? '問' : t}」`, nav: t => `下面選單的「${t}」`, view: t => `上面切到「${t}」`, fair: t => `上面選「${t}」`, who: t => `右上切到「${t}」`, see: t => `找「${t}」` };
 export const wayTo = id => PLACE[id].path.map(([k, t]) => (t ? SAYS[k](t) : FIX[k])).join('，');
 const ASKS = /在哪|哪裡|哪邊|哪一頁|找不到|帶我|要去哪|怎麼(打開|開|進|去|找|看|用|弄|設|改|換|匯|備|加|登|抽|買|存|分享|蓋|合|搬|刪|補|連|記|關|調|賺|拿)|打開|開啟/;
 // 他在問哪個功能；不是在問功能就是空的。對到的字越長越準

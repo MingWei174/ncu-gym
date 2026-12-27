@@ -521,13 +521,22 @@ test('聊天：壞資料丟掉、約的時間誰能答應、一起練過要兩�
 });
 
 test('參觀小鎮：包起來再打開一樣，別人亂塞的東西畫不出來就丟掉', async () => {
-  const { pack, unpack } = await import('../docs/js/guest.js'), R = await import('../docs/js/rewards.js'), s = C.settle(st({ sessions: times(20, i => ses(-i * 2, times(5, () => set(['bench', 'squat', 'latpull'][i % 3])))), own: { camp: 900, wheel: 9800 }, steps: { '2026-12-01': 9000, '2026-11-01': 4000 }, met: { egg: '2026-12-01' } }));
+  const { pack, unpack } = await import('../docs/js/guest.js'), { inCity } = await import('../docs/js/campus.js'), R = await import('../docs/js/rewards.js'), s = C.settle(st({ sessions: times(20, i => ses(-i * 2, times(5, () => set(['bench', 'squat', 'latpull'][i % 3])))), own: { camp: 900, wheel: 9800 }, steps: { '2026-12-01': 9000, '2026-11-01': 4000 }, met: { egg: '2026-12-01' } }));
   const z = pack(s, R.rewards(s)), g = unpack(z); const same = l => l.map(b => `${b.at} ${b.part} ${b.lv}`).sort(); assert.ok(z.length < 1500, String(z.length)); assert.deepEqual(same(g.list), same(C.town(s))); assert.deepEqual(g.decos.map(b => b.deco), ['camp']); assert.deepEqual(g.land, ['wheel']); assert.equal(g.garden.n, 13); assert.ok(!/2026-12-14|kg|60/.test(z), '沒有日期和重量');
   // 練了好幾年、什麼都有的小鎮，也不能超過資料庫一份的上限
   const big = st({ inbody: [{ date: '2020-01-01', kg: 70, smm: 32, pbf: 18, bmr: 1600 }] }), want = C.macros(big).k, { GOODS } = await import('../docs/js/goods.js'); for (let i = 1; i < 1200; i++) big.food[C.ymd(Date.now() - i * C.DAY)] = { goal: 100, kcal: want, items: [{ name: '便當', p: 150, k: want }] }; for (const g of Object.values(GOODS)) if (g.slot !== 'theme') big.own[g.id] = 1;
   C.settle(big); const rb = R.rewards(big), full = pack(big, { ...rb, marks: Object.keys(R.MARKS) }); assert.ok(C.town(big).length > 2000, String(C.town(big).length)); assert.ok(full.length < 12000, `包起來 ${full.length} 個字`); assert.equal(unpack(full).marks.length, 170); assert.deepEqual(same(unpack(full).list), same(C.town(big)), '一棟都不能少');
   for (const bad of ['', 'x', '{}', '[]', '{"v":3}']) assert.equal(unpack(bad), null); assert.equal(unpack('{"v":2}').list.length, 0); assert.deepEqual(unpack(JSON.stringify({ v: 2, key: ['chest 2', 'back 99', '<b> 1'], lots: '# $%#"~' })).list.map(b => [b.part, b.lv, b.at]), [['chest', 2, 0], ['chest', 2, 4]]);
   // 朋友還沒更新，傳來舊的寫法
-  const w = unpack(JSON.stringify({ v: 1, list: [['chest', 1, 0], ['chest', 1, 0], ['<b>', 1, 1], ['back', 99, 2], ['legs', 1, 1e9], 5], decos: [['camp', 0], ['wheel', 5]], open: [['taipei101', 0, 0], ['taipei101', -12, -4], ['jiufen', -12, -4], ['nope', 1, 1]], bed: [['2026-12', 1e9]], crew: ['egg', 'zzz'], theme: '<x>' }));
-  assert.equal(w.list.length, 1); assert.equal(w.decos.length, 0); assert.deepEqual(w.marks, ['taipei101']); assert.equal(w.garden.n, 0); assert.deepEqual(w.crew, ['egg']); assert.equal(w.theme, '');
+  const w = unpack(JSON.stringify({ v: 1, list: [['chest', 1, 0], ['chest', 1, 0], ['<b>', 1, 1], ['back', 99, 2], ['legs', 1, 1e9], 5], decos: [['camp', 0], ['wheel', 5]], open: [['taipei101', 0, 0], ['taipei101', -12, -4], ['jiufen', -12, -4], ['wheel', 20, 2], ['cone', 0, 1], ['nope', 1, 1]], bed: [['2026-12', 1e9]], crew: ['egg', 'zzz'], theme: '<x>' }));
+  assert.equal(w.list.length, 1); assert.equal(w.decos.length, 0); assert.deepEqual(w.marks, ['taipei101', 'jiufen', 'cone']); assert.deepEqual([w.at.taipei101, w.at.jiufen, w.at.cone], [R.HOMES.taipei101, R.HOMES.jiufen, [0, 1]], '地圖重排以前包的：校園裡的照舊，校外的地標回園區'); assert.ok(inCity(...w.at.wheel), '大型建築去新城'); assert.deepEqual(unpack(JSON.stringify({ v: 2, plan: 2, open: [['taipei101', 0, 0], ['jiufen', ...R.HOMES.jiufen], ['wheel', ...R.HOMES.jiufen]] })).marks, ['jiufen'], '新的寫法放錯位置就丟掉'); assert.equal(w.garden.n, 0); assert.deepEqual(w.crew, ['egg']); assert.equal(w.theme, '');
+});
+
+test('活動總覽：從第一天算起，天數多了合成一週、一個月一格；平均只算有記的日子', () => {
+  const now = +new Date('2026-12-29T19:00:00+08:00'), at = n => C.ymd(now - n * C.DAY), s = { ...C.fresh(), since: now - 9 * C.DAY, steps: { [at(0)]: 8000, [at(2)]: 4000 }, move: { [at(0)]: { min: 95, kcal: 520, km: 5.5 }, [at(4)]: { min: 20 } } }, a = C.moveAll(s, now);
+  assert.deepEqual([a.first, a.n, a.step, a.rows.length, a.days, a.full], [at(9), 10, 'day', 10, 3, 1]); assert.deepEqual([a.sum.steps, a.avg.steps, a.avg.min, a.avg.burn, a.top.steps.d], [12000, 6000, 58, 0, at(0)]); assert.equal(a.rows[8].steps, undefined, '沒記的那天是空的，不是 0'); assert.deepEqual([a.rows[9].steps, a.rows[9].km], [8000, 5.5]);
+  s.steps[at(12)] = 100; assert.equal(C.moveAll(s, now).first, at(12), '補記更早的日子，就從那天算起');
+  const w = C.moveAll({ ...s, since: now - 200 * C.DAY }, now), last = w.rows.at(-1); assert.equal(w.step, 'week'); assert.equal(w.rows.reduce((n, r) => n + r.n, 0), 4); assert.deepEqual([last.steps, last.n, last.last], [8000, 1, at(0)]); assert.ok(w.rows.length < 32);
+  const m = C.moveAll({ ...s, since: now - 900 * C.DAY }, now); assert.equal(m.step, 'month'); assert.equal(m.rows.length, 30); assert.equal(m.rows.at(-1).steps, 4033, '（8000 + 4000 + 100）÷ 3 天');
+  const none = C.moveAll({ ...C.fresh(), since: now }, now); assert.deepEqual([none.n, none.days, none.avg.steps], [1, 0, 0]);
 });

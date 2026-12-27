@@ -1,6 +1,6 @@
 // 主畫面：可以拖、可以縮放的松鼠鎮。畫法在 town.js，規則在 core.js
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { AREAS, BLOCKS, CAMPUS, DOME, HOMEY, inside, kind, lots, MID, PITCH, ROAD, SEAT, toLoop } from './campus.js';
+import { AIR, AREAS, BLOCKS, CAMPUS, DOME, HOMEY, HSR, HUB, inCity, inside, ISLE, kind, lots, LOOP, METRO, PITCH, RAIL, ridge, ROAD, SEA, SEAT, spot, WAYS, zoneOf } from './campus.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
 import { EX, HALL, MUSCLES } from './data.js';
@@ -23,21 +23,36 @@ import { titleOf } from './titles.js';
 import { cry } from './wear.js';
 import { THEMES } from './themes.js';
 import * as T from './town.js';
+import { PLAZA, SAY, structures, traffic } from './transit.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
 const plots = id => (SEAT[id] ? [...BLOCKS, SEAT[id]] : BLOCKS);   // 這一座可以放的地方：星宮多一格，天文台旁邊自己那一格
-const { A, P, rand } = T, RING = PITCH + 1, FAR = .2;   // RING：擂台中心。FAR：最遠縮到多小，剛好看得到大半個校園
+const { A, P, rand } = T, RING = PITCH + 1, FAR = .14, EDGE = RAIL.map(p => P(...p)).reduce((e, [x, y]) => [Math.min(e[0], x), Math.max(e[1], x), Math.min(e[2], y), Math.max(e[3], y)], [1e9, -1e9, 1e9, -1e9]);   // RING：擂台中心。FAR：最遠縮到多小。EDGE：鏡頭最遠能到環島鐵路
 const far = (i, j) => Math.max(Math.abs(i), Math.abs(j)), gap = ([a, b], [c, d], x, y) => { const u = c - a, v = d - b, k = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * k - x, b + v * k - y); };   // 點到一段路的距離
 
+// 環狀公路裡面、還沒蓋東西的地方種樹：一格一格想，離路、鐵路、海、機場太近的不種。只算一次
+let STILL, WOODS; const within = (P, x, y) => { let on = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const [p, q] = P[a], [u, v] = P[b]; if ((q > y) !== (v > y) && x < (u - p) * (y - q) / (v - q) + p) on = !on; } return on; };
+const woods = () => (WOODS ||= (() => {
+  const out = [], away = (P, x, y) => { let m = 1e9; for (const p of P) { const u = p[0] - x, v = p[1] - y, d = u * u + v * v; if (d < m) m = d; } return Math.sqrt(m); }, box = ([c, r, w, h], x, y) => Math.abs((x - y) / PITCH - c) < w + .5 && Math.abs((x + y - 2) / PITCH - r) < h + .8;
+  const keep = [[LOOP, 1.35], [RAIL, 1.7], [METRO, 1.2], [SEA, 1.5]], ways = [[HSR, 1.4], ...WAYS.map(w => [w, 1.1])].flatMap(([l, d]) => l.slice(1).map((q, n) => [l[n], q, d]));
+  for (let c = -48; c < 71; c++) for (let r = -48; r < 46; r++) {
+    const i = (r + c) / 2, j = (r - c) / 2; if (i % 1 || inside(i, j) || zoneOf(i, j)) continue; const m = spot(c, r), D = keep.map(([P]) => away(P, ...m)), on = within(RAIL, ...m); if ((!on && D[1] > 7) || D[3] < 1.7 || within(SEA, ...m)) continue;
+    const by = keep.filter((k, n) => D[n] < k[1] + 2.4), road = ways.filter(([a, b, d]) => gap(a, b, ...m) < d + 2), thick = on ? .34 + .34 * (Math.sin(i * .5 + 2) * Math.cos(j * .43)) : .62 - D[1] * .06;   // 附近有路的格子才一棵一棵量
+    for (let q = 0; q < 9; q++) { const s = (i + 60) * 131 + (j + 60) * 17 + q; if (rand(s) > thick) continue; const x = i * PITCH - .3 + (q % 3 + rand(s + 5) * .8) * .87, y = j * PITCH - .3 + (Math.floor(q / 3) + rand(s + 9) * .8) * .87; if (by.some(([P, d]) => away(P, x, y) < d) || road.some(([a, b, d]) => gap(a, b, x, y) < d) || box(AIR, x, y) || box(HUB, x, y)) continue; out.push({ x, y, s, k: `${i},${j}` }); }
+  }
+  return out;
+})());
+
 // ---------- 鎮上有什麼：有變動才重算 ----------
-// 校園一直都在，校外蓋了什麼才開什麼地、鋪一條路接到環校道路。marks：解鎖的地標；soon：快蓋好的 [代號, 進度]
+// 校園和模型園區一直都在，新城蓋了什麼才開什麼地。marks：解鎖的地標；soon：快蓋好的 [代號, 進度]
 // at：每座地標和大型建築在哪一格；land：買到或抽到的大型建築；garden：走路種的花
 export function layout(list, { marks = [], soon = [], at = {}, land = [], garden, guest } = {}) {
   const SITE = Object.fromEntries(Object.entries(at).map(([id, p]) => [p.join(), id])), used = new Map(list.map(b => [b.at, b])), items = [], add = (x, y, o) => items.push({ x, y, d: x + y, ...o }), open = new Set([...marks, ...soon.map(x => x[0]), ...land]), half = new Map(soon);
   let next = 0; while (used.has(next)) next++;
-  const n = Math.max(HOMEY, Math.ceil((Math.max(next, ...used.keys()) + 1) / 4) * 4), LOTS = lots(n), roads = new Map(), pave = (i, j) => { const id = SITE[`${i},${j}`], k = kind(i, j); if (!roads.has(`${i},${j}`)) roads.set(`${i},${j}`, { i, j, kind: k === 'site' && open.has(id) ? 'mark' : k === 'site' && !id ? 'park' : k, id, out: !inside(i, j) }); };
-  for (const [i, j] of CAMPUS) pave(i, j); for (const l of LOTS.slice(HOMEY)) pave(l.i, l.j); for (const id of open) if (at[id]) pave(...at[id]);
-  const blocks = [...roads.values()], E = Math.max(...blocks.map(r => far(r.i, r.j))), grove = (x, y, s) => (Math.sin(x * .55 + 1) + Math.cos(y * .5) > .2 + (rand(s) - .5) ? 2 + Math.floor(rand(s + 7) * 3) : Math.floor(rand(s + 9) * 2)), wood = (x, y, s) => add(x, y, { tree: grove(x, y, s) });
+  const n = Math.max(HOMEY, Math.ceil((Math.max(next, ...used.keys()) + 1) / 4) * 4), LOTS = lots(n), roads = new Map(), pave = (i, j) => { const id = SITE[`${i},${j}`], k = kind(i, j); if (!roads.has(`${i},${j}`)) roads.set(`${i},${j}`, { i, j, kind: k === 'site' && open.has(id) ? 'mark' : k === 'site' && !id ? 'park' : k, id, zone: zoneOf(i, j) }); };
+  for (const [i, j] of [...CAMPUS, ...ISLE]) pave(i, j); for (const l of LOTS.slice(HOMEY)) pave(l.i, l.j); for (const id of open) if (at[id]) pave(...at[id]);
+  { const list = BLOCKS.filter(p => inCity(...p)), last = list.findLastIndex(([i, j]) => roads.has(`${i},${j}`)); for (const p of list.slice(0, Math.max(18, last + 7))) pave(...p); }   // 新城從靠校園這邊開始，蓋到哪、街道就開到哪，前面多留幾塊空地
+  const blocks = [...roads.values()], grove = (x, y, s) => (Math.sin(x * .55 + 1) + Math.cos(y * .5) > .2 + (rand(s) - .5) ? 2 + Math.floor(rand(s + 7) * 3) : Math.floor(rand(s + 9) * 2)), wood = (x, y, s) => add(x, y, { tree: grove(x, y, s) });
   for (let q = 0; q < n; q++) {
     const l = LOTS[q], b = used.get(q);
     if (b) add(l.x + .5, l.y + .5, b.deco ? { good: b.deco, k: b.k, lot: l } : { b, lot: l }); else if (q === next && !guest) add(l.x, l.y, { next: 1, d: -1e6 });
@@ -47,28 +62,25 @@ export function layout(list, { marks = [], soon = [], at = {}, land = [], garden
     const x = i * PITCH, y = j * PITCH;
     if (k === 'mark' || (k === 'dome' && open.has(id))) add(x + 1, y + 1, { [GOODS[id] ? 'good' : 'mark']: id, i, j, half: half.get(id) }); if (k === 'dome' && i === DOME[0] && j === DOME[1]) add(x + 1, y + 1, { dome: 1 });
     if (k === 'site') { add(x + 1, y + 1.1, { site: id }); for (const [a, b, s] of [[.3, .4, 1], [1.7, .4, 2], [.4, 1.7, 3]]) wood(x + a, y + b, i * 5 + j * 11 + s); }
-    if (k === 'park') for (const [a, b, s] of [[.4, .5, 1], [1.5, .4, 2], [.5, 1.5, 3], [1.4, 1.3, 4]]) wood(x + a, y + b, i * 7 + j * 3 + s);
+    if (k === 'park' && ridge(i, j)) add(x + 1, y + 1, { mount: (i * 3 + j * 5 + 90) % 3, i, j }); else if (k === 'park') for (const [a, b, s] of [[.4, .5, 1], [1.5, .4, 2], [.5, 1.5, 3], [1.4, 1.3, 4]]) wood(x + a, y + b, i * 7 + j * 3 + s);
     if (k === 'hall' || k === 'dorm') add(x + 1.2, y + 1.2, { hall: k === 'dorm' ? 1 : ((i + j) & 1 ? 2 : 0) + (i & 2 ? 4 : 0), i, j });
     if (k === 'pond') for (const [a, b] of [[.12, .3], [1.86, .24], [.2, 1.84]]) add(x + a, y + b, { tree: 5 });
   }
-  // 校外的路（隔壁有更近的就走隔壁的），和不會動的樹：樹畫在地面那張圖上，鏡頭動的時候不用重畫。forest 是 {x, y, tree}
-  const outs = blocks.filter(r => r.out).map(r => { const c = [r.i * PITCH + 1, r.j * PITCH + 1], { d, p } = toLoop(...c); return { ...r, d, way: [c, p] }; }), paths = outs.filter(r => !outs.some(q => q.d < r.d && far(q.i - r.i, q.j - r.j) === 1)).map(r => r.way), forest = [], G = .74, near = 5.2, dry = (x, y) => blocks.some(r => x > r.i * PITCH - ROAD - .3 && x < r.i * PITCH + 2 + ROAD + .3 && y > r.j * PITCH - ROAD - .3 && y < r.j * PITCH + 2 + ROAD + .3), lo = -(E + 3) * PITCH, hi = (E + 3) * PITCH;
-  for (let a = lo, s = 0; a < hi; a += G) for (let b = lo; b < hi; b += G) {
-    s++; const x = a + rand(s) * .6, y = b + rand(s + 33) * .6, { d, p } = toLoop(x, y), core = Math.hypot(x - MID[0], y - MID[1]) < Math.hypot(p[0] - MID[0], p[1] - MID[1]); if (d < .92 || (!core && d > near + Math.sin(a * .8) * .9 && !outs.some(r => Math.hypot(r.i * PITCH + 1 - x, r.j * PITCH + 1 - y) < 4)) || rand(s + 5) < (core ? .04 : .06 + d * .05) || dry(x, y) || paths.some(q => gap(...q, x, y) < .72)) continue;
-    forest.push({ x, y, tree: grove(x, y, s) });
-  }
+  // 校園外面的樹：畫在地面那張圖上，鏡頭動的時候不用重畫。forest 是 {x, y, tree}
+  const forest = [...woods().filter(f => !roads.has(f.k)).map(f => ({ ...f, tree: grove(f.x, f.y, f.s) }))];
   const [lk, av] = ['lake', 'avenue'].map(k => AREAS.find(q => q[0] === k)), LX = lk[1] * PITCH - ROAD, LY = lk[2] * PITCH - ROAD, LW = lk[3] * PITCH + ROAD, AX = av[1] * PITCH + 1, AY = av[2] * PITCH;
   for (let q = 0; q < 22; q++) { const a = q / 22 * 6.283, r = LW / 2 - .12 + (q % 2) * .1; forest.push({ x: LX + LW / 2 + Math.max(-LW / 2 + .2, Math.min(LW / 2 - .2, Math.cos(a) * r * 1.12)), y: LY + LW / 2 + Math.max(-LW / 2 + .2, Math.min(LW / 2 - .2, Math.sin(a) * r * 1.12)), tree: q % 3 ? 8 : 6 }); } forest.push({ x: LX + LW / 2 + .2, y: LY + LW / 2, tree: 6 });
   for (const s of [-1, 1]) for (let k = .1; k < av[4] * PITCH - .4; k += .84) forest.push({ x: AX + s * .92, y: AY + k, tree: 7 });
   // 松林：照格子種，留出百花川
   for (const [i, j] of CAMPUS) if (kind(i, j) === 'pines') for (let q = 0; q < 9; q++) { const s = i * 31 + j * 57 + q * 7, x = i * PITCH + .05 + (q % 3 + rand(s) * .7) * .8, y = j * PITCH + .05 + (Math.floor(q / 3) + rand(s + 5) * .7) * .8; if (Math.abs(y - PITCH * 2 + ROAD / 2) > .55 && rand(s + 9) > .14) add(x, y, { tree: 2 + Math.floor(rand(s + 3) * 3) }); }
+  for (const o of (STILL ||= structures())) items.push({ ...o, set: 1 }); for (const [id, x, y] of PLAZA) add(x, y, id === 'lamp' ? { lamp: 1 } : +id === id ? { tree: id } : { prop: id });
   add(1, 1, { gym: 1 }); add(PITCH * 2 + 1, PITCH * 2 + 1, { sign: 1 });
   for (const [x, y] of [[-.3, 2.3], [2.3, 2.3], [2.3, -.3], [PITCH + 2.3, 2.3]]) add(x, y, { lamp: 1 });
   // 花沿著草地邊緣種，從擂台旁邊開始往外；太多就只畫最近的 480 朵。巨大花開在路口
   const flowers = [], beds = blocks.filter(r => ['lots', 'site', 'mark', 'park', 'plaza', 'gate'].includes(r.kind)).sort((a, b) => far(a.i - 1, a.j - 1) - far(b.i - 1, b.j - 1) || a.i + a.j - b.i - b.j), all = (garden?.list || []).flatMap(x => Array.from({ length: x.n }, (_, i) => x.hues[i % 3])), from = Math.max(0, all.length - 480);
   all.slice(from).forEach((c, n) => { const r = beds[Math.floor(n / 32) % beds.length], q = n % 32, side = q % 4, k = .12 + (Math.floor(q / 4) + .2 + rand(n) * .6) * .22, e = .1 + rand(n + 9) * .07; flowers.push({ c, v: Math.floor(rand(n + 3) * 3), x: r.i * PITCH + [k, 2 + e, 2 - k, -e][side], y: r.j * PITCH + [2 + e, 2 - k, -e, k][side] }); });
   for (let i = 0; i < Math.min(beds.length, garden?.huge || 0); i++) add(beds[i].i * PITCH - ROAD / 2, beds[i].j * PITCH - ROAD / 2, { giant: all[(i + 1) * 100 - 1] });
-  return { items: items.sort((a, b) => a.d - b.d), roads: blocks, paths, forest: forest.sort((a, b) => a.x + a.y - b.x - b.y), R: E, n, lots: LOTS, used, next, flowers: flowers.sort((a, b) => a.x + a.y - b.x - b.y) };
+  return { items: items.sort((a, b) => a.d - b.d), roads: blocks, forest: forest.sort((a, b) => a.x + a.y - b.x - b.y), n, lots: LOTS, used, next, flowers: flowers.sort((a, b) => a.x + a.y - b.x - b.y) };
 }
 // 一隻松鼠繞著一個街廓走：位置只跟時間有關，不用記狀態。人越多，重訓室附近越擠
 function stroll(n, t) {
@@ -95,10 +107,10 @@ function ground(ctx, v, d, tn) {
   if (n.c.width !== W || n.c.height !== H) { n.c.width = W; n.c.height = H; }
   const g = n.c.getContext('2d', { alpha: false }), at = (x, y) => [((x - y) * A - v.x) * z + n.w / 2, ((x + y) * A / 2 - v.y) * z + n.h / 2]; g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); g.fillStyle = T.meadow(tn); g.fillRect(0, 0, n.w, n.h);
   const world = f => { g.save(); g.transform(z * A, z * A / 2, -z * A, z * A / 2, ...at(0, 0)); f(g); g.restore(); }, big = new Set(AREAS.map(x => x[0]));
-  world(x => Ground.roads(x, d.map.paths));
+  world(Ground.roads);
   const roads = d.map.roads.map(r => ({ ...r, p: at(r.i * PITCH, r.j * PITCH), s: (r.i + r.j * 2 + 40) % 3 })).filter(({ p: [a, e] }) => a > -170 * z && a < n.w + 170 * z && e > -150 * z && e < n.h + 40 * z), flat = roads.filter(r => !big.has(r.kind)), put = (key, a, e, ox, oy, f, p) => T.put(g, T.sprite(key, a, e, ox, oy, res, tn, f), ...p, z);
-  for (const q of ['kerb', 'track', 'dash']) for (const r of flat) put(q, 340, 172, 170, 34, T.road[q], r.p);
-  for (const r of flat) put(`lawn-${r.kind}-${r.s}`, 206, 108, 103, 5, () => T.lawn(r.kind, r.s), r.p);
+  for (const q of ['kerb', 'track', 'dash', 'walk']) for (const r of flat) if ((q === 'walk') === !!r.zone) put(q, 340, 172, 170, 34, T.road[q], r.p);
+  for (const r of flat) put(`lawn-${r.kind}-${r.s}-${r.zone || ''}`, 206, 108, 103, 5, () => T.lawn(r.kind, r.s, r.zone), r.p);
   for (const f of d.map.flowers) { const p = at(f.x, f.y); if (p[0] > -9 && p[1] > -2 && p[0] < n.w + 9 && p[1] < n.h + 16) put(`bloom-${f.c}-${f.v}`, 16, 18, 8, 15, () => T.bloom(f.c, f.v), p); }
   world(Ground.areas);
   for (const f of d.map.forest) { const p = at(f.x, f.y); if (p[0] > -40 * z && p[1] > -4 && p[0] < n.w + 40 * z && p[1] < n.h + 80 * z) put(`tree-${f.tree}`, 74, 88, 30, 76, () => T.tree(f.tree), p); }
@@ -109,7 +121,7 @@ export function drawTown(ctx, v, d, t) {
   const { w, h, z, res } = v, tn = d.tone, hits = [], X = w / 2 - v.x * z, Y = h / 2 - v.y * z, at = (x, y) => [(x - y) * A * z + X, (x + y) * A / 2 * z + Y], T0 = performance.now();
   const S = (key, a, b, ox, oy, draw) => T.sprite(key, a, b, ox, oy, res, tn, draw), show = (c, [x, y], s = 1) => T.put(ctx, c, x, y, z * s), see = ([a, b], m = 100) => a > -m * z && a < w + m * z && b > -m * .4 * z && b < h + m * 2 * z;
   ground(ctx, v, d, tn);
-  const eye = `${v.x},${v.y},${z},${w},${h}`; if (v.eye !== eye || v.seen?.map !== d.map) { v.eye = eye; v.seen = { map: d.map, list: d.map.items.filter(o => see(at(o.x, o.y), o.dome ? 190 : 100)) }; }   // 鏡頭沒動，就不用重挑看得到的
+  const eye = `${v.x},${v.y},${z},${w},${h}`; if (v.eye !== eye || v.seen?.map !== d.map) { v.eye = eye; v.seen = { map: d.map, list: d.map.items.filter(o => see(at(o.x, o.y), o.wide || (o.dome ? 190 : 100))) }; }   // 鏡頭沒動，就不用重挑看得到的
 
   const live = []; for (let i = 0; i < Math.min(d.n || 0, 120); i++) live.push(stroll(i, t));
   if (d.me) live.push({ x: RING - .42, y: RING + .42, d: RING * 2, me: d.me });
@@ -117,11 +129,15 @@ export function drawTown(ctx, v, d, t) {
   if (d.boss) live.push({ x: RING + .42, y: RING - .42, d: RING * 2 + .01, boss: d.boss });
   if (ready()) (d.crew || []).slice(0, 12).forEach((id, i) => live.push(parade(id, i, t)));
   (d.pals || []).slice(0, 5).forEach((f, i) => { const [x, y] = [[-.95, .95], [.95, -.95], [-.85, -.85], [.82, .82], [0, 1]][i]; live.push({ x: RING + x, y: RING + y, d: RING * 2 + x + y, me: f, small: 1 }); });
-  const all = [...v.seen.list, ...live.filter(o => see(at(o.x, o.y)))].sort((a, b) => a.d - b.d), glow = [], held = d.carry;
+  if (!d.still) for (const o of traffic(t)) live.push(o);   // 路上的車、船和飛機
+  const all = [...v.seen.list, ...live.filter(o => see(at(o.x, o.y), o.wide || 100))].sort((a, b) => a.d - b.d), glow = [], held = d.carry;
   if (held?.to) aimAt(held.to);
   for (const o of all) {
     const p = at(o.x, o.y); if (held && held.id === (o.b?.k || o.k || o.mark || o.good)) continue;
-    if (o.tree != null) show(S(`tree-${o.tree}`, 74, 88, 30, 76, () => T.tree(o.tree)), p);
+    if (o.run) { const h = o.run(ctx, at, z, t, tn, res); if (h?.hub) hits.push(h); }
+    else if (o.prop) drawGood(ctx, o.prop, ...at(o.x - .5, o.y - .5), z, t, tn, res);
+    else if (o.mount != null) show(S(`mount-${o.mount}`, 250, 230, 125, 150, () => T.mount(o.mount)), at(o.i * PITCH, o.j * PITCH));
+    else if (o.tree != null) show(S(`tree-${o.tree}`, 74, 88, 30, 76, () => T.tree(o.tree)), p);
     else if (o.b) house(o, p);
     else if (o.mark) mark(o, p);
     else if (o.dome) dome(p);
@@ -141,8 +157,9 @@ export function drawTown(ctx, v, d, t) {
   }
   if (glow.length) { ctx.globalCompositeOperation = 'lighter'; for (const [[a, b], r, k] of glow) { const q = ctx.createRadialGradient(a, b, 1, a, b, r * z); q.addColorStop(0, `rgba(255,196,104,${k})`); q.addColorStop(1, 'rgba(255,160,70,0)'); ctx.fillStyle = q; ctx.fillRect(a - r * z, b - r * z, r * z * 2, r * z * 2); } ctx.globalCompositeOperation = 'source-over'; }
   if (d.sel && !d.moving) { ctx.fillStyle = 'rgba(24,17,51,.45)'; ctx.fillRect(0, 0, w, h); for (const o of all) if (o.b && (o.b.k === d.sel || d.twins?.has(o.b.k))) house(o, at(o.x, o.y)); }   // 選到一棟：其他變暗，能合成的一起亮
-  if (d.moving === 'site') { ctx.globalAlpha = .6 + .3 * Math.sin(t * 4); for (const [i, j] of plots(d.lift)) if (far(i, j) <= Math.max(8, d.map.R + 1)) frame(i * PITCH, j * PITCH, 2, '#FFFFFF'); ctx.globalAlpha = 1; } else if (d.moving) for (const [q, l] of d.map.lots.entries()) if (!d.map.used.has(q)) { ctx.globalAlpha = .75 + .25 * Math.sin(t * 4); show(S('next', 104, 56, 52, 4, T.nextLot), at(l.x, l.y)); ctx.globalAlpha = 1; }
+  if (d.moving === 'site') { ctx.globalAlpha = .6 + .3 * Math.sin(t * 4); for (const [i, j] of plots(d.lift)) if (see(at(i * PITCH + 1, j * PITCH + 1))) frame(i * PITCH, j * PITCH, 2, '#FFFFFF'); ctx.globalAlpha = 1; } else if (d.moving) for (const [q, l] of d.map.lots.entries()) if (!d.map.used.has(q)) { ctx.globalAlpha = .75 + .25 * Math.sin(t * 4); show(S('next', 104, 56, 52, 4, T.nextLot), at(l.x, l.y)); ctx.globalAlpha = 1; }
   for (const f of d.ghosts || []) { const k = ease((T0 - f.t0) / 420); if (k < 1) { const [a, b] = at(f.from.x, f.from.y), [x, y] = at(f.to.x, f.to.y); show(T.building(f.part, f.lv, res, tn), [a + (x - a) * k, b + (y - b) * k - Math.sin(k * Math.PI) * 60 * z], 1 - k * .5); } }
+  if (z < .42 && !d.moving && !held) for (const [id, [name, , , , , c, r]] of Object.entries(ZONES)) if (r != null) { const [a, b] = at(...spot(c, r)); if (!see([a, b])) continue; pill(ctx, a, b, name, 'rgba(90,40,117,.92)', '#FFFFFF', 13); const w = ctx.measureText(name).width / 2 + 12; hits.push({ zone: id, box: [a - w, b - 15, a + w, b + 15] }); }
   if (d.weather) Ground.sky(ctx, w, h, t, v.x * z, v.y * z);
   if (held) lifted();
   return hits;
@@ -207,6 +224,11 @@ export function drawTown(ctx, v, d, t) {
     hits.push({ boss: 1, box: [x - 30 * z, y - 82 * z, x + 30 * z, y + 6 * z] });
   }
 }
+// 鎮上的幾個大地方：[名字, 介紹, 看哪裡 c, r, 放大多少, 名牌浮在哪 c, r]。縮到很小的時候浮出名牌，點了飛過去；導覽圖和阿鐵帶路也用這一份
+const ZONES = {
+  zcampus: ['校園', '重訓室、練出來的房子、中大的地標', 1, 0, .4, -2, -11], dome: ['松鼠天文台', '圓頂和十二座星宮', 10, -13, .62, 10, -16.4], zcity: ['松果新城', '買到、抽到的大型建築', -25, 0, .36, -25, -18], zisle: ['台灣與離島', '各地的地標，照真的位置擺', 39, -2, .22, 40, -31],
+  zair: ['松果國際機場', '每分鐘都有飛機起降', -3, -25, .42, -3, -33], zrail: ['松果車站', '環島鐵路，區間車、自強號和蒸汽火車', 1, 35, .8, 1, 32.4], zhsr: ['高鐵松果站', '從山裡鑽出來，停一下再走', 1, 27, .7], zmrt: ['捷運環狀線', '繞校園一圈，四個站', -3, -15, .62],
+};
 // 地圖要的資料，一次整理好。rw 是 rewards(st)
 export const townOf = (st, rw) => ({ list: C.town(st), decos: C.decos(st), land: C.lands(st), marks: rw.marks, soon: rw.soon, at: sites(st), garden: garden(st), theme: st.theme });
 const hour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
@@ -241,12 +263,13 @@ export function House({ part, lv = 1, size = 76, dim }) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // away：有卡片蓋住地圖；side：電腦版右邊卡片的寬度，鏡頭要往左讓
 export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal, onSign, onStar, guest, film }) {
-  const [later, again] = useState(0), cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, trail: [], used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState('');
+  const [later, again] = useState(0), cv = useRef(), tip = useRef(), W = useRef({ x: HOME[0], y: HOME[1], z: HOME[2], w: 0, h: 0, ptr: new Map(), fx: {}, ghosts: [], hits: [], view: {}, trail: [], used: performance.now(), dirty: true }).current, now = useRef(), [sel, setSel] = useState(''), [moving, setMoving] = useState(null), [info, setInfo] = useState(false), [lost, setLost] = useState(false), [place, setPlace] = useState(''), [guide, setGuide] = useState(false);
   const { list, marks, decos } = data, homes = [...list, ...decos], sig = `${homes.map(b => `${b.k}${b.lv}@${b.at}`)}|${marks}|${data.soon}|${data.land}|${JSON.stringify(data.at)}|${data.garden.n}`, map = useMemo(() => layout(homes, data), [sig]), cur = list.find(b => b.k === sel), twins = cur ? C.twins(list, cur) : [], twin = twins.sort((a, b) => near(map.lots[a.at], map.lots[cur.at]) - near(map.lots[b.at], map.lots[cur.at]))[0];
   now.current = { data, map, sel: cur ? sel : '', moving: moving?.type, lift: moving?.id, away, side, list, twins: new Set(twins.map(b => b.k)) }; W.dirty = true;
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
   const look = b => { const l = map.lots[b.at], [x, y] = P(l.x + .5, l.y + .5); fly(x, y - 20, Math.max(HOME[2], W.z)); };
-  const visit = id => { const home = decos.find(b => b.deco === id); if (home) return look(home); const [i, j] = id === 'dome' ? DOME : data.at[id], [x, y] = P(i * PITCH + 1, j * PITCH + 1); fly(x, y - 40, id === 'dome' ? .62 : Math.max(1, Math.min(1.3, W.z))); };
+  const zone = id => { let [, , c, r, z] = ZONES[id]; if (id === 'zcity') { const l = map.roads.filter(b => inCity(b.i, b.j)), mid = f => l.reduce((s, b) => s + f(b), 0) / l.length; c = mid(b => b.i - b.j); r = mid(b => b.i + b.j); z = Math.max(z, .9 - l.length / 160); } fly(...P(...spot(c, r)), z * Math.min(1.3, Math.max(.8, W.w / 700))); };
+  const visit = id => { if (ZONES[id]) return zone(id); const home = decos.find(b => b.deco === id); if (home) return look(home); const [i, j] = data.at[id], [x, y] = P(i * PITCH + 1, j * PITCH + 1); fly(x, y - 40, Math.max(1, Math.min(1.3, W.z))); };
   useEffect(() => { W.dirty = true; W.used = performance.now(); }, [side, away]);
   useEffect(() => { if (data.visit && !away) { visit(data.visit.id); } }, [data.visit, away]);   // 從圖鑑按「去看看」
 
@@ -277,7 +300,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     const el = cv.current, ctx = el.getContext('2d', { alpha: false }); let raf, last = 0, quiet;
     const fit = () => { const D = Math.min(devicePixelRatio, 2); W.w = el.clientWidth; W.h = el.clientHeight; el.width = W.w * D; el.height = W.h * D; W.D = D; W.dirty = true; };
     const ro = new ResizeObserver(fit); ro.observe(el); fit(); document.fonts.ready.then(() => { T.forget('gym'); W.dirty = true; }); const stop = T.back(el, () => { W.view.bg = null; W.dirty = true; });
-    const clamp = () => { const R = (now.current.map.R + 1) * PITCH, m = a => Math.min(R + 1, Math.max(-R, a)), x = m((W.y / (A / 2) + W.x / A) / 2), y = m((W.y / (A / 2) - W.x / A) / 2); [W.x, W.y] = P(x, y); W.z = Math.min(1.9, Math.max(FAR, W.z)); };
+    const clamp = () => { W.x = Math.min(EDGE[1], Math.max(EDGE[0], W.x)); W.y = Math.min(EDGE[3], Math.max(EDGE[2], W.y)); W.z = Math.min(1.9, Math.max(FAR, W.z)); };
     const loop = ms => {
       raf = requestAnimationFrame(loop);
       const n = now.current, t = performance.now(); for (const k in W.fx) if (t - W.fx[k].t0 > 1300) delete W.fx[k]; W.ghosts = W.ghosts.filter(f => t - f.t0 < 420);
@@ -336,7 +359,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (away) return go('');
     const p = { x: q.x - (W.cx - W.w / 2), y: q.y };
     if (moving) { W.carry = { id: moving.id, type: moving.type, p: { x: q.x, y: q.y + 30 }, t0: 0 }; W.aim(); const { to } = W.carry; W.carry = null; if (!to) return say(moving.type === 'lot' ? '點一塊建地' : '點一塊亮框的地'); settle(moving.type, moving.id, to); setMoving(null); return setSel(''); }
-    const h = pick(p); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = h?.dome ? '松鼠天文台' : b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
+    const h = pick(p); if (h?.zone) return zone(h.zone); if (h?.hub) return say(SAY[h.hub]); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = h?.dome ? '松鼠天文台' : b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
     if (h.k) { setSel(h.k === sel ? '' : h.k); return h.k !== sel && look(list.find(b => b.k === h.k)); }
     setSel(''); if (!h.sign) sfx(h.pet ? (data.pet.who === 'me' ? 'squeak' : cry(data.pet.wear)) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.dome ? setPlace('dome') : h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
   };
@@ -352,11 +375,24 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   return html`<div class="map"><canvas ref=${cv} tabindex="0" role="application" aria-label=${`松鼠鎮，${list.length} 棟建築。${data.word ? `重訓室看板：${data.word}。` : ''}方向鍵移動，加減鍵縮放。`} ontap=${tap} onhold=${hold} onput=${drop}></canvas>
     ${cur && !moving && html`<div class="tip" ref=${tip}><div><b>${nameOf(cur.part)}</b><span>Lv.${cur.lv}</span></div><div class="row"><button onClick=${() => setInfo(true)}><${Icon} n="info" />看紀錄</button><button class=${twin ? 'hot' : ''} onClick=${join}><${Icon} n="merge" />合成</button><button onClick=${() => setMoving({ type: 'lot', id: sel, name: nameOf(cur.part) })}><${Icon} n="move" />搬家</button></div><small>長按可以直接拖</small></div>`}
     ${moving && html`<div class="hint">點一塊地，${moving.name}就搬過去<button class="link" onClick=${() => setMoving(null)}>取消</button></div>`}
-    ${lost && !moving && !away && html`<button class="back" onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}
+    ${!moving && !away && html`<div class="back"><button aria-label="小鎮導覽圖" onClick=${() => setGuide(true)}><${Icon} n="pin" size=${20} /></button>${lost && html`<button onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}</div>`}
+    ${guide && html`<${Guide} eye=${W} onGo=${(x, y, z) => { setGuide(false); typeof x === 'string' ? zone(x) : fly(x, y, z); }} onClose=${() => setGuide(false)} />`}
     ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onMove=${relocate} onStar=${() => { setPlace(''); onStar(); }} onClose=${() => setPlace('')} />`}
     ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : MUSCLES[cur.part] ? `這幾天練${MUSCLES[cur.part]}蓋的：` : homeAt(cur.part) ? `石破花開抽到的，一共 ${cur.n} 份：` : `${BOX[boxAt(cur.part)].name}轉到的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? homeAt(cur.part) ? `再抽到 ${STEPS[cur.lv] - cur.n} 份，就升到 Lv.${cur.lv + 1}。` : `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
       ${homeAt(cur.part) ? Object.entries(st.draw).filter(([k]) => SIDES[sideOf(k)]?.house === cur.part).map(([k, d]) => [ofKey(k), Object.values(d).filter(id => id === cur.part).length]).filter(([, n]) => n).map(([p, n]) => html`<p key=${p.key}>${p.y} 年 ${p.m + 1} 月　${n} 份</p>`) : [...cur.from].reverse().map(([d]) => boxAt(cur.part) ? html`<p key=${d}>第 ${+d.slice(8)} 輪　${rounds(boxAt(cur.part))[d.slice(8) - 1].name}</p>` : html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
       ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
+}
+
+// 小鎮導覽圖：整張地圖縮成一張，點圖上哪裡、或下面的名字，就飛過去
+const ATLAS = [460, 208, .0325, ...P(...spot(11.6, -1.6))];
+function Guide({ eye, onGo, onClose }) {
+  const [w, h, k, X, Y] = ATLAS, jump = e => { const b = e.currentTarget.getBoundingClientRect(); onGo(((e.clientX - b.left) / b.width - .5) * w / k + X, ((e.clientY - b.top) / b.height - .5) * h / k + Y, .5); };
+  return html`<${Sheet} title="小鎮導覽圖" onClose=${onClose}><div class="atlas" onClick=${jump}><${Art} w=${w} h=${h} every=${1e9} label="整個小鎮的地圖：中間校園，左邊松果新城，右邊台灣與離島，上面機場，下面車站" draw=${x => {
+    const th = T.theme(), at = (a, b) => { const [p, q] = P(a, b); return [w / 2 + (p - X) * k, h / 2 + (q - Y) * k]; }, line = (pts, c, n, close) => { x.strokeStyle = c; x.lineWidth = n; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...at(...p))); if (close) x.closePath(); x.stroke(); };
+    x.fillStyle = T.meadow('day'); x.fillRect(0, 0, w, h); x.save(); x.transform(k * A, k * A / 2, -k * A, k * A / 2, ...at(0, 0)); Ground.roads(x); for (const [i, j] of [...CAMPUS, ...BLOCKS.filter(b => !inside(...b))]) { x.fillStyle = inside(i, j) ? th.lot : { n: '#7FD3B4', m: '#8ED67E', s: '#DCDC74', e: '#7FDCC0', i: '#C6E39A' }[zoneOf(i, j)] || '#D9CFE8'; x.fillRect(i * PITCH, j * PITCH, 2, 2); } x.restore();
+    line(METRO, '#7A3B9A', 2.2, 1); line(HSR, '#F2762E', 2.2); x.strokeStyle = '#E2574C'; x.lineWidth = 2; x.strokeRect(w / 2 + (eye.x - X - eye.w / 2 / eye.z) * k, h / 2 + (eye.y - Y - eye.h / 2 / eye.z) * k, eye.w / eye.z * k, eye.h / eye.z * k);
+    for (const [name, , c, r, , a, b] of Object.values(ZONES)) if (b != null) pill(x, ...at(...spot(c, r)), name, 'rgba(90,40,117,.9)', '#FFFFFF', 11);
+  }} /></div><div class="spots">${Object.entries(ZONES).map(([id, [name, note]]) => html`<button key=${id} onClick=${() => onGo(id)}><b>${name}</b><small>${note}</small></button>`)}</div><p class="soft">紅框是現在看的地方。地圖上也可以用兩根手指縮小，點紫色的名牌直接過去。</p><//>`;
 }
 
 // 單獨一個地標：圖鑑、介紹用。還沒解鎖就是影子；放大看的時候，會動的就讓它動
