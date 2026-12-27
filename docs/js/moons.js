@@ -29,4 +29,7 @@ export const BLOOMS = [
   ['牡丹', 3, '牡丹夜宴', '燈一盞一盞點起來，花也是。', '圓滿、友誼', ['#9A1560', '#E0499A', '#FFD0E6', '#4F8A52', '#FFF0E6'], 'lamp'],
   ['聖誕紅', 21, '聖夜紅箋', '最後一個月，把想說的都說完。', '祝福、守護', ['#A01024', '#E5283C', '#FFD9D2', '#2F7A4A', '#FDF1EA'], 'candle'],
 ].map(([name, f, theme, say, word, c, air]) => ({ name, f, theme, say, word, c, air }));
+// 原色版的兩個人不屬於哪個月，放在 -1：跑十二個月的迴圈碰不到，用月份查表的地方不用另外寫
+STONES[-1] = { name: '曜石', cut: 'hex', theme: '原色', say: '第一顆石頭裂開的時候，他就站在裡面了。', c: ['#14121E', '#4A4668', '#9C98C4', '#E2E4F6', '#FFFFFF'], glow: '#C9CFFF', air: 'star' };
+BLOOMS[-1] = { name: '百花', f: 13, theme: '原色', say: '那年的第一朵花，是為了她開的。', word: '相遇', c: ['#D95A86', '#F6B4C6', '#FFEDF1', '#6FA457', '#FFF8F2'], air: 'petal' };
 export const two = m => String(m + 1).padStart(2, '0');   // 第 0 個月 → 01，所有代號都用它

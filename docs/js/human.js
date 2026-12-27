@@ -147,8 +147,8 @@ export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0,
   // 腿：男生黑長褲，女生小腿和白襪子
   const inv = p => { const q = spot(low, p), d = [q[0] - up[12], q[1] - up[13], q[2] - up[14]]; return [0, 1, 2].map(i => up[i * 4] * d[0] + up[i * 4 + 1] * d[1] + up[i * 4 + 2] * d[2]); };   // 腳在地上，換成身體的座標
   const legs = []; for (const k of [-1, 1]) {
-    const [fx, fy, fz, fp = 0] = P[k > 0 ? 'RF' : 'LF'] || FLAT, F0 = G(low, k * .23 + fx * .8, fy * 1.1, fz * 1.15, fp, k * 9), H = [k * .19, hy, 0], A = inv([k * .23 + fx * .8, fy * 1.1 + .24, fz * 1.15 - .02]), K = knee(H, A, .66 * z), pant = D.pant || '#2C2939'; legs.push([K, A]);
-    if (D.girl) parts.push(limb(up, H, .22, K, .135, pant, { skip: 1 }), limb(up, K, .125, A, .1, skin), limb(up, part(K, A, .66), .118, A, .112, D.sock || WHITE), ring(mul(up, at(...part(K, A, .66), 0, 0, 0)), [.112, .03, .112], D.lace || (D.sock ? '#7B3FC0' : '#E4E1F0')));
+    const [fx, fy, fz, fp = 0] = P[k > 0 ? 'RF' : 'LF'] || FLAT, F0 = G(low, k * .23 + fx * .8, fy * 1.1, fz * 1.15, fp, k * 9), H = [k * .19, hy, 0], A = inv([k * .23 + fx * .8, fy * 1.1 + .24, fz * 1.15 - .02]), K = knee(H, A, .66 * z), pant = D.pant || '#2C2939'; legs.push([K, A, H]);
+    if (D.girl) parts.push(limb(up, H, .22, K, .135, pant, { skip: 1 }), limb(up, K, .125, A, .1, D.calf || skin), limb(up, part(K, A, .66), .118, A, .112, D.sock || WHITE), ring(mul(up, at(...part(K, A, .66), 0, 0, 0)), [.112, .03, .112], D.lace || (D.sock ? '#7B3FC0' : '#E4E1F0')));
     else parts.push(limb(up, H, .23, K, .17, pant, { skip: 1 }), limb(up, K, .165, part(K, A, .88), .15, pant), ring(mul(up, at(...part(K, A, .86), 0, 0, 0)), [.13, .035, .13], '#1F1C2A'), limb(up, part(K, A, .9), .11, A, .11, WHITE));
     parts.push(...(D.kicks || SHOE[D.shoe])(F0, k)); feet.push({ m: G(F0, 0, 0, .1), w: .2, l: .33, r: .2 });
   }
@@ -158,7 +158,7 @@ export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0,
   // 下襬在 a 方向（0 是正面）的那一點：風再大，吹不到的那一面也是貼在腿上，不會從腿中間穿過去。膝蓋往前頂的時候，布跟著被頂出去
   const skirt = (a, y0, w) => { const d = unit([Math.sin(a), 0, Math.cos(a) * .74]), lee = Math.max(0, d[0] * Math.sign(blow)) * Math.abs(blow), R = rb * .9 * (1 + .05 * Math.abs(blow) * Math.sin(a * 3 - t * W * 2)), q = [B0[0] + Math.sin(a) * R, B0[1] + lee * .16, B0[2] + Math.cos(a) * R * .74], from = [Math.sin(a) * w, Math.cos(a) * w * .74], far = p => p[0] * d[0] + p[2] * d[2] + thick; let push = 0;
     for (const [K, A] of legs) { const u = Math.min(1, Math.max(0, (K[1] - hem) / Math.max(.01, K[1] - A[1]))); push = Math.max(push, far(part(K, A, u)) - dots(q, d)); const v = (y0 - K[1]) / (y0 - q[1]); if (v > .2 && v < 1) push = Math.max(push, (far(K) - (from[0] + (q[0] - from[0]) * v) * d[0] - (from[1] + (q[2] - from[1]) * v) * d[2]) / v); } return add(q, d, Math.min(push, .7)); };
-  if (D.suit) parts.push(...D.suit({ D, up, base, sy, hy, wd, z, t, wind, seat, hold }).map(q => ({ ...q, ...gown }))); else {   // 石曜辰、花令月穿自己的衣服，寫在 muse.js
+  if (D.suit) parts.push(...D.suit({ D, up, base, sy, hy, wd, z, t, wind, seat, hold, legs }).map(q => ({ ...q, ...gown }))); else {   // 石曜辰、花令月穿自己的衣服，寫在 muse.js
   parts.push(limb(up, [0, sy - .15, 0], wd * 1.02, [0, hy + .1, 0], wd * 1.0, GOWN[0], { S: SZ, pic: art, box: [0, (sy + .28 + hem) / 2 - .02, wd * 2.7, sy + .3 - hem], ...gown }), limb(up, [0, hy + .3, 0], wd * .98, B0, rb * .92, GOWN[1], { S: SZ, clip: [0, -1, 0, -hem], ...gown }));
   // 百褶：一條一條從胸口垂到下襬，越往下越寬，下襬才有波浪
   for (let i = 0; i < N; i++) { const a = (i + .5) / N * TAU, s = Math.sin(a), c = Math.cos(a), y0 = c > .6 ? top - .24 : top; parts.push(limb(up, [s * wd * .9, y0, c * wd * .9 * .74], .085, skirt(a, y0, wd * .9), rb * .27, GOWN[i % 2], { clip: [0, -1, 0, -(hem + (i % 2) * .02)], ...gown })); }

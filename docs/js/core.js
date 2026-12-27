@@ -1,6 +1,6 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
 import { SEAT } from './campus.js';
-import { CAP, copies, homeAt, levelOf, SIDES, sideOf, tries } from './duet.js';
+import { CAP, copies, homeAt, levelOf, primeOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
 import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
 import { BOX, boxAt, pieces, PIECES, tokens } from './union.js';
@@ -362,6 +362,7 @@ const helper = st => (st.lead ? {} : { ...st.wear.pet });
 export function settle(st) {
   st.sessions.sort((a, b) => a.start - b.start); st.wear.ai ||= helper(st);
   st.coined ||= { union: tokens(st).paid, ...Object.fromEntries(Object.keys(st.draw).filter(sideOf).map(k => [k, tries(st, k).paid])) };   // 改價錢以前付錢抽了幾次，只記這一次，那幾次照舊價算
+  st.prime ||= primeOf(st);   // 石破花開改規則那一次補送的原色版，也只看這一次
   const t = st.town; t.spot ||= {}; if (!t.star) { for (const id of Object.keys(SEAT)) delete t.spot[id]; t.star = 1; }   // 天文台蓋好那一次，把已經有的星宮都搬過去；之後自己搬走的不動
   const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
@@ -910,6 +911,7 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
   for (const [k, v] of Object.entries(d.swap || {})) if (/^\d{12,14}$/.test(k) && n(v, 1, 1e5)) st.swap[k] = Math.round(v);
   if (isMap(d.coined)) st.coined = Object.fromEntries(Object.entries(d.coined).filter(([k, v]) => (k === 'union' || sideOf(k)) && n(v, 0, 1e4) != null).map(([k, v]) => [k, Math.round(v)]));
+  if (Array.isArray(d.prime)) st.prime = Object.values(SIDES).flatMap(s => s.hide).filter(id => d.prime.includes(id));
   for (const [k, v] of Object.entries(d.world || {})) if (DAYS_.test(k) && n(v, 0, 3) != null) st.world[k] = Math.round(v);
   st.unseen = !!d.unseen;
   st.sessions = d.sessions.map(session).filter(x => x.start && x.sets.length);
@@ -932,7 +934,7 @@ export function portable(st) {
 export const canon = x => JSON.stringify(x, (k, v) => (isMap(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));   // 欄位順序固定，內容一樣就會是同一段文字
 // 雲端那份放回這台。正在練的那次在雲端是一筆普通紀錄，要放回「訓練中」，不然會算兩次
 export function land(st, far) {
-  const o = { ...far, coined: merge3(0, st.coined, far.coined, 'coined') }; for (const k of LOCAL) if (k in st) o[k] = st[k];
+  const o = { ...far, coined: merge3(0, st.coined, far.coined, 'coined'), draw: merge3(0, st.draw, far.draw, 'draw'), prime: merge3(0, st.prime, far.prime, 'prime') }; for (const k of LOCAL) if (k in st) o[k] = st[k];
   const mine = st.active && far.sessions.find(s => s.start === st.active.start);
   return mine ? { ...o, active: { ...st.active, sets: mine.sets }, sessions: far.sessions.filter(s => s !== mine) } : o;
 }
@@ -940,6 +942,8 @@ const KEYS = { sessions: 'start', inbody: 'date', tpl: 'id', custom: 'id' }, isM
 // o 是上次同步時的樣子，a 是這台，b 是雲端。只有一邊改過就用改過的；兩邊都改過，清單合併、其他以這台為準
 export function merge3(o, a, b, key) {
   if (key === 'coined' && (a || b)) return Object.fromEntries(Object.keys({ ...a, ...b }).map(k => [k, Math.max(a?.[k] || 0, b?.[k] || 0)]));   // 只會越記越多；還沒更新的那台會把這格弄丟，要留住
+  if (key === 'draw' && a && b) return Object.fromEntries(Object.keys({ ...b, ...a }).map(k => [k, { ...b[k], ...a[k] }]));   // 抽過的不會變少；還沒更新的那台認不得 101 抽以後的，不能聽它的
+  if (key === 'prime' && (a || b)) return [...new Set([...a || [], ...b || []])];
   if (key === 'play' && a && b) { const base = o && Object.keys(o).length, out = {}; for (const k of Object.keys({ ...a, ...b })) out[k] = base ? Math.max(0, (a[k] || 0) + (b[k] || 0) - (o[k] || 0)) : Math.max(a[k] || 0, b[k] || 0); return out; }   // 兩台各玩了一段，加起來；沒有共同的起點就取多的，不重複算
   if (json(a) === json(b) || json(b) === json(o)) return a;
   if (json(a) === json(o)) return b;

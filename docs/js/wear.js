@@ -147,7 +147,7 @@ export const outfit = (who, wear = {}) => {
   w.pose = `p${poseId(String(w.pose || '').split('.')[0].slice(1), kindOf(who, w))}.0`;   // 沒選，或這隻狗不會這個姿勢，就用牠自己的
   return w;
 };
-export const beats = d => { const w = outfit(d.who, d.wear); return POSES[poseId(d.pose || w.pose.slice(1, -2), kindOf(d.who, w))].long || 1; };   // 這個姿勢一圈是平常的幾倍長
+export const beats = d => { if (d.move) return d.move.long || 1; const w = outfit(d.who, d.wear); return POSES[poseId(d.pose || w.pose.slice(1, -2), kindOf(d.who, w))].long || 1; };   // 這個姿勢一圈是平常的幾倍長
 export const breed = wear => String(wear?.dog || 'iron').split('.')[0];
 export const kindOf = (who, wear) => (who === 'me' ? 'me' : DOGS[breed(wear)] ? breed(wear) : 'iron');
 export const cry = wear => DOGS[breed(wear)]?.voice || 'bark';   // 牠怎麼叫，聲音在 sound.js
@@ -157,9 +157,9 @@ export function dress(f, wear) {
   const on = Object.values(wear).map(v => String(v).split('.')).filter(([id]) => ITEMS[id]), hide = [...on.map(([id]) => ITEMS[id].hides), wear.neck && 'collar', wear.top && 'strap', wear.hat && 'bow', wear.hand && 'prop'].filter(Boolean);   // 穿了別的，就先收起自己的項圈、胸背帶、蝴蝶結和手上的東西
   return [...f.parts.filter(p => !hide.some(h => p[h])), ...on.flatMap(([id, c]) => ITEMS[id].make(ITEMS[id].slot === 'face' && f.A.look ? { ...f, A: { ...f.A, head: f.A.look } } : f, ITEMS[id].colors[c] || ITEMS[id].colors[0]))];
 }
-// 整隻：穿搭、毛色、姿勢都算好。d：{ who: 'me' 或 'pet', g 肌肉量, wear }；act 0 到 1 是姿勢做多少；pose 指定別的姿勢；face 只畫頭；grip：手上另外拿東西（佈景用）
+// 整隻：穿搭、毛色、姿勢都算好。d：{ who: 'me' 或 'pet', g 肌肉量, wear, move: 動畫裡才有的姿勢 { f, long } }；act 0 到 1 是姿勢做多少；pose 指定別的姿勢；face 只畫頭；grip：手上另外拿東西（佈景用）
 export function model(d, { t = 0, act = 1, pose, face, grip, ...o } = {}) {
-  const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), act1 = POSES[poseId(pose || wear.pose.slice(1, -2), kind)], T = LOOP * (act1.long || 1), p = ((t % T) + T) % T / T; if (grip) delete wear.hand;
+  const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), act1 = d.move || POSES[poseId(pose || wear.pose.slice(1, -2), kind)], T = LOOP * (act1.long || 1), p = ((t % T) + T) % T / T; if (grip) delete wear.hand;
   const P = fade(act1.f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
   return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side, back: P.back, front: P.front };   // back、front：背後和前面的光，用平面畫，單位跟身體一樣
 }

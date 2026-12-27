@@ -653,8 +653,9 @@ function cast(kind, x, { st, rw, p, look, foe }) {
   if (kind === 'world') return { ...base, foe: FOE[x.id || C.worldBoss(C.ymd(C.monday(Date.now()))).id], n: x.n || 1 };
   if (kind === 'print') { const a = ARTS.find(a => a.id === x.id) || ARTS[0]; return { ...base, id: a.id, name: a.name, text: a.text }; }
   if (kind === 'veil') return { ...base, id: x.id, name: goodsOf(x.id)?.name || '？？？' };
+  if (kind === 'gem5' || kind === 'bud5') { const title = titleOf(kind === 'gem5' ? 'xst00' : 'xfl00'); return { ...base, title, name: title.name, sub: kind === 'gem5' ? '曜石星廊・十二個月，全部歸位' : '浮花秘境・十二個月，每一朵都留著', gems: x.gems }; }
   if (kind === 'gem3' || kind === 'bud3') { const on = kind === 'gem3', now = nowPool(on ? 'onyx' : 'petal'), title = titleOf(x.id || wholeId(now.side, x.m ?? now.m)); return { ...base, m: title.m, title, name: title.name, sub: `${title.m + 1} 月・${poolAt(now.side, now.y, title.m).theme}，十八樣全部收齊`, gems: x.gems }; }
-  if (/^(gem|bud)\d$/.test(kind)) { const now = nowPool(kind[0] === 'g' ? 'onyx' : 'petal'), p = poolAt(now.side, now.y, x.m ?? now.m), pose = x.id === p.hide[1], full = kind[3] === '2' && x.id && !p.hide.includes(x.id); return { ...base, m: p.m, name: pose ? p.pose : p.hero, sub: full ? '已經收齊，這次換成鑽石' : pose ? `專屬姿勢・${p.list[p.m].name}` : `${'一 二 三 四 五 六 七 八 九 十 十一 十二'.split(' ')[p.m]}月・${p.theme}` }; }
+  if (/^(gem|bud)\d$/.test(kind)) { const now = nowPool(kind[0] === 'g' ? 'onyx' : 'petal'), p = poolAt(now.side, now.y, x.m ?? now.m), odd = kind[3] === '4', set = odd ? p.odd : p.hide, pose = x.id === set[1], full = /[24]/.test(kind[3]) && x.id && !set.includes(x.id), mon = `${'一 二 三 四 五 六 七 八 九 十 十一 十二'.split(' ')[p.m]}月`; return { ...base, m: p.m, name: pose ? (odd ? goodsOf(set[1]).name : p.pose) : p.hero, sub: full ? '已經收齊，這次換成鑽石' : pose ? (odd ? `${p.hero}・${mon}的專屬姿勢` : `${p.hero}的專屬姿勢`) : odd ? `${mon}・${p.theme}` : '原色版・十二個月都是從這裡開始的' }; }
   const title = titleOf(x.id || st.title) || TITLES[0]; return { ...base, title, rank: RANK[title.rank] };
 }
 // 畫面上的角色。me 代表你；ai 是助理；pet 站在你旁邊，平常就是助理，兩個選同一隻的時候換另一隻來，才不會變成雙胞胎
@@ -702,7 +703,7 @@ function App() {
   useEffect(() => { if (!st || tab || reel || pop || done || guest || st.active || flag('gym-daily') === today) return; const t = setTimeout(() => { flag('gym-daily', today); setPop('today'); }, 900); return () => clearTimeout(t); }, [!!st, today, tab, !!reel, pop, !!done, !!guest, !!st?.active]);
   // 升級、拿到稱號。一次跳超過三級是換手機、匯入備份，不演
   const lv = useRef(), named = useRef(); useEffect(() => { const was = lv.current; lv.current = p?.level; if (was && p.level > was && p.level < was + 4) soon(() => play('level', { from: was, to: p.level }), 1200); }, [p?.level]);
-  useEffect(() => { const now = rw?.titles.filter(t => t.got && (t.m == null || t.rank === 6)).map(t => t.id), was = named.current, got = was && now?.filter(id => !was.includes(id)); named.current = now; if (got?.length === 1) { const t = titleOf(got[0]); soon(() => (t.rank === 6 ? play(t.id[1] === 's' ? 'gem3' : 'bud3', { id: t.id, gems: t.gem }) : play('title', { id: t.id })), 1600); } }, [rw]);   // 收齊一個月的，演專屬的進場
+  useEffect(() => { const now = rw?.titles.filter(t => t.got && (t.m == null || t.rank > 5)).map(t => t.id), was = named.current, got = was && now?.filter(id => !was.includes(id)); named.current = now; if (got?.length === 1) { const t = titleOf(got[0]); soon(() => (t.rank > 5 ? play((t.id[1] === 's' ? 'gem' : 'bud') + (t.rank - 3 + (t.rank > 6)), { id: t.id, gems: t.gem }) : play('title', { id: t.id })), 1600); } }, [rw]);   // 收齊一個月的，演專屬的進場
   // 滿分週、練滿幾天、連續登入、走完一個區域……什麼時候演哪一段，都寫在 cues.js
   const before = useRef(); useEffect(() => { const was = before.current, now = before.current = rw && snap(st, rw); if (was && now) for (const [kind, data, ms] of cues(was, now)) soon(() => play(kind, data), ms); }, [rw]);
   // 隔兩個星期以上才回來，每台裝置一次。有跟帳號同步的，等對過別台的紀錄再說，才不會手機天天在用、電腦卻說好久不見

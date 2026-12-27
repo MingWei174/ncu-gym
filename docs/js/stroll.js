@@ -11,7 +11,7 @@ import { gem } from './facet.js';
 import { BLOOMS, STONES, two } from './moons.js';
 import { kitty, puppy } from './muse.js';
 import { POSES } from './poses.js';
-import { darkbolt } from './rites.js';
+import { darkbolt } from './strokes.js';
 import { breed } from './wear.js';
 
 const { sin, cos, PI, min, max, floor, abs, hypot, sqrt } = Math, ease = k => k * k * (3 - 2 * k), hill = k => (k <= 0 || k >= 1 ? 0 : sin(k * PI)), wash = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), rgb = c => `rgb(${c.map(v => max(0, min(255, v)) | 0)})`, num = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), tint = (a, b, k) => rgb(wash(num(a), num(b), k));
@@ -88,7 +88,7 @@ const glare = (x, W, H, u, k, mm, s) => { if (k <= 0 || k >= 1) return; const w 
     x.strokeStyle = '#FFFFFF'; x.lineWidth = 5 * u; x.stroke(); x.strokeStyle = s.glow; x.lineWidth = 2 * u; x.stroke(); x.restore(); }
   if (open && !gone) starry(x, W / 2 - Z * .152, Y - Z * .026, 84 * u * hill(seg(k, .34, .78)), '#FFE27A', 1); };
 function gem2(x, W, H, t, { me, m, id, name, sub }) {
-  const u = unit(W, H), s = STONES[m], X = W / 2, mm = two(m);
+  const u = unit(W, H), s = STONES[t < 5.55 ? m : -1], X = W / 2, mm = '00';   // 路是這個月的；從光裡面走出來的，永遠是原色版的他
   if (t < 5.55) {
     const go = t < 1.72 ? t * 1.02 : 1.755, look = ease(seg(t, 3.35, 4.0)), out1 = 1 - seg(t, 1.95, 2.45), c = gait(go, me, { pitch: .02 + .62 * look, y: -.1 * look }), jolt = (t > 1.78 && t < 3.3 ? .5 + .8 * hill(seg(t, 1.78, 2.1)) : t > 3.35 ? .5 + seg(t, 4.6, 5.55) * 2.6 : 0) * 5 * u, beat = t > 2.4 && t < 3.4 ? hill(((t - 2.4) * 2.1) % 1) : 0;
     x.save(); x.translate(sin(t * 91) * jolt, cos(t * 77) * jolt); cave(x, W, H, c, m, t < 1.78 ? t : 1.78 + (t - 1.78) * .3, { fire: out1, warm: max(.06, out1), rock: .3 * out1 + .16 + beat * .5 + .4 * look, lamp: 1 - look }); if (t < 3.6) lying(x, W, H, c, m, t, t > 2.3 ? beat + .01 : 0); if (t < 1.85) kick(x, W, H, u, min(.42, seg(t, 1.52, 2.02)));
@@ -107,7 +107,7 @@ function gem2(x, W, H, t, { me, m, id, name, sub }) {
   const one = S / 6.3, layer = f => { x.save(); x.translate(X, Y); x.scale(one, one); f?.(x, clock); x.restore(); }, clear = seg(q, .55, 1.25); layer(pose.back); x.save(); if (clear < 1) x.filter = `brightness(${clear})`; cel(x, `chen-${mm}`, X, Y, S, clock, (p, a, b, h, v) => drawDoll(p, { who: 'pet', wear: { dog: `chen${mm}.0` }, pose: `king${mm}` }, a, b, h, { t: v, turn: -8, toon: .02, plain: 1 })); x.restore(); layer(pose.front);
   if (clear < 1) { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, d = (.12 + .5 * out(q)) * W * (.5 + .6 * rnd(i)); glow(x, X + cos(a) * d, H * .62 + sin(a) * d * .7 - q * 40 * u, W * .3, i % 3 ? '#1C1430' : '#5A4F78', .8 * (1 - clear)); } }
   x.restore(); glare(x, W, H, u, seg(q, .42, 1.46), mm, s); flash(x, W, H, hill(seg(q, 1.36, 1.6)) * .8); if (q < .3 && floor(q * 16) % 2) { x.save(); x.globalCompositeOperation = 'difference'; x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H); x.restore(); }   // 劈下來那兩下整個畫面黑白相反
-  const w = q - 1.45; if (w > 0) { const z = fit(x, name, W * .92, 78 * u); words(x, name, X, H * .12, z, s.c[4], w, -.04); if (w > .35) label(x, sub, X, H * .12 + z * .86, fit(x, sub, W * .8, 21 * u), '#FFFFFF', s.c[1]); if (w > .6) label(x, STONES[m].say, X, H * .93, fit(x, STONES[m].say, W * .9, 18 * u), '#FFFFFF', 'rgba(8,4,18,.7)'); } flash(x, W, H, 1 - q * 5);
+  const w = q - 1.45; if (w > 0) { const z = fit(x, name, W * .92, 78 * u); words(x, name, X, H * .12, z, s.c[4], w, -.04); if (w > .35) label(x, sub, X, H * .12 + z * .86, fit(x, sub, W * .8, 21 * u), '#FFFFFF', s.c[1]); if (w > .6) label(x, s.say, X, H * .93, fit(x, s.say, W * .9, 18 * u), '#FFFFFF', 'rgba(8,4,18,.7)'); } flash(x, W, H, 1 - q * 5);
 }
 
 // ==================== 浮花秘境 ====================
@@ -166,8 +166,8 @@ const cuddle = (x, W, H, u, p, mm, f, q) => { const k = seg(p, 0, 1.38); if (k >
   for (let i = 0; i < 11; i++) { const e = seg(p, .1 + i * .07, .75 + i * .07); if (!e || e >= 1) continue; const s = i % 2 ? 1 : -1; x.fillStyle = i % 3 ? '#FF7FA6' : '#FFFFFF'; x.globalAlpha = 1 - e; x.beginPath(); love(x, X + s * (W * .3 + rnd(i) * W * .16) + sin(e * 6 + i) * 8 * u, H * (.52 - .34 * out(e)) - rnd(i + 4) * 40 * u, (12 + 10 * rnd(i + 2)) * u); x.fill(); } x.globalAlpha = 1;
   // 上下各用一整排花鑲邊，順便蓋住頭像圖裁掉的地方
   for (const [Y0, d] of [[Y - Z * .455, -1], [Y + Z * .53, 1]]) { x.fillStyle = tint(q[2], '#FFFFFF', .45); x.fillRect(0, d < 0 ? 0 : Y0, W, d < 0 ? max(0, Y0) : H); for (let r = 4; r >= 0; r--) { const y = Y0 + d * r * 46 * u; if (y > -50 * u && y < H + 50 * u) for (let i = 0, n = Math.ceil(W / ((r ? 92 : 50) * u)) + 1; i < n; i++) posy(x, f, (i + (r % 2) / 2) * W / (n - 1), y + 14 * u * (rnd(i + r * 7) - .5), (r ? 16 + 14 * rnd(i + r * 3) : 30 + 14 * rnd(i + d)) * u, p * .6 + i, 1, i + r); } } x.restore(); if (hole) { x.strokeStyle = '#FFFFFF'; x.lineWidth = 9 * u; x.beginPath(); love(x, X, Y, hole); x.stroke(); } };
-function bud2(x, W, H, t, { me, m, name, sub }) {
-  const u = unit(W, H), { f, c: q } = BLOOMS[m], X = W / 2, mm = two(m);
+function bud2(x, W, H, t, { me, m: m0, name, sub }) {
+  const m = t < 5.5 ? m0 : -1, u = unit(W, H), { f, c: q } = BLOOMS[m], X = W / 2, mm = '00';   // 路是這個月的；花海中央的，永遠是原色版的她
   if (t < 5.5) {
     const up = ease(seg(t, 3.7, 4.5)), stop = t < 1.72 ? t * .95 : 1.634, c = amble(stop, me, { pitch: -.06 * ease(seg(t, 2.1, 2.6)) * (1 - up) + 1.02 * up, y: -.3 * ease(seg(t, 2.1, 2.6)) * (1 - up) }), rain = seg(t, 4.0, 5.2); lane(x, W, H, c, m, t, { gust: .2 + rain * .6, gold: .2 + up * .8, near: 1 });
     // 草叢沙沙沙，然後蹦出來，停在前面搖尾巴，再一起抬頭看
@@ -192,3 +192,4 @@ export const WAY_REELS = {
   gem0: { name: '礦洞裡的碎石', long: 3.6, buzz: [[1.78, 60], [2.12, 20], [2.38, 20], [3.12, [40, 40, 60]]], draw: gem0 }, gem1: { name: '岩壁裂開了', long: 5.75, buzz: [[1.7, [30, 60, 30, 60, 30]], [2.8, [60, 40, 60, 40, 60]], [4.35, [40, 40, 180]]], draw: gem1 }, gem2: { name: '玄雷降臨', long: 9.9, buzz: [[1.78, [80, 60, 80]], [2.45, [60, 380, 60]], [5.45, [60, 30, 400]], [6.9, [80, 60, 80]]], draw: gem2 },
   bud0: { name: '落在腳邊的花', long: 3.6, buzz: [[2.68, 40], [3.1, [20, 40, 20]]], draw: bud0 }, bud1: { name: '花藤拱門', long: 5.75, buzz: [[2.6, 20], [4.5, [30, 40, 120]]], draw: bud1 }, bud2: { name: '花海中央', long: 10, buzz: [[1.6, [20, 40, 20, 40, 20]], [2.55, [40, 60, 40]], [4.3, [20, 60, 20, 60, 20]], [8.2, [40, 50, 160]]], draw: bud2 },
 };
+export { amble, bend, cave, fist, gait, lane, lens, lying, palm, poly, shards, tint };   // zenith.js 的兩段也從同一條路走進去

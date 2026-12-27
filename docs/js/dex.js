@@ -3,6 +3,7 @@ import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { Foe, won, worldly } from './arena.js';
 import { ARTS, Card } from './arts.js';
 import * as C from './core.js';
+import { DOGS } from './cast.js';
 import { crewStill } from './crew.js';
 import { FOE, FOES, GIANTS, HALL, MUSCLES, WORLDS } from './data.js';
 import { isLand } from './decor.js';
@@ -16,7 +17,7 @@ import { EVENTS, mine, veiled } from './prize.js';
 import { BOX, boxAt } from './union.js';
 import { homeAt, SIDES, STEPS } from './duet.js';
 import { LORE } from './gifts.js';
-import { face, facing, inRegion, MARKS, owns, REGIONS, roleOf } from './rewards.js';
+import { face, facing, inRegion, lacks, MARKS, owns, REGIONS, roleOf } from './rewards.js';
 import { SIGNS } from './signs.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
@@ -104,10 +105,10 @@ export const DexCap = ({ st, look, rw }) => html`<${Art} w=${460} h=${150} every
   T.put(x, still({ ...look.me, pose: 'wave' }, { h: 142, t }), 205, h - 7);
 }} />`;
 function Person({ st, up, say, g, id, onClose, go, setFit }) {
-  const [, name, note, says] = WHO.find(w => w[0] === id), me = id === 'me', who = me ? 'me' : 'pet', all = Object.values(POSES).filter(p => fits(p.id, me ? 'me' : id)).sort((a, b) => (a.who === 'pet') - (b.who === 'pet')), mine = all.filter(p => owns(st, `p${p.id}`)), role = facing(st) === id ? 'me' : facing(st, 'ai') === id ? 'ai' : '', base = role ? roleOf(st, role).wear : me ? st.wear.me : { dog: `${id}.0` }, now = role && outfit(who, base).pose, [pose, setPose] = useState(''), be = (r, t) => { up(s => face(s, id, r)); sfx('wear'); onClose(); say(t); };
+  const [, name, note, says] = WHO.find(w => w[0] === id), me = id === 'me', who = me ? 'me' : 'pet', all = Object.values(POSES).filter(p => fits(p.id, me ? 'me' : id)).sort((a, b) => (a.who === 'pet') - (b.who === 'pet')), mine = all.filter(p => owns(st, `p${p.id}`)), role = facing(st) === id ? 'me' : facing(st, 'ai') === id ? 'ai' : '', need = lacks(st, id), base = role ? roleOf(st, role).wear : me ? st.wear.me : { dog: `${id}.0` }, now = role && outfit(who, base).pose, [pose, setPose] = useState(''), be = (r, t) => { up(s => face(s, id, r)); sfx('wear'); onClose(); say(t); };
   return html`<${Sheet} title=${name} onClose=${onClose}><div class="sky"><${Stage} dolls=${[{ who, g, wear: base, ...(pose && { pose }) }]} h=${250} label=${name} /></div><p>${note}</p><${Quote} who=${name}>${says}<//>
     <h3>姿勢 <small class="num">${mine.length}/${all.length}</small></h3><div class="rack">${all.map(p => { const has = owns(st, `p${p.id}`); return html`<button key=${p.id} class=${pose === p.id ? 'on' : ''} onClick=${() => setPose(pose === p.id ? '' : p.id)}><${Doll} d=${{ who, g, wear: me ? { coat: st.wear.me.coat } : { dog: `${id}.0` }, pose: p.id }} size=${88} t=${1.1} /><b>${p.name}</b><small>${p.limit && !has ? html`<${Limit} id=${p.limit} />` : now === `p${p.id}.0` ? '現在用這個' : has ? '學會了' : !me && p.who !== 'pet' ? '專屬' : '還沒學'}</small></button>`; })}</div>
-    <div class="row wrap">${facing(st) !== id && html`<button class="btn" onClick=${() => be('me', `現在代表你的是${name}`)}>讓${me ? name : '牠'}代表我</button>`}${facing(st, 'ai') !== id && html`<button class="btn alt" onClick=${() => be('ai', `現在的 AI 助理是${name}`)}>當我的 AI 助理</button>`}${role && html`<button class="btn alt" onClick=${() => { setFit({ who: role, slot: 'pose', on: '' }); onClose(); go('shop'); }}>去換姿勢</button>`}</div><//>`;
+    ${need && html`<p><b>還換不上。</b>要先在石破花開抽到原色版的${DOGS[need].name.split('・')[0]}（隱藏賞）。</p>`}<div class="row wrap">${!need && facing(st) !== id && html`<button class="btn" onClick=${() => be('me', `現在代表你的是${name}`)}>讓${me ? name : '牠'}代表我</button>`}${!need && facing(st, 'ai') !== id && html`<button class="btn alt" onClick=${() => be('ai', `現在的 AI 助理是${name}`)}>當我的 AI 助理</button>`}${role && html`<button class="btn alt" onClick=${() => { setFit({ who: role, slot: 'pose', on: '' }); onClose(); go('shop'); }}>去換姿勢</button>`}</div><//>`;
 }
 // 插圖換成 PNG 再分享：有些聊天 App 收不了 WebP
 async function send(a, say) {
@@ -116,7 +117,7 @@ async function send(a, say) {
 // 有聲動畫：[哪一段, 名字, 什麼時候會播, 海報用第幾秒]
 const SHOWS = [['recap', '我的回顧', '「成就」的「回顧」，按播放', 9.6], ['intro', '開場', '第一次打開 App，或點鎮口的招牌', 4.95], ['foe', '魔王登場', '每一隻新魔王第一次見面，隊伍魔王和世界魔王也有', 3.4], ['win', '打倒魔王', '每打倒一隻魔王，不管是哪一隻', 4.4], ['best', '新紀錄', '結束訓練時，有任何一個動作破紀錄', 3.6], ['level', '升級', '每升一級，從 Lv.1 開始都有', 3.6], ['mate', '新夥伴', '每來一個新角色，買的、抽到的都算', 3.4], ['build', '蓋好了', '每解鎖一座地標、多一座大型建築', 3.2], ['pull', '拔出來', '每拔出一隻新的小隊成員', 2.6], ['title', '頒稱號', '每拿到一個稱號', 3], ['union', '特別獎登場', '學生會扭蛋轉到三個特別獎的時候', 5.6], ['stamp', '集滿一輪', '扭蛋一輪的五個大獎都拿到，蓋一個章', 2.4], ['gates', '畢聯會扭蛋開張', '學生會扭蛋的十二輪全部集滿', 4.6], ['gradu', '畢聯會特別獎', '畢聯會扭蛋轉到四個特別獎的時候', 6.2], ['adieu', '畢業典禮', '畢聯會扭蛋的十二輪全部集滿，只有一次', 11.4], ['week', '滿分週', '三個週任務全部完成的那一刻', 3.4], ['days', '練滿幾天', '練滿 10、30、50、75、100 天……最多到 1,000 天', 3.4], ['hush', '隱藏成就', '每解開一個有提示的隱藏成就', 3], ['home', '房子升級', '第一次合成出更高的等級，從 Lv.3 開始', 3.8],
   ['daily', '連續登入', '連續登入 7、14、30、60、100、200、365 天', 4.2], ['again', '好久不見', '隔了兩個星期以上才回來', 5], ['march', '小隊大遊行', '小隊有 10、25、50、100、150、200 隻的時候', 4], ['tour', '走完一個區域', '一個區域的地標全部解鎖', 5.6], ['stars', '星座集滿', '一個星座的八件限定都拿到', 4.6], ['veil', '隱藏賞', '撕到隱藏賞，收下之後', 4.6], ['world', '世界魔王退了一步', '大家一起把世界魔王打退一個階段', 5], ['print', '新插圖', '每收進一張新的插圖', 5.4],
-  ['gem0', '礦洞裡的碎石', '石破花開・曜石星廊，抽到最好的是普通賞', 1.72], ['gem1', '岩壁裂開了', '曜石星廊，抽到稀有賞或曜辰殿', 3.4], ['gem2', '玄雷降臨', '曜石星廊，抽到隱藏賞', 8], ['bud0', '落在腳邊的花', '石破花開・浮花秘境，抽到最好的是普通賞', 1.95], ['bud1', '花藤拱門', '浮花秘境，抽到稀有賞或令月閣', 2.1], ['bud2', '花海中央', '浮花秘境，抽到隱藏賞', 9], ['gem3', '晶洞裡的王座', '曜石星廊，一個月的 18 樣全部收齊，拿到那個月的稱號', 8.6], ['bud3', '花開滿城', '浮花秘境，一個月的 18 樣全部收齊，拿到那個月的稱號', 8.8]];
+  ['gem0', '礦洞裡的碎石', '石破花開・曜石星廊，抽到最好的是普通賞', 1.72], ['gem1', '岩壁裂開了', '曜石星廊，抽到稀有賞或曜辰殿', 3.4], ['gem4', '鏡子裡的人先動了', '曜石星廊，抽到那個月的特別賞', 5.6], ['gem2', '玄雷降臨', '曜石星廊，抽到隱藏賞', 8], ['bud0', '落在腳邊的花', '石破花開・浮花秘境，抽到最好的是普通賞', 1.95], ['bud1', '花藤拱門', '浮花秘境，抽到稀有賞或令月閣', 2.1], ['bud4', '花瓣記得她的樣子', '浮花秘境，抽到那個月的特別賞', 5.9], ['bud2', '花海中央', '浮花秘境，抽到隱藏賞', 9], ['gem3', '晶洞裡的王座', '曜石星廊，一個月的 18 樣全部收齊，拿到那個月的稱號', 8.6], ['bud3', '花開滿城', '浮花秘境，一個月的 18 樣全部收齊，拿到那個月的稱號', 8.8], ['gem5', '萬曜歸宗', '曜石星廊，十二個月和原色版全部收齊', 9], ['bud5', '一整年的花', '浮花秘境，十二個月和原色版全部收齊', 10.6]];
 const NUMS = { days: [10, 30, 50, 100, 200, 365], daily: [7, 14, 30, 60, 100, 200, 365], again: [14, 21, 30, 60], march: [10, 25, 50, 100, 150, 200] };
 // 圖鑑裡重看的時候演誰：從你自己有的東西隨便挑一個，每次都不一樣
 const any = a => a[Math.floor(Math.random() * a.length)], example = (k, { st, rw, foes, worlds, dogs, arts, level }) => { if (k === 'level') { const n = 1 + Math.floor(Math.random() * Math.max(1, level - 1)); return { from: n, to: n + 1 }; } if (k === 'best') { const id = any(C.lifts(st)); return id ? { win: { id, now: C.setsOf(st, id).at(-1) } } : {}; } if (NUMS[k]) return { n: any(NUMS[k]) }; if (/^(gem|bud)\d$/.test(k)) return { m: Math.floor(Math.random() * 12) }; if (k === 'home') { const part = any(Object.keys(HALL).filter(p => !boxAt(p) && !homeAt(p))); return { part, lv: 3 + Math.floor(Math.random() * (C.topOf(part) - 2)) }; } const id = any({ foe: foes, win: foes, mate: dogs, build: rw.marks, pull: rw.crew.crew.map(c => c.id), title: rw.titles.filter(t => t.got).map(t => t.id), hush: rw.feats.filter(f => f.hint && f.lv && !f.dog).map(f => f.id), union: BOX.union.specials, gradu: BOX.alumn.specials, tour: Object.keys(REGIONS), stars: Object.keys(SIGNS), veil: Object.values(veiled(st)), world: worlds, print: arts }[k] || []); return id ? { id } : {}; };

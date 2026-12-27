@@ -3,7 +3,7 @@ import { petal, posy } from './flora.js';
 import { fr, glow, hump, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { gem } from './facet.js';
 import { BLOOMS, STONES } from './moons.js';
-import { darkbolt } from './rites.js';
+import { darkbolt } from './strokes.js';
 import * as T from './town.js';
 
 const { P, poly, L, R, flat, box, oval, disc, cyl, dome, line, gable, wl, wr, shade, bush, col, lite, dark, SHADE, pen, lit } = T.kit, { sin, cos, PI, max, min, abs, floor } = Math;

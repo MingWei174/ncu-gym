@@ -9,7 +9,7 @@ import { aura, fr, glow, hump, oval, rays, rgba, rnd, starry, TAU } from './fx.j
 import { out, seg, shout, spring } from './intro.js';
 import { BLOOMS, STONES, two } from './moons.js';
 import { diadem } from './omens.js';
-import { darkbolt } from './rites.js';
+import { darkbolt } from './strokes.js';
 import { crystal, mainOf } from './shrine.js';
 import * as T from './town.js';
 

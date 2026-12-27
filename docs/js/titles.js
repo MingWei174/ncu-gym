@@ -1,8 +1,8 @@
-import { CROWNS, WHOLES } from './gifts.js';
+import { CROWNS, EVERS, WHOLES } from './gifts.js';
 import { OATHS } from './seven.js';
 import { SIGNS } from './signs.js';
 // 稱號：比成就難拿很多，朋友看得到。戴上以後名字旁邊有名牌，角色四周有特效
-// rank 1 稀有、2 史詩、3 傳說、4 星座、5 尊爵。[代號, 名稱, 等級, 怎麼拿到, 單位, 門檻, 現在到哪, 特效, 兩個主色]
+// rank 1 稀有、2 史詩、3 傳說、4 星座、5 尊爵、6 收齊、7 永恆。[代號, 名稱, 等級, 怎麼拿到, 單位, 門檻, 現在到哪, 特效, 兩個主色]
 const ROWS = [
   ['dawnk', '晨光使者', 1, '早上十點以前練，累積 25 天', '天', 25, f => f.early, 'sun', ['#FFC057', '#FF8A5C']],
   ['nightk', '夜行者', 1, '晚上七點以後練，累積 60 天', '天', 60, f => f.night, 'fly', ['#7FE3A1', '#2F6E8E']],
@@ -98,10 +98,11 @@ const ROWS = [
   ...Object.values(SIGNS).map(s => [`z${s.id}`, s.title, 4, `集滿${s.name}神祕賞的八件限定`, '件', 8, f => f.lit[s.id], 'sign', [s.bg[2], s.bg[1]], s.id]),
   ...CROWNS,   // 石破花開的四十八個：本身就是獎品，不另外送鑽石
   ...WHOLES,   // 一個月的十八樣全部收齊，兩池各十二個
+  ...EVERS,   // 十二個月都收齊，兩池各一個
   ...OATHS,   // 七宗罪和七美德的三十一個，在 seven.js
   ['zodik', '黃道之主', 5, '十二個星座全部集滿', '個', 12, f => f.signs, 'zodiac', ['#FFE9A8', '#8A5BE8']],
 ];
-export const RANK = ['', '稀有', '史詩', '傳說', '星座', '尊爵', '收齊'], GEMS = [0, 15, 25, 50, 40, 300, 300];
+export const RANK = ['', '稀有', '史詩', '傳說', '星座', '尊爵', '收齊', '永恆'], GEMS = [0, 15, 25, 50, 40, 300, 300, 1200];
 // sign：哪個星座的。還沒拿到以前，名字是隱藏的
 export const TITLES = ROWS.map(([id, name, rank, how, unit, goal, get, fx, ink, sign, m]) => ({ id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem: m == null || rank === 6 ? GEMS[rank] : 0 }));
 export const titleOf = id => TITLES.find(t => t.id === String(id || '').split('.')[0]) || null;

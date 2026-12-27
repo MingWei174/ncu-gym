@@ -2,29 +2,29 @@
 import { html, useEffect, useRef } from '../vendor/preact-htm.js';
 import { scene } from './airs.js';
 import { drawDoll, still } from './doll.js';
-import { poolAt } from './duet.js';
+import { poolAt, TIERS } from './duet.js';
 import { Prize, prizeName } from './event.js';
 import { gem } from './facet.js';
 import { petal, posy } from './flora.js';
 import { aura, fr, glow, hump, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { BLOOMS, STONES, two } from './moons.js';
-import { darkbolt } from './rites.js';
+import { darkbolt } from './strokes.js';
 import * as T from './town.js';
 import { Art } from './ui.js';
 
-const { PI, sin, cos, min, max, abs, floor } = Math, CX = 230, CY = 226, DEEP = 430, GOLD = '#F0C25A';
+const { PI, sin, cos, min, max, abs, floor } = Math, CX = 230, CY = 226, DEEP = 430, H1 = 25, GOLD = '#F0C25A';
 export const NAMES = '一二三四五六七八九十'.split('').concat('十一', '十二');
 const ease = k => k * k * (3 - 2 * k), poly = (x, p, c) => { x.fillStyle = c; x.beginPath(); p.forEach(q => x.lineTo(...q)); x.closePath(); x.fill(); }, box = (x, a, b, w, h, r, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); }, down = (x, a, b, ...cs) => { const g = x.createLinearGradient(0, a, 0, b); cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c)); return g; }, text = (x, s, a, b, z, c, al = 'center') => { x.fillStyle = c; x.font = `700 ${z}px GoRound, sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(s, a, b); };
 export const mainOf = m => (BLOOMS[m].c[1] === '#FFFFFF' ? BLOOMS[m].c[3] : BLOOMS[m].c[1]);
-export const hero = (p, pose) => ({ who: 'pet', wear: { dog: `${p.hide[0]}.0` }, pose: pose || p.stand.slice(1) });
+export const hero = (p, pose, m = p.m) => ({ who: 'pet', wear: { dog: `${p.who}${two(m)}.0` }, pose: pose || p.stand.slice(1) });   // m 是 -1 就是原色版
 
-// ---------- 底座：四層，由下往上越來越小、越來越難 ----------
-const TIER = [['普通賞', '80%'], ['稀有賞', '16.5%'], ['特別賞', '3%'], ['隱藏賞', '0.5%']], ROCK = [['#2A2442', '#4A4168', '#CFC6EE'], ['#2E1A58', '#5A36A0', '#D9C2FF'], ['#4A3108', '#8E6416', '#FFE7A0'], ['#3A2A66', '#8A6AD8', '#FFFFFF']], GIFT = [['#E9DDF0', '#FFFFFF', '#7A5A86'], ['#D9C2FA', '#F1E6FF', '#5A3A96'], ['#FFE09A', '#FFF4D0', '#8A5A10'], ['#FFC4DA', '#FFE9F2', '#A0326A']];
+// ---------- 底座：五層，由下往上越來越小、越來越難 ----------
+const TIER = [...TIERS].reverse().map(([, n, w]) => [n, `${w / 10}%`]), ROCK = [['#2A2442', '#4A4168', '#CFC6EE'], ['#2E1A58', '#5A36A0', '#D9C2FF'], ['#4A3108', '#8E6416', '#FFE7A0'], ['#5A0F2E', '#B8325E', '#FFE0EA'], ['#3A2A66', '#8A6AD8', '#FFFFFF']], GIFT = [['#E9DDF0', '#FFFFFF', '#7A5A86'], ['#D9C2FA', '#F1E6FF', '#5A3A96'], ['#FFE09A', '#FFF4D0', '#8A5A10'], ['#FFB0C8', '#FFE0EA', '#A8184A'], ['#C9D8FF', '#FFFFFF', '#5A3AA0']];
 const plinth = (x, i, onyx, tint) => {
-  const u = [152, 139, 126, 113][i], y = DEEP + (3 - i) * 29, [a, b, c] = (onyx ? ROCK : GIFT)[i], [s, n] = TIER[i];
-  if (onyx) { poly(x, [[CX - u + 9, y], [CX + u - 9, y], [CX + u, y + 9], [CX + u - 4, y + 28], [CX - u + 4, y + 28], [CX - u, y + 9]], down(x, y, y + 28, b, a)); poly(x, [[CX - u + 9, y], [CX + u - 9, y], [CX + u, y + 9], [CX - u, y + 9]], 'rgba(255,255,255,.2)'); for (let j = 0; j < 5; j++) { const X = CX - u + 20 + rnd(i * 7 + j) * (u * 2 - 40); poly(x, [[X, y + 9], [X + 13, y + 9], [X + 5, y + 28], [X - 5, y + 28]], j % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.18)'); } x.fillStyle = tint; x.fillRect(CX - u + 5, y + 26, u * 2 - 10, 2); }
-  else { box(x, CX - u, y, u * 2, 29, 5, down(x, y, y + 29, b, a)); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(CX - u, y + 7, u * 2, 1.6); box(x, CX - 9, y, 18, 29, 0, tint); x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(CX - 9, y, 5, 29); x.fillStyle = 'rgba(90,40,80,.16)'; x.fillRect(CX - u + 3, y + 27, u * 2 - 6, 2); }
-  text(x, s, CX - u + 45, y + 16, 13, c); text(x, n, CX + u - 40, y + 16, 13, c);
+  const u = 158 - i * 11.5, y = DEEP + (4 - i) * H1, [a, b, c] = (onyx ? ROCK : GIFT)[i], [s, n] = TIER[i];
+  if (onyx) { poly(x, [[CX - u + 9, y], [CX + u - 9, y], [CX + u, y + 9], [CX + u - 4, y + H1 - 1], [CX - u + 4, y + H1 - 1], [CX - u, y + 9]], down(x, y, y + H1 - 1, b, a)); poly(x, [[CX - u + 9, y], [CX + u - 9, y], [CX + u, y + 9], [CX - u, y + 9]], 'rgba(255,255,255,.2)'); for (let j = 0; j < 5; j++) { const X = CX - u + 20 + rnd(i * 7 + j) * (u * 2 - 40); poly(x, [[X, y + 9], [X + 13, y + 9], [X + 5, y + H1 - 1], [X - 5, y + H1 - 1]], j % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.18)'); } x.fillStyle = tint; x.fillRect(CX - u + 5, y + H1 - 3, u * 2 - 10, 2); }
+  else { box(x, CX - u, y, u * 2, H1, 5, down(x, y, y + H1, b, a)); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(CX - u, y + 7, u * 2, 1.6); box(x, CX - 9, y, 18, H1, 0, tint); x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(CX - 9, y, 5, H1); x.fillStyle = 'rgba(90,40,80,.16)'; x.fillRect(CX - u + 3, y + H1 - 2, u * 2 - 6, 2); }
+  text(x, s, CX - 74, y + 14, 12.5, c); text(x, n, CX + 78, y + 14, 12.5, c);
 };
 // 兩邊站的人：左邊是你，穿這個月的衣服；右邊換一個朋友來
 const PALS = { onyx: ['wolf', 'batty', 'otter', 'puff', 'zaqua', 'tuxe', 'zlion', 'pango', 'zlibr', 'leopc', 'tora', 'peng'], petal: ['cake', 'zvirg', 'lopi', 'mochi', 'zram', 'frogy', 'duck', 'mango', 'ginge', 'corg', 'redpa', 'capy'] };
@@ -38,7 +38,7 @@ export const crystal = (x, a, b, q, l, w, c, al = 1) => { x.save(); x.globalAlph
 export function geode(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
   const s = STONES[p.m], c = s.c, X0 = k ? (rnd(floor(t * 38)) - .5) * 9 * k : 0, lift = 15 + 4 * sin(t * 1.3) + 44 * ease(k), beat = .5 + .5 * sin(t * 1.7);
   scene(x, 'onyx', p.m, w, h, t, .5, .3); const v = x.createRadialGradient(CX, CY, 90, CX, CY, 330); v.addColorStop(0, 'rgba(8,4,24,.1)'); v.addColorStop(1, 'rgba(8,4,24,.86)'); x.fillStyle = v; x.fillRect(0, 0, w, h); rays(x, CX, CY, 330, 18, t * .05, c[3], .16 + .5 * k); glow(x, CX, CY, 250, s.glow, .42 + .4 * k);
-  x.fillStyle = 'rgba(4,2,14,.6)'; x.beginPath(); x.ellipse(CX, DEEP + 118, 190, 20, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 4; i++) plinth(x, i, 1, c[2]);
+  x.fillStyle = 'rgba(4,2,14,.6)'; x.beginPath(); x.ellipse(CX, DEEP + 126, 190, 20, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 5; i++) plinth(x, i, 1, c[2]);
   x.save(); x.translate(X0, 0);
   // 洞裡面：從中間往外變深
   x.beginPath(); for (let i = 0; i < N; i++) x.lineTo(...rim(i, .8)); x.closePath(); const q = x.createRadialGradient(CX, CY + 20, 10, CX, CY, 170); q.addColorStop(0, s.c[4]); q.addColorStop(.28, rgba(s.glow, .95)); q.addColorStop(.66, c[1]); q.addColorStop(1, c[0]); x.fillStyle = q; x.fill();
@@ -69,7 +69,7 @@ const flit = (x, X, Y, r, t, a, b) => { const f = .25 + .75 * abs(sin(t * 11)); 
 export function cloche(x, w, h, t, { p, g, turn = 0, k = 0, pose, bare }) {
   const { f, c } = BLOOMS[p.m], main = mainOf(p.m), Y1 = 396, up = 62 * ease(k), Y = Y1 - 8, open = ease(k);
   scene(x, 'petal', p.m, w, h, t, .5, .4); glow(x, CX, CY, 300, '#FFFFFF', .75); rays(x, CX, CY, 340, 18, t * .05, '#FFFFFF', .3); for (let i = 0; i < 12; i++) if (abs(i - 5.5) > 2) posy(x, f, w * (i + .5) / 12, h - 92 + 12 * sin(i * 2.3) + 26 * (1 - abs(i - 5.5) / 5.5), 26 + 6 * rnd(i), t + i);
-  x.fillStyle = down(x, h - 90, h, rgba(c[2], 0), rgba(main, .5)); x.fillRect(0, h - 90, w, 90); x.fillStyle = 'rgba(110,50,90,.24)'; x.beginPath(); x.ellipse(CX, DEEP + 118, 186, 18, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 4; i++) plinth(x, i, 0, main);
+  x.fillStyle = down(x, h - 90, h, rgba(c[2], 0), rgba(main, .5)); x.fillRect(0, h - 90, w, 90); x.fillStyle = 'rgba(110,50,90,.24)'; x.beginPath(); x.ellipse(CX, DEEP + 126, 186, 18, 0, 0, 7); x.fill(); if (!bare) for (let i = 0; i < 5; i++) plinth(x, i, 0, main);
   // 金色的底盤
   for (const [a, r, q] of [[12, 172, ['#C98A2A', '#FFE9A8', '#C98A2A']], [0, 172, ['#E8B44A', '#FFF6D0', '#E8B44A']]]) { const l = x.createLinearGradient(CX - r, 0, CX + r, 0); q.forEach((s, i) => l.addColorStop(i / 2, s)); x.fillStyle = l; x.beginPath(); x.ellipse(CX, Y1 + a, r, 31, 0, 0, 7); x.fill(); }
   // 罩子裡面：一圈花當背景，草地，人站在中間
@@ -91,21 +91,21 @@ export function Machine({ p, g, charge, off, onPull }) {
   const s = useRef({ turn: 0, v: 0, x: null, at: 0 }).current; useEffect(() => { s.turn = 0; }, [p.key]);
   const grab = e => { s.x = e.clientX; s.v = 0; const move = q => { s.v = (q.clientX - s.x) * .7; s.turn += s.v; s.x = q.clientX; }, end = () => { s.x = null; for (const k of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(k, k === 'pointermove' ? move : end); }; addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); };
   const draw = (x, w, h, t) => { if (s.x == null) { s.turn += s.v; s.v *= .93; } if (charge && s.seen !== charge) { s.seen = charge; s.at = t; } (p.side === 'onyx' ? geode : cloche)(x, w, h, t, { p, g, turn: s.turn, k: charge ? min(1, (t - s.at) / CHARGE) : 0 }); };
-  return html`<div class=${`vessel ${p.side}`}><div class="turner" onPointerDown=${grab}><${Art} w=${460} h=${DEEP + 142} live every=${32} deps=${[p.key, !!charge]} label=${`${p.hero}，${p.theme}。左右拖可以轉`} draw=${draw} /></div>${!off && html`<button class="lever8" disabled=${!!charge} onClick=${onPull} aria-label=${p.side === 'onyx' ? '拉鎖鏈，抽一次' : '拉緞帶，抽一次'}></button>`}</div>`;
+  return html`<div class=${`vessel ${p.side}`}><div class="turner" onPointerDown=${grab}><${Art} w=${460} h=${DEEP + 151} live every=${32} deps=${[p.key, !!charge]} label=${`${p.hero}，${p.theme}。左右拖可以轉`} draw=${draw} /></div>${!off && html`<button class="lever8" disabled=${!!charge} onClick=${onPull} aria-label=${p.side === 'onyx' ? '拉鎖鏈，抽一次' : '拉緞帶，抽一次'}></button>`}</div>`;
 }
 export const CHARGE = 1.15;
 
 // ---------- 上面那一條：十二個月。石頭是礦脈，花是壓在書籤裡的 ----------
-export const Strip = ({ p, live, had, pick }) => { const ref = useRef(), go = () => { const el = ref.current, b = el.children[p.m]; el.scrollLeft = b.offsetLeft - el.children[0].offsetLeft - el.clientWidth / 2 + b.offsetWidth / 2 + 14; }; useEffect(go, [p.m, p.side]); return html`<div class="strip12" role="group" aria-label="十二個月" ref=${ref}>${p.list.map((q, m) => { const d = poolAt(p.side, 2027, m), n = [...d.hide, ...d.rare].filter(id => had.has(id)).length, all = d.hide.length + d.rare.length; return html`<button key=${m} aria-pressed=${m === p.m} class=${n === all ? 'ok' : ''} style=${`--k:${p.side === 'onyx' ? q.c[1] : q.c[2]};--g:${p.side === 'onyx' ? q.glow : mainOf(m)}`} onClick=${() => pick(m)}><${Art} w=${64} h=${54} every=${1e9} deps=${[p.side]} draw=${(x, w, h) => { if (p.side === 'onyx') { glow(x, w / 2, h / 2, 30, q.glow, .8); gem(x, m, w / 2, h / 2, 21); } else posy(x, q.f, w / 2, h / 2 + 1, 25); }} /><b>${m + 1} 月</b><small class="num">${n}/${all}</small>${n === all ? html`<i>收齊</i>` : m === live ? html`<i class="now">現在</i>` : ''}</button>`; })}</div>`; };
+export const Strip = ({ p, live, had, pick }) => { const ref = useRef(), go = () => { const el = ref.current, b = el.children[p.m]; el.scrollLeft = b.offsetLeft - el.children[0].offsetLeft - el.clientWidth / 2 + b.offsetWidth / 2 + 14; }; useEffect(go, [p.m, p.side]); return html`<div class="strip12" role="group" aria-label="十二個月" ref=${ref}>${p.list.map((q, m) => { const d = poolAt(p.side, 2027, m), n = [...d.odd, ...d.rare].filter(id => had.has(id)).length, all = d.odd.length + d.rare.length; return html`<button key=${m} aria-pressed=${m === p.m} class=${n === all ? 'ok' : ''} style=${`--k:${p.side === 'onyx' ? q.c[1] : q.c[2]};--g:${p.side === 'onyx' ? q.glow : mainOf(m)}`} onClick=${() => pick(m)}><${Art} w=${64} h=${54} every=${1e9} deps=${[p.side]} draw=${(x, w, h) => { if (p.side === 'onyx') { glow(x, w / 2, h / 2, 30, q.glow, .8); gem(x, m, w / 2, h / 2, 21); } else posy(x, q.f, w / 2, h / 2 + 1, 25); }} /><b>${m + 1} 月</b><small class="num">${n}/${all}</small>${n === all ? html`<i>收齊</i>` : m === live ? html`<i class="now">現在</i>` : ''}</button>`; })}</div>`; };
 
 // ---------- 這個月的稀有賞：貼在相簿裡的拍立得。一次看一類 ----------
 export const Album = ({ ids, had, g, pick }) => html`<div class="album8">${ids.map((id, i) => html`<button key=${id} class=${had.has(id) ? 'have' : ''} style=${`--r:${[-1.8, 1.4, 1.2, -1.4, .9, -1.1][i % 6]}deg`} onClick=${() => pick(id)}><span><${Prize} id=${id} g=${g} size=${118} live=${had.has(id)} /></span><b>${prizeName(id)}</b>${had.has(id) && html`<i>拿到了</i>`}</button>`)}</div>`;
 
 // ---------- 收齊的證書：你站在那個月的特效裡 ----------
-export const Honor = ({ p, g, title, got }) => html`<div class="honor8"><${Art} w=${460} h=${360} live every=${33} deps=${[title.id, got]} label=${`${title.name}的特效`} draw=${(x, w, h, t) => {
-  const onyx = p.side === 'onyx', c = p.list[p.m].c; scene(x, p.side, p.m, w, h, t, .5, .5); if (onyx) { x.fillStyle = 'rgba(8,4,24,.42)'; x.fillRect(0, 0, w, h); } else glow(x, w / 2, h * .56, 230, '#FFFFFF', .8);
+export const Honor = ({ p, g, title, got, ever }) => html`<div class="honor8"><${Art} w=${460} h=${360} live every=${33} deps=${[title.id, got]} label=${`${title.name}的特效`} draw=${(x, w, h, t) => {
+  const onyx = p.side === 'onyx'; scene(x, p.side, ever ? floor(t / 4) % 12 : p.m, w, h, t, .5, .5); if (onyx) { x.fillStyle = `rgba(8,4,24,${ever ? .6 : .42})`; x.fillRect(0, 0, w, h); } else glow(x, w / 2, h * .56, 230, '#FFFFFF', .8);
   aura(x, title, w / 2, h - 46, 196, t, 0); T.put(x, still({ who: 'me', g, wear: onyx ? { top: `gma${two(p.m)}.0`, hand: `gwe${two(p.m)}.0` } : { top: `fdr${two(p.m)}.0`, hand: `fbo${two(p.m)}.0` }, pose: 'cheer' }, { h: 196, t, turn: -10 }), w / 2, h - 46); aura(x, title, w / 2, h - 46, 196, t, 1);
-  for (const [a, b, q] of [[12, 12, 0], [w - 12, 12, 1], [w - 12, h - 12, 2], [12, h - 12, 3]]) { x.save(); x.translate(a, b); x.rotate(q * PI / 2); x.strokeStyle = GOLD; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 46); x.lineTo(0, 0); x.lineTo(46, 0); x.stroke(); x.restore(); onyx ? gem(x, p.m, a, b, 11) : posy(x, BLOOMS[p.m].f, a, b, 15, t + q); }
+  for (const [a, b, q] of [[12, 12, 0], [w - 12, 12, 1], [w - 12, h - 12, 2], [12, h - 12, 3]]) { x.save(); x.translate(a, b); x.rotate(q * PI / 2); x.strokeStyle = GOLD; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 46); x.lineTo(0, 0); x.lineTo(46, 0); x.stroke(); x.restore(); const n = ever ? (floor(t / 4) + q * 3) % 12 : p.m; onyx ? gem(x, n, a, b, 11) : posy(x, BLOOMS[n].f, a, b, 15, t + q); }
 }} /></div>`;
 // 十二個章
 export const Seals = ({ p, rw, pick }) => html`<div class="seals8">${p.list.map((q, m) => { const t = rw.titles.find(t => t.id === `${p.side === 'onyx' ? 'xst' : 'xfl'}${two(m)}`); return html`<button key=${m} class=${t.got ? 'on' : ''} aria-pressed=${m === p.m} onClick=${() => pick(m)}><${Art} w=${56} h=${56} every=${1e9} deps=${[p.side, t.got]} draw=${(x, w, h) => { x.beginPath(); for (let i = 0; i < 32; i++) x.lineTo(28 + cos(i / 32 * TAU) * (i % 2 ? 24 : 27), 28 + sin(i / 32 * TAU) * (i % 2 ? 24 : 27)); x.fillStyle = t.got ? '#E8B44A' : p.side === 'onyx' ? '#3A3260' : '#EBD9E6'; x.fill(); x.fillStyle = t.got ? '#FFF3C8' : p.side === 'onyx' ? '#221A42' : '#FFF8FC'; x.beginPath(); x.arc(28, 28, 20, 0, 7); x.fill(); x.globalAlpha = t.got ? 1 : .34; p.side === 'onyx' ? gem(x, m, 28, 28, 13) : posy(x, q.f, 28, 28, 16); }} /><small class="num">${m + 1} 月<br />${t.got ? '收齊' : `${t.n}/${t.goal}`}</small></button>`; })}</div>`;
