@@ -9,6 +9,13 @@ const ses = (day, sets, more = {}) => ({ start: MON + day * C.DAY, end: null, gy
 const st = (more = {}) => ({ ...C.fresh(), ...more });
 const times = (n, f) => Array.from({ length: n }, f);
 
+test('在別的 App 裡面打開的網頁認得出來，Safari、Chrome 和主畫面版不會被誤認', () => {
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)', droid = 'Mozilla/5.0 (Linux; Android 15; Pixel 8', tail = 'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36';
+  assert.equal(C.boxed(`${ios} Mobile/15E148 Safari Line/15.20.0`), 'line'); assert.equal(C.boxed(`${droid}; wv) ${tail} Line/15.20.0/IAB`), 'line');
+  assert.equal(C.boxed(`${ios} Mobile/15E148 Instagram 390.0.0.0`), 'app'); assert.equal(C.boxed(`${droid}; wv) ${tail}`), 'app'); assert.equal(C.boxed(`${ios} Mobile/15E148`), 'app');
+  assert.equal(C.boxed(`${ios} Mobile/15E148`, true), '', '加到主畫面的'); assert.equal(C.boxed(`${ios} Version/18.5 Mobile/15E148 Safari/604.1`, false), ''); assert.equal(C.boxed(`${ios} CriOS/140.0 Mobile/15E148 Safari/604.1`), ''); assert.equal(C.boxed(`${droid}) ${tail}`), '');
+});
+
 test('動作庫完整：欄位都對得上', () => {
   for (const e of LIST) { assert.ok(MUSCLES[e.main] && EQUIP[e.equip] && 'cit'.includes(e.kind), e.id); e.also.forEach(m => assert.ok(MUSCLES[m], e.id)); }
   assert.equal(new Set(LIST.map(e => e.id)).size, LIST.length);
@@ -37,13 +44,13 @@ test('觀念：每則都有原片，課表和動作都找得到對應的那一�
   const { TIPS, TIP, TITLE, KINDS, OF, START, findTip, near, notes, tipFor, today } = await import('../docs/js/tips.js'), { demoOf } = await import('../docs/js/demo.js');
   assert.equal(new Set(TIPS.map(t => t.id)).size, TIPS.length);
   for (const t of TIPS) { assert.ok(KINDS[t.kind] && t.lead && t.points.length > 1 && t.from.length, t.id); for (const v of t.from) assert.ok(TITLE[v], `${t.id} 的影片 ${v}`); }
-  assert.deepEqual(Object.keys(OF), Object.keys(MIX)); assert.ok(Object.values(OF).every(k => TIP[k]));
+  assert.ok(Object.values(KINDS).every(k => k[2]), '切換鈕要有短的名字'); assert.deepEqual(Object.keys(OF), Object.keys(MIX)); assert.ok(Object.values(OF).every(k => TIP[k]));
   for (const e of LIST) if (e.pat !== 'calf') assert.ok(tipFor(e), e.name);
   assert.equal(findTip('有氧會不會掉肌肉').id, 'cardio', '先講到的主題優先'); assert.equal(findTip('推薦一部電影'), undefined);
   assert.notEqual(today(MON).id, today(MON + C.DAY).id);
   for (const t of TIPS) for (const m of t.moves) assert.ok(EX[m] && demoOf(m), `${t.id} 要看的示範 ${m}`); assert.ok(START.every(k => TIP[k])); assert.deepEqual(Object.keys(TITLE).filter(v => !TIPS.some(t => t.from.includes(v))), [], '每支影片都有用到');
   // 大家常問的話，要找到對的那一則
-  const ASKED = { 我是新手第一天去健身房要做什麼: 'new', 深蹲一直蹲不下去: 'squat', 胸推機跟臥推哪個好: 'chestpress', 我想要練出倒三角: 'back', 怎麼讓手臂變粗: 'arms', 可以每天都練嗎: 'split', 今天練胸明天可以練背嗎: 'split', 練完一定要喝乳清嗎: 'whey', 晚餐可以不吃飯嗎: 'carb', 減脂一天要吃多少蛋白質: 'protein', '我體脂 22% 該先減脂還是增肌': 'which', 為什麼我體重都沒變: 'stall', 跑步會掉肌肉嗎: 'cardio', 減脂會掉肌肉嗎: 'lose', 拉背的時候手臂先痠: 'feel', 側平舉一直聳肩: 'side', 離心要多慢: 'ecc', 組間要休息幾分鐘: 'pause', 一組要做幾下: 'weight', 器材跟自由重量哪個好: 'free', 女生練重訓會變壯嗎: 'girl', 生理期可以練嗎: 'girl', 睡不好可以重訓嗎: 'after', 考試週很忙怎麼練: 'two', 滑輪下拉要拉到哪裡: 'pulldown', 划船要用什麼握把: 'rowgrip', 引體向上怎麼進步: 'pullup', 腹肌怎麼練出來: 'core', 屁股沒感覺: 'glute', 肌酸怎麼吃: 'creatine', 練腿隔天鐵腿還能練嗎: 'sore', 要不要戴腰帶: 'belt', 'InBody 要多久量一次': 'fat', 外食怎麼選: 'out', 便利商店可以吃什麼: 'out', 宵夜吃什麼不會胖: 'myth', 喝酒會影響增肌嗎: 'after', 左邊胸比較小怎麼辦: 'body', 怎麼知道有沒有練到力竭: 'fail', 超級組怎麼做: 'tricks', 教練說要換動作對嗎: 'slow', 為什麼我練不大: 'wrong', 可以邊減脂邊增肌嗎: 'which', 基因不好練得起來嗎: 'body', 小腿怎麼練: 'lag', 深蹲可以用史密斯嗎: 'smith', 背一直沒感覺: 'feel', 有氧要放前面還後面: 'cardio', 要練多久才會有效果: 'long', 多久才會瘦: 'expect', 感冒可以重訓嗎: 'after', 臥推一直卡關: 'stuck', 痠痛要休息多久: 'sore', 深蹲膝蓋可以超過腳尖嗎: 'squat', 長肌肉會變易瘦體質嗎: 'metab', 練背沒感覺怎麼辦: 'feel', 我爸爸六十歲可以重訓嗎: 'old', 受傷了要冰敷嗎: 'hurt', 練之前要拉筋嗎: 'stretch', 圓肩怎麼改善: 'round', 推薦一部電影: undefined, 幫我寫作業: undefined, 你好嗎: undefined };
+  const ASKED = { 我是新手第一天去健身房要做什麼: 'new', 彈力帶怎麼練背: 'bandup', 彈力帶可以練腿嗎: 'bandlow', 宿舍只有一條彈力帶: 'band', 絕對力竭是什麼: 'twofail', 只做一組可以嗎: 'oneset', 做不到12下怎麼辦: 'nine', 健力和健美差在哪: 'strong', 跟室友一起徒手練: 'pair', 怎麼練出線條: 'lines', 血流限制訓練有用嗎: 'tie', 練完多久內要吃蛋白質: 'when', 睡前可以吃東西嗎: 'when', 跑步跑久了是不是沒效: 'usedto', 伏地挺身練不到胸: 'pushup', 深蹲一直蹲不下去: 'squat', 胸推機跟臥推哪個好: 'chestpress', 我想要練出倒三角: 'back', 怎麼讓手臂變粗: 'arms', 可以每天都練嗎: 'split', 今天練胸明天可以練背嗎: 'split', 練完一定要喝乳清嗎: 'whey', 晚餐可以不吃飯嗎: 'carb', 減脂一天要吃多少蛋白質: 'protein', '我體脂 22% 該先減脂還是增肌': 'which', 為什麼我體重都沒變: 'stall', 跑步會掉肌肉嗎: 'cardio', 減脂會掉肌肉嗎: 'lose', 拉背的時候手臂先痠: 'feel', 側平舉一直聳肩: 'side', 離心要多慢: 'ecc', 組間要休息幾分鐘: 'pause', 一組要做幾下: 'weight', 器材跟自由重量哪個好: 'free', 女生練重訓會變壯嗎: 'girl', 生理期可以練嗎: 'girl', 睡不好可以重訓嗎: 'after', 考試週很忙怎麼練: 'two', 滑輪下拉要拉到哪裡: 'pulldown', 划船要用什麼握把: 'rowgrip', 引體向上怎麼進步: 'pullup', 腹肌怎麼練出來: 'core', 屁股沒感覺: 'glute', 肌酸怎麼吃: 'creatine', 練腿隔天鐵腿還能練嗎: 'sore', 要不要戴腰帶: 'belt', 'InBody 要多久量一次': 'fat', 外食怎麼選: 'out', 便利商店可以吃什麼: 'out', 宵夜吃什麼不會胖: 'myth', 喝酒會影響增肌嗎: 'after', 左邊胸比較小怎麼辦: 'body', 怎麼知道有沒有練到力竭: 'fail', 超級組怎麼做: 'tricks', 教練說要換動作對嗎: 'slow', 為什麼我練不大: 'wrong', 可以邊減脂邊增肌嗎: 'which', 基因不好練得起來嗎: 'body', 小腿怎麼練: 'lag', 深蹲可以用史密斯嗎: 'smith', 背一直沒感覺: 'feel', 有氧要放前面還後面: 'cardio', 要練多久才會有效果: 'long', 多久才會瘦: 'expect', 感冒可以重訓嗎: 'after', 臥推一直卡關: 'stuck', 痠痛要休息多久: 'sore', 深蹲膝蓋可以超過腳尖嗎: 'squat', 長肌肉會變易瘦體質嗎: 'metab', 練背沒感覺怎麼辦: 'feel', 我爸爸六十歲可以重訓嗎: 'old', 受傷了要冰敷嗎: 'hurt', 練之前要拉筋嗎: 'stretch', 圓肩怎麼改善: 'round', 推薦一部電影: undefined, 幫我寫作業: undefined, 你好嗎: undefined };
   for (const [q, id] of Object.entries(ASKED)) assert.equal(findTip(q)?.id, id, q);
   // 給 AI 的筆記：最多四則、整則都在；跟健身無關的問題就沒有筆記
   assert.ok(notes('離心要做幾秒').startsWith(`【${TIP.ecc.title}】${TIP.ecc.lead}`)); assert.ok(notes('練背沒感覺').split('\n').length <= 4); assert.equal(notes('推薦一部電影'), ''); assert.equal(near('下拉的口訣', TIP.back).split('\n').length, 4);
@@ -428,11 +435,11 @@ test('整次一起記：訓練中就加進去，講昨天就補在昨天', () =>
 test('臨時改課表：聽得懂時間、器材、不想練的部位，排出來的真的照做', () => {
   for (const [t, want] of [
     ['今天只有 30 分鐘和啞鈴', { minutes: 30, only: ['db', 'mat'] }], ['不想練腿', { off: ['legs'] }], ['沒有槓鈴', { avoid: ['rack'] }], ['一個半小時', { minutes: 90 }],
-    ['今天想練胸，但是史密斯有人在用', { avoid: ['smith'], mix: 'chest' }], ['腿推機壞了', { avoid: ['legpress'] }], ['肩膀痠，跳過', { off: ['shoulder'] }], ['肩膀痛', { off: ['shoulder'] }], ['在宿舍 20 分鐘', { minutes: 20, only: ['mat'] }],
+    ['今天想練胸，但是史密斯有人在用', { avoid: ['smith'], mix: 'chest' }], ['腿推機壞了', { avoid: ['legpress'] }], ['肩膀痠，跳過', { off: ['shoulder'] }], ['肩膀痛', { off: ['shoulder'] }], ['在宿舍 20 分鐘', { minutes: 20, only: ['mat'] }], ['宿舍只有彈力帶', { only: ['band', 'mat'] }],
     ['半小時練屁股', { minutes: 30, mix: 'glute' }], ['不想練腿也沒有槓鈴', { avoid: ['rack'], off: ['legs'] }], ['今天好累', null], ['', null],
   ]) assert.deepEqual(C.parseWish(t), want, t);
   const s = st(); s.gyms.ncu.equip = NCU_EQUIP;
-  for (const t of ['今天只有 30 分鐘和啞鈴', '在宿舍 20 分鐘', '不想練腿', '沒有槓鈴', '半小時練屁股', '只有單槓']) {
+  for (const t of ['今天只有 30 分鐘和啞鈴', '在宿舍 20 分鐘', '不想練腿', '沒有槓鈴', '半小時練屁股', '只有單槓', '宿舍只有彈力帶']) {
     const w = C.parseWish(t), p = C.wishPlan(s, 0, w, {}), ex = p.items.map(i => EX[i.ex]); assert.ok(ex.length > 1, `${t} 只排到 ${ex.length} 個`); assert.ok(p.mins <= (w.minutes || 60), `${t} 排了 ${p.mins} 分鐘`);
     if (w.only) assert.ok(ex.every(e => w.only.includes(e.equip)), t); if (w.avoid) assert.ok(ex.every(e => !w.avoid.includes(e.equip)), t); if (w.off) assert.ok(ex.every(e => !w.off.includes(e.main)), t);
   }

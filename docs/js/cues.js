@@ -4,7 +4,7 @@ import { ARTS } from './arts.js';
 import { worldBoss } from './core.js';
 import { veiled } from './prize.js';
 
-const DAYS = [10, 30, 50, 75, 100, 150, 200, 250, 300, 365, 500, 730, 1000], RUNS = [7, 14, 30, 60, 100, 200, 365], PALS = [10, 25, 50, 100, 150, 200];   // 練滿幾天、連續登入幾天、小隊幾隻
+const DAYS = [10, 30, 50, 75, 100, 150, 200, 250, 300, 365, 500, 730, 1000], RUNS = [7, 14, 30, 60, 100, 200, 365], PALS = [10, 25, 50, 100, 150, 200, 250];   // 練滿幾天、連續登入幾天、小隊幾隻
 export const snap = (st, rw) => {
   const at = id => rw.feats.find(f => f.id === id).n, { login, crew, lit } = rw.f;
   return { full: at('perfe'), days: at('years'), top: at('build'), run: login.best, crew, world: st.world, veil: veiled(st), hush: rw.feats.filter(f => f.hint && f.lv && !f.dog).map(f => f.id), spots: rw.feats.filter(f => f.region && f.done).map(f => f.region), signs: Object.keys(lit).filter(id => lit[id] > 7), arts: ARTS.filter(a => !/^[gf]a[ab]\d/.test(a.id) && a.got(st, rw)).map(a => a.id) };   // 石破花開的插圖翻牌的時候就看過了，不用再演一次

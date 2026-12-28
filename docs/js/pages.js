@@ -55,7 +55,7 @@ export function Feats({ st, up, rw, go, say, look, aim, open, film }) {
   if (tab === 'seven') return html`${tabs}<${Seven} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
   if (tab === 'title') return html`${tabs}<section><p>拿到 <b class="num">${rw.titles.filter(t => t.got).length}/${rw.titles.length}</b> 個。比成就難很多，達成就自動拿到。戴上以後，名字旁邊有名牌、腳下有光環，朋友在地圖上和你的頁面都看得到。</p></section><${Titles} st=${st} up=${up} rw=${rw} say=${say} look=${look} />`;
   return html`${tabs}<section><${DailyCard} st=${st} open=${() => open('daily')} /></section><section><div class="row between"><h2>環島進度</h2><${Money} rw=${rw} /></div><p>${next ? html`累積練了 ${rw.days} 天，再 <b>${next.goal - rw.days} 天</b>到${MARKS[next.id][0]}。` : `環島一圈完成了，累積練了 ${rw.days} 天。`}</p>
-      <div class="route" ref=${ref}>${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
+      <div class="route" ref=${ref} tabindex="0" role="group" aria-label="環島進度，可以左右捲">${stops.map(f => html`<div class=${f.lv ? 'got' : f === next ? 'now' : ''}><${Sight} id=${f.id} size=${78} dim=${!f.lv} /><i></i><small class="num">${f.goals[0]} 天</small><b>${MARKS[f.id][0]}</b></div>`)}</div>
       <button class="btn alt" onClick=${() => go('shop')}>去商店花掉</button></section>
     <section><h2>中大人才懂</h2><p class="soft">從大家抱怨中大的話和這幾年的新聞變來的，只留梗，不點名任何人。還有幾個藏在隱藏成就，五個變成了校園地標。</p>${rw.feats.filter(f => LORE.includes(f.id)).map(row)}</section>
     <section><h2>各地收集</h2><p class="soft">一個區域的地標全部蓋好，再多給一次鑽石。</p>${sets.map(row)}</section>

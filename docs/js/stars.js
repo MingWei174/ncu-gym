@@ -1,7 +1,7 @@
 // 星座神祕賞那一頁：會亮起來的星圖、三十顆星、八件限定、十二宮的進度。規則在 prize.js，星座的資料在 signs.js
 import { html, useState } from '../vendor/preact-htm.js';
 import { drawDoll, Stage, still } from './doll.js';
-import { Count, full, last, MOST, podium, Prize, prizeName, useTear } from './event.js';
+import { Count, full, kindOf, last, MOST, podium, Prize, prizeName, useTear } from './event.js';
 import { glow, starry } from './fx.js';
 import { num } from './log.js';
 import { gradeName, gradeOf, mine, pool, STARS, titled } from './prize.js';
@@ -37,10 +37,10 @@ export function StarBox({ st, up, say, rw, g, ev, film, onEnd }) {
       <div class="sky2"><${Chart} id=${ev.id} lit=${lit} /><p><b class="num">${lit.length}</b> / 8 顆亮了</p></div>
       <div class="stubs"><p><b class="num">${t.spare}</b><small>張免費籤</small></p><p><b class="num">${t.left}</b><small>顆還沒摘</small></p><p><b class="num"><${Coin} size=${20} />${num(rw.coin)}</b><small>一顆 ${ev.price} 金幣</small></p></div>
       <div class="board night" role="group" aria-label=${`${all} 顆星，最多挑 ${MOST} 顆`}>${Array.from({ length: all }, (_, i) => i + 1).map(n => { const id = torn[n], gr = id && gradeOf(ev, id); return html`<button key=${n} disabled=${!!id} class=${id ? `out g${gr}` : ''} style=${`--d:${(n * 37) % 23 / 10}s`} aria-pressed=${picks.includes(n)} onClick=${() => pick(n)} aria-label=${id ? `${n} 號，${gradeName(gr)}，${prizeName(id)}` : `${n} 號`}><i></i>${id ? html`<b>${gr}</b>` : html`<span class="num">${n}</span>`}</button>`; })}</div>
-      ${bar}<p class="soft">三十顆星，八顆是限定，每顆都有獎。點一顆自己挑，一次最多 ${MOST} 顆；裡面是什麼，在你按下去的時候才從剩下的獎裡隨機決定。</p></section>
+      ${bar}<p class="soft">三十顆星，八顆是限定${cash[0][2].length > 2 ? '、一顆是這個星座的小隊員' : ''}，每顆都有獎。點一顆自己挑，一次最多 ${MOST} 顆；裡面是什麼，在你按下去的時候才從剩下的獎裡隨機決定。</p></section>
     <${Tabs8} list=${tabs} now=${tab} pick=${setTab} label="這個星座有什麼" />
     ${tab === 'gifts' && html`<section><h2>八件限定</h2><${Gifts} id=${ev.id} got=${got} g=${g} /><${Hidden} id=${ev.id} done=${lit.length > 7} st=${st} g=${g} /></section>`}
-    ${tab === 'cash' && html`<section><h2>其他的獎</h2>${cash.map(([gr, , ids], i) => { const n = rest[i + 5].left.length; return html`<div class=${`prize g${gr} ${n ? '' : 'gone'}`} key=${gr}><b>${gr}<small>賞</small></b><div class="pics">${[...new Set(ids)].map(id => html`<figure key=${id}><${Prize} id=${id} g=${g} size=${58} /><figcaption>${prizeName(id)}</figcaption></figure>`)}</div><p class="num"><b>${n}</b>/${ids.length}<small>${pct(n)}</small></p></div>`; })}
+    ${tab === 'cash' && html`<section><h2>其他的獎</h2>${cash.map(([gr, , ids], i) => { const n = rest[i + 5].left.length; return html`<div class=${`prize g${gr} ${n ? '' : 'gone'}`} key=${gr}><b>${gr}<small>賞</small></b><div class="pics">${[...new Set(ids)].map(id => html`<figure key=${id}><${Prize} id=${id} g=${g} size=${kindOf(id) ? 82 : 58} /><figcaption>${prizeName(id)}${kindOf(id) && html`<small>${kindOf(id)}</small>`}</figcaption></figure>`)}</div><p class="num"><b>${n}</b>/${ids.length}<small>${pct(n)}</small></p></div>`; })}
       <p class="soft">每一件限定，下一顆抽中的機率現在是 ${pct(1) || '0%'}。已經有的又抽到，會換成鑽石。星光寶箱到「魔王」那一頁打開。</p></section>`}
     ${tab === 'twelve' && html`<section><h2>十二宮 <small class="num">${full12}/12</small></h2><p class="soft">一個月換一個星座，每年輪一圈。今年沒集滿的，明年同一個星座回來時可以接著集。十二個都集滿，會拿到最高級的稱號和背景。</p>
       <div class="wheel12">${Object.values(SIGNS).map(s => { const l = litOf(s.id, got); return html`<button key=${s.id} class=${`${l.length > 7 ? 'on' : ''} ${s.id === ev.id ? 'now' : ''}`} onClick=${() => setOpen(s.id)}><${Chart} id=${s.id} lit=${l} w=${110} h=${92} live=${false} /><b>${s.name}</b><small class="num">${l.length > 7 ? '集滿了' : `${l.length}/8`}</small></button>`; })}</div></section>`}

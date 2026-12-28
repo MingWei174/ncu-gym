@@ -14,7 +14,7 @@ export const Rings = ({ x, aim, size = 34 }) => html`<svg class="rings" width=${
 
 // 某一天的五項：每個數字都點得進去改，還沒記的點了就填
 export function MoveCard({ st, day, look, onFix }) {
-  const x = C.moveAt(st, day), aim = C.aimOf(st), done = full(st, x), has = Object.keys(x).length > 0, row = (k, goal) => html`<button key=${k} style=${`--c:${HUE[k]}`} aria-label=${`${C.MOVE[k][0]}${x[k] == null ? '還沒記，點一下填' : ` ${show(k, x[k])} ${C.MOVE[k][1]}，點一下修改`}`} onClick=${() => onFix(k)}><small>${C.MOVE[k][0]}</small><p class="num"><b>${show(k, x[k])}</b> ${goal ? `/ ${num(aim[k])} ` : ''}${C.MOVE[k][1]}</p><i>${x[k] == null ? '填' : '改'}</i></button>`;
+  const x = C.moveAt(st, day), aim = C.aimOf(st), done = full(st, x), has = Object.keys(x).length > 0, row = (k, goal) => html`<button key=${k} style=${`--c:${HUE[k]}`} onClick=${() => onFix(k)}><small>${C.MOVE[k][0]}</small><p class="num"><b>${show(k, x[k])}</b> ${goal ? `/ ${num(aim[k])} ` : ''}${C.MOVE[k][1]}</p><i>${x[k] == null ? '填' : '改'}</i></button>`;
   return html`<div class="move"><div class="ring3"><${Rings} x=${x} aim=${aim} size=${126} /><span><${Face} d=${{ ...look.me, bg: '', title: '', pose: done ? 'cheer' : 'idle' }} size=${34} /></span></div><div class="mv">${C.RINGS.map(k => row(k, 1))}</div><div class="mv two">${row('burn')}${row('km')}</div>
       <p class=${done ? 'all' : 'say'}>${done ? '三個圈都滿了' : has ? `${flowers(x.steps || 0) ? `走的路開了 ${flowers(x.steps)} 朵花。` : ''}哪個數字不對，點它就能改。` : `${day === C.ymd() ? '今天' : '這天'}還沒有活動紀錄。點數字自己填，或讀一張健康 App 的截圖。`}</p></div>`;
 }

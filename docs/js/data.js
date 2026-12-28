@@ -162,7 +162,18 @@ sledpush,推雪橇,cardio,cardio,legs,sled,t,min
 ropes,戰繩,cardio,cardio,,rope,t,min
 jumprope,跳繩,cardio,cardio,,jumpr,t,min
 airbike,風扇車,cardio,cardio,,airb,t,min
-ski,滑雪機,cardio,cardio,,ski,t,min`;
+ski,滑雪機,cardio,cardio,,ski,t,min
+pullover,啞鈴仰臥拉舉,,back,chest,db,i,kg
+bpress,彈力帶推胸,push,chest,shoulder arms,band,c,bw
+bpulld,彈力帶直臂下壓,pulldown,back,,band,i,bw
+brow,彈力帶坐姿划船,row,back,arms,band,c,bw
+bface,彈力帶面拉,rear,shoulder,back,band,i,bw
+blat,彈力帶側平舉,side,shoulder,,band,i,bw
+bohp,彈力帶肩推,press,shoulder,arms,band,c,bw
+bsquat,彈力帶深蹲,squat,legs,core,band,c,bw
+brdl,彈力帶硬舉,hinge,legs,back,band,c,bw
+bcurl,彈力帶彎舉,curl,arms,,band,i,bw
+btri,彈力帶過頭伸展,tri,arms,,band,i,bw`;
 
 export const LIST = ROWS.trim().split('\n').map(r => {
   const [id, name, pat, main, also, equip, kind, load] = r.split(',');
@@ -172,7 +183,7 @@ export const EX = Object.fromEntries(LIST.map(e => [e.id, e]));
 
 // 平常怎麼叫：俗名 → 可能是哪些動作。前面的優先，常做的和這間有的會再往前排
 export const SAID = Object.entries({
-  '胸靠划船 胸墊划船': 'csrow rowm', '直腿硬舉': 'sldl smithsl', '前蹲': 'fsquat', '單腳蹲': 'onesquat', '登階 踩階': 'stepup', '夾腿 內收 大腿內側': 'adduct', '坐姿側平舉': 'seatlat', '仰臥三頭 躺著三頭': 'skull', '脖子 頸部 點頭': 'neck', '彈力帶 彈力圈': 'bandext bandwalk', '倒立伏地挺身 倒立挺身': 'pike', '史密斯臀推': 'smithhip',
+  '胸靠划船 胸墊划船': 'csrow rowm', '直腿硬舉': 'sldl smithsl', '前蹲': 'fsquat', '單腳蹲': 'onesquat', '登階 踩階': 'stepup', '夾腿 內收 大腿內側': 'adduct', '坐姿側平舉': 'seatlat', '仰臥三頭 躺著三頭': 'skull', '脖子 頸部 點頭': 'neck', '彈力帶 彈力圈 彈力繩 阻力帶': 'bpress brow bsquat blat bcurl brdl bpulld bface bohp btri bandext bandwalk', '仰臥拉舉 拉舉 啞鈴拉舉': 'pullover', '倒立伏地挺身 倒立挺身': 'pike', '史密斯臀推': 'smithhip',
   '臥推 卧推': 'bench dbbench smithbench', '上斜臥推 上斜胸推 上斜推': 'incdb incbb incsmith incm', '胸推 胸推機 推胸': 'chestpress dbbench bench', '夾胸 蝴蝶機 飛鳥': 'flym cablefly dbfly', '伏地挺身 俯臥撐': 'pushup', '雙槓 撐體': 'dip',
   '肩推 推肩 軍推': 'dbohp shoulderm smithohp ohp', '側平舉 平舉 側舉': 'lateral cablelat', '面拉 臉拉': 'facepull', '後三角 反向飛鳥 反飛': 'rearm cablerear rearfly', '聳肩': 'shrug smithshrug',
   '下拉 高拉 背部下拉': 'latpull closepull', '引體 拉單槓 單槓': 'pullup asspull', '輔助引體': 'asspull', '輔助雙槓 輔助撐體': 'assdip', '直臂下壓': 'cablepull', '划船 坐姿划船': 'rowm cablerow dbrow bbrow tbar', '啞鈴划船': 'dbrow', 't槓': 'tbar',
@@ -223,6 +234,7 @@ export const MIX = {
   legs: { name: '腿', why: '整條腿一次練完。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['legext', 2], ['legcurl backext', 2], ['glutem hipthrust hipm bridge', 2], ['calfm calf', 2]] },
   two: { name: '全身（兩天版）', why: '一週只能來兩天，就每次都練全身。', slots: [['hack legpress smithsquat squat goblet', 3], ['bbrdl dbrdl', 3], ['incsmith chestpress incdb bench dbbench', 3], ['dbohp shoulderm smithohp ohp', 2], ['latpull rowm asspull dbrow', 3], ['rearm cablerear rearfly facepull', 2]] },
   home: { name: '在家啞鈴', only: ['db', 'mat'], why: '只要一對啞鈴和地板。放下去數 3 秒，輕的也會變難。', slots: [['goblet', 3], ['dbrdl', 3], ['dbbench', 2], ['pushup', 1], ['dbrow', 3], ['lateral', 2]] },
+  band: { name: '一條彈力帶', only: ['band', 'mat'], why: '宿舍就能練。拉到最緊的地方停半秒，放回去慢慢數 3 秒。', slots: [['bsquat', 3], ['brdl', 3], ['bpress', 3], ['brow', 3], ['blat', 2], ['bcurl', 2], ['btri', 2]] },
 };
 
 // 中大節次，每節 50 分鐘：1 是 8:00，Z 是中午 12:00，A 是 18:00（課務組「課程時間表使用說明」）
@@ -284,9 +296,16 @@ export const FOES = [
   ['fridg', '半夜的冰箱', 'core', '開門看一下，又不會怎樣。', '晚上十一點，牠的燈是全家最亮的。看一下就好，關起來，去刷牙。', '一口溫開水', ['#DDF1F6', '#92C6D6']],
   ['claw', '夾娃娃機', 'arms', '再十塊，這次一定夾到。', '爪子永遠差一點點。同樣的時間，你的二頭已經做完四組，而且不會鬆掉。', '一隻真的夾到的娃娃', ['#FFE1EA', '#F29AB4']],
   ['wokkk', '甩鍋大王', 'shoulder', '這不是我弄的，是他。', '隨手一甩，鍋就飛到你背上。肩膀練好一點，鍋子不用背，接住再丟回去就好。', '一只刷乾淨的鍋子', ['#E6E3EE', '#9C96B0']],
+  // 第五批
+  ['redli', '紅燈大王', 'cardio', '還有九十九秒。', '每個路口都剛好是紅的。站著等的時候原地踏步，等牠變綠，你已經熱好身了。', '一盞一路都是綠的燈', ['#FFE1DC', '#EE9384']],
+  ['scoot', '兩百公尺騎一下', 'legs', '才兩百公尺，騎一下就到了。', '從宿舍到教室也要騎。走過去只多三分鐘，腿會記得。', '一雙走到教室的鞋', ['#DDF5EE', '#86CDB8']],
+  ['unrea', '未讀九十九', 'chest', '你有九十九則未讀。現在是一百則。', '一直跳一直跳，連深呼吸都忘了。把胸口打開，先推完這組，訊息不會跑掉。', '已讀的那個勾勾', ['#FFE0E4', '#F08C9A']],
+  ['boxup', '搬宿舍紙箱', 'back', '我很輕，真的。小心你的腰。', '一年只出現兩次，每次都疊到天花板。背挺直、用腿站起來，牠就只是一堆紙箱。', '一捲還沒用完的膠帶', ['#F6E6CC', '#D3A56C']],
+  ['carts', '湊免運購物車', 'arms', '再買八十七元就免運了。', '為了省六十塊，多花了三百。把車推回去，手臂痠一點，錢包就不痠了。', '一張沒有用掉的折價券', ['#FFEBCB', '#F0B25E']],
+  ['loadi', '轉圈圈', 'shoulder', '讀取中……百分之九十九。', '停在百分之九十九，已經二十分鐘了。學牠的樣子轉轉肩膀，轉十五圈，牠就跑完了。', '百分之百', ['#E0E6FA', '#98A8E4']],
 ].map(foe);
 // 打贏一隻馬上換下一隻：照這個順序輪，連著五隻的弱點都不一樣（最後接回第一隻也是）
-export const ROTA = 'rain towel sofa bag bed owl talk wing phone scale mirro snail due dust hotpo gaze ache boba lift cat mos chair quack parro cup ego cal sunny card soda plug tv slipp bills bus shirt chips jar windy queue sheep bomb canon fridg claw wokkk'.split(' ');   // 新的只能接在最後面，已經打過的那幾週才不會換成別隻
+export const ROTA = 'rain towel sofa bag bed owl talk wing phone scale mirro snail due dust hotpo gaze ache boba lift cat mos chair quack parro cup ego cal sunny card soda plug tv slipp bills bus shirt chips jar windy queue sheep bomb canon fridg claw wokkk redli scoot unrea boxup carts loadi'.split(' ');   // 新的只能接在最後面，已經打過的那幾週才不會換成別隻
 export const GIANTS = [
   ['yeti', '冷氣雪怪', '', '外面三十五度，別出門。', '頭上頂著一台永遠十六度的冷氣。要大家一起把牠推出去曬太陽。', '冰箱貼：雪怪的腳印', ['#D6EEFB', '#7FB4DA']],
   ['octo', '遊戲機大章魚', '', '再一場，真的最後一場。', '八隻手各拿一支搖桿，要同時打掉才會停。', '破關的記憶卡', ['#E8D9F8', '#8E63C4']],
@@ -300,6 +319,8 @@ export const GIANTS = [
   ['hydra', '分組報告九頭蛇', '', '我以為是你要做。', '砍掉一個藉口，又長出兩個。目前只看得到五個頭，另外四個從開學就沒有出現過。', '一份大家都有寫的報告', ['#E2F2E2', '#92C49E']],
   ['mahjo', '麻將山大王', '', '三缺一，就等你。', '一坐下去就是八圈。剛好四個人，不如改成一人一台輪流練，輪一輪也是一圈。', '一張沒有人要的北風', ['#E0F3E8', '#7FBF9C']],
   ['karok', '夜唱音響王', '', '再一首，真的最後一首。', '從九點唱到早上六點，隔天的課全部睡過去。大家一起把插頭拔掉，回音要三分鐘才會停。', '一支還熱熱的麥克風', ['#DCD3F6', '#7C66B8']],
+  ['elder', '長輩圖大蓮花', '', '早安，平安喜樂。你是不是胖了？', '每天早上六點準時開花，一開花就問薪水、問對象、問體重。大家輪流回一句「早安」，牠就滿意地合起來了。', '一張會發光的早安圖', ['#FFE4F1', '#F0A2C8']],
+  ['scalp', '搶票大黃牛', '', '內野兩張，八千，不二價。', '開賣三秒就全部賣完，票都黏在牠身上。一隊人一起推，票就一張一張掉下來了。', '一張原價的票', ['#FFF0BE', '#EEBE3C']],
 ].map(foe);
 // 世界魔王：所有登入的人一起打，每週一隻
 export const WORLDS = [
@@ -315,5 +336,7 @@ export const WORLDS = [
   ['price', '漲價暴龍', '', '雞胸肉又漲五塊，要不要？', '牠一走過，菜單上的數字就全部改一遍。大家一起買、一起煮、一起分，牠就變小了。', '一張去年的菜單', ['#E9F2CC', '#A3C070']],
   ['smog', '紫爆霾霾', '', '今天空氣不好，全部待在家吧。', '從煙囪裡長出來的，把整座城市罩成紫色。那天不要在外面跑，全部的人進重訓室集合。', '一口很乾淨的空氣', ['#E0D6EC', '#8E7CB0']],
   ['busyy', '忙完這陣子大樓', '', '等我忙完這陣子再說。', '一百零一層，每一層的燈都亮著，每一層都在說下禮拜就會好一點。先空三十分鐘出來，燈會一盞一盞關掉。', '準時下班的一張卡', ['#DCE5F4', '#7F98C6']],
+  ['monda', '星期一', '', '又是我。', '全世界最準時的魔王，七天來一次，從來不請假。一個人面對牠很難，大家一起，就只是星期一而已。', '一個星期五的下午', ['#DAE2F4', '#7C90C6']],
+  ['virus', '哈啾大王', '', '哈……哈……哈啾！', '一個噴嚏就傳遍整間教室。用完器材擦一下、水喝夠、早點睡，大家都做，牠就沒有地方住了。', '一包還沒拆的衛生紙', ['#E2F3D2', '#9CC678']],
 ].map(foe);
 export const FOE = Object.fromEntries([...FOES, ...GIANTS, ...WORLDS].map(f => [f.id, f]));

@@ -10,6 +10,8 @@ import { FOE, FOES, GIANTS, ROTA, WORLDS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, F
 
 export const DAY = 864e5;
 const two = n => String(n).padStart(2, '0');
+// 在 LINE、IG、Dcard 這些 App 裡面打開的網頁不是真的瀏覽器，Google 不讓人登入。LINE 有網址參數可以自己跳出去，其他的要使用者按選單
+export const boxed = (ua, alone) => (/ Line\//.test(ua) ? 'line' : /; wv\)|FBA[NV]\/|Instagram|Barcelona/.test(ua) || (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua) && !alone) ? 'app' : '');
 export const ymd = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 export const hm = m => `${two(Math.floor(m / 60))}:${two(Math.round(m) % 60)}`;
 export const minuteOf = (t = Date.now()) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -161,7 +163,7 @@ export function boss(st, wk, get = w => week(st, w)) {
   const b = { ...foe, hp, left, hit, by, stage: staged(hit, hp, left) }; return { ...b, list: [b], won: left ? 0 : 1, no: 1, first: !past.length };
 }
 // 大隻的名單變長以前的週，照當時的 6 隻輪：打贏過的不會換成別隻。之後再加新的，這一行也要多記一段
-const nth = (list, n, wk) => { const m = wk < '2026-12-28' ? 6 : wk < '2027-01-04' ? 9 : list.length; return list[(n % m + m) % m]; };
+const nth = (list, n, wk) => { const m = wk < '2026-12-28' ? 6 : wk < '2027-01-04' ? 9 : wk < '2027-01-11' ? 12 : list.length; return list[(n % m + m) % m]; };
 // 世界魔王：所有登入的人一起打，每週一隻，打滿三階段。比有沒有來、有沒有吃好和走路，不比重量，一個人一週最多 100 下
 export const SWING = { day: 12, food: 4, walk: 2 };
 export const swing = (st, wk, w = week(st, wk)) => Math.min(100, Math.min(5, w.visits) * SWING.day + w.protein * SWING.food + Math.min(6, Math.floor(w.steps / 7e3)) * SWING.walk);
@@ -471,7 +473,7 @@ export function logAll(st, list, ago = 0, crowd = null, quiet = false, now = Dat
 }
 
 // 臨時改課表：「今天只有 30 分鐘和啞鈴」「不想練腿」「沒有槓鈴」→ 條件；一樣都沒聽到就是 null
-const GEAR = { db: /啞鈴/, rack: /槓鈴|臥推架|深蹲架/, smith: /史密斯/, cable: /滑輪機|繩索|cable|龍門/, bar: /單槓|雙槓/, mat: /徒手|沒有?器材|瑜珈墊|瑜伽墊|地板/, lat: /下拉機/, row: /划船機/, chest: /胸推機/, fly: /蝴蝶機/, shoulder: /肩推機/, legpress: /腿推機/, legext: /腿伸展機/, legcurl: /腿彎舉機/, assist: /輔助(引體|雙槓|撐體|訓練|機)/, tread: /跑步機/, bike: /飛輪|健身車/ };
+const GEAR = { db: /啞鈴/, rack: /槓鈴|臥推架|深蹲架/, smith: /史密斯/, cable: /滑輪機|繩索|cable|龍門/, bar: /單槓|雙槓/, mat: /徒手|沒有?器材|瑜珈墊|瑜伽墊|地板/, band: /彈力(帶|繩|圈)|阻力帶/, lat: /下拉機/, row: /划船機/, chest: /胸推機/, fly: /蝴蝶機/, shoulder: /肩推機/, legpress: /腿推機/, legext: /腿伸展機/, legcurl: /腿彎舉機/, assist: /輔助(引體|雙槓|撐體|訓練|機)/, tread: /跑步機/, bike: /飛輪|健身車/ };
 const WANT = [['upper', /上半身|上身/], ['lower', /下半身|下身/], ['two', /全身/], ['glute', /臀|屁股|腿後/], ['quad', /腿前|股四頭/], ['arms', /手臂|二頭|三頭/], ['core', /腹|核心|肚子/], ['chest', /胸/], ['back', /背/], ['shoulder', /肩/], ['legs', /腿/]], MAIN = { chest: 'chest', back: 'back', shoulder: 'shoulder', arms: 'arms', core: 'core', legs: 'legs', quad: 'legs', glute: 'legs' };
 export function parseWish(text) {
   const t = digits(text).replace(/\s/g, ''), min = sum([...t.matchAll(/(\d+)分/g)].map(m => +m[1])), out = {}; if (min) out.minutes = Math.min(180, Math.max(10, min));

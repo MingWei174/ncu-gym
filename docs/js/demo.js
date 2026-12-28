@@ -177,6 +177,18 @@ export function drawDemo(ctx, m, t, g = FLAT_G, turn = 0) {
 POSES.smithhip = { ...POSES.hipthrust, g: j => [box(0, 1.1, -1.12, 2.4, .24, .95, PAD), ...[-1, 1].map(m => rod([m, 1, -1.12], [m, .05, -1.12], .07, FRAME)), ...smith(j)] };
 POSES.adduct = { ...POSES.abduct, a: POSES.abduct.b, b: POSES.abduct.a, hot: ['quads'], g: j => [...chair(j), ...[0, 1].flatMap(i => { const p = between(j.hip[i], j.K[i], .82), m = i ? 1 : -1; return [box(p[0] - m * .34, p[1], p[2], .16, .56, .5, INK), rod([p[0] - m * .34, p[1] - .2, p[2]], [m * .5, .5, 0], .07, FRAME)]; })] };
 POSES.seatcurl = { ...POSES.legext, a: POSES.legext.b, b: { ...POSES.legext.a, L: [POSES.legext.a.L[0], -118] }, hot: ['hams'] };
+// 彈力帶：同樣的姿勢換成一條帶子。strap 把幾個點接成一條；under 踩在腳下；hook 固定在門上（高度、離多遠）
+const strap = (...p) => p.slice(1).map((q, i) => rod(p[i], q, .06, '#E2574C')), under = (j, a = [1, 0, 0]) => [...strap(j.G[0], ...j.F.map(f => [f[0], .08, f[2] + .16]), j.G[1]), ...hold(j, a)], hook = (j, y, z) => [post(0, z, 0, 6.3, .16), rod([-.2, y, z - .16], [.2, y, z - .16], .09, INK), ...j.G.flatMap(p => strap(p, [0, y, z - .18])), ...hold(j, [1, 0, 0])];
+Object.assign(POSES, {
+  bpress: { a: { ...SPLIT, t: 84, hb: [1.02, .4, .5], el: [1, -.35, -.3] }, b: { ...SPLIT, t: 81, hb: [.5, .5, 1.84], el: [1, -.35, -.3] }, up: 1, hot: ['chest'], v: [112, 8], g: j => [...strap(j.G[0], spot(j.Bc, [-.8, .42, -.1]), spot(j.Bc, [-.36, .42, -.58]), spot(j.Bc, [.36, .42, -.58]), spot(j.Bc, [.8, .42, -.1]), j.G[1]), ...hold(j, [0, 1, 0])] },
+  bpulld: { ...POSES.straight, g: j => hook(j, 6, 2.9) }, bface: { ...POSES.facepull, g: j => hook(j, 4.4, 3.8) },
+  brow: { a: { ...SIT, t: 84, reach: .16, foot: [.3, .5, 1.62], f: 60, hand: [.34, 2.36, 1.2], el: [.5, -.6, -1] }, b: { ...SIT, t: 92, reach: -.06, foot: [.3, .5, 1.62], f: 60, hand: [.6, 2.14, -.22], el: [.5, -.5, -1] }, up: 1, hot: ['lats', 'mid'], v: [62, 9], g: j => [...seat(), ...strap(j.G[0], add(j.F[0], [0, .02, .3]), add(j.F[1], [0, .02, .3]), j.G[1]), ...hold(j, [0, 1, 0])] },
+  blat: { ...POSES.lateral, g: j => under(j, [0, 0, 1]) }, brdl: { ...POSES.dbrdl, g: j => under(j) }, bcurl: { ...POSES.curl, g: j => under(j) },
+  bohp: { a: { ...STAND, t: 91, A: [-34, 90], az: 62 }, b: { ...STAND, t: 91, A: [66, 88], az: 62 }, up: 1, hot: ['side'], v: [28, 7], g: j => under(j) },
+  bsquat: { a: { ...WIDE, hb: [.66, .78, .5], el: [.7, -1, .1] }, b: { ...SQUAT, hb: [.66, .78, .5], el: [.7, -1, .1] }, hot: ['quads', 'glutes'], v: [52, 9], g: j => { const s = m => [spot(j.Bc, [m * .56, 1.02, .16]), spot(j.Bc, [m * .4, .84, -.5])], f = j.F.map(p => [p[0], .08, p[2] + .16]); return [...strap(j.G[0], f[0], f[1], j.G[1]), ...strap(j.G[0], ...s(-1), ...s(1).reverse(), j.G[1]), ...hold(j, [0, 1, 0])]; } },
+  btri: { ...POSES.ohext, g: j => [...seat(), ...j.G.flatMap((p, i) => strap(p, [i ? .3 : -.3, 1.16, -.86])), ...strap([-.3, 1.16, -.86], [.3, 1.16, -.86]), ...hold(j, [1, 0, 0])] },
+  pullover: { a: { ...LIE, hand: [.17, 3.42, -.72], el: [1, -.2, 0] }, m: { ...LIE, hand: [.2, 3.16, -1.96], el: [1, .3, 0] }, b: { ...LIE, hand: [.34, 2.66, -2.32], el: [1, .5, 0] }, hot: ['lats', 'chest'], v: [66, 12], g: j => [...bench(), ...bell(between(j.G[0], j.G[1]), [0, .5, -1], 1.25)] },
+});
 export const MOVES = Object.keys(POSES);
 // 名字不同但動起來一樣的動作，共用一個示範
 const SAME = { incdb: 'incline', cablepull: 'straight', cablerow: 'row', bbrdl: 'rdl', sldl: 'rdl', hipm: 'abduct', dbcurl: 'curl', trim: 'pushdown', hangleg: 'hang', wristup: 'wrist' };
@@ -295,6 +307,17 @@ hipflex|後腳膝蓋著地，前腳踩穩|骨盆往前推，感覺後腳大腿�
 hamstring|坐著腳伸直，膝蓋可以微彎|從骨盆往前折，手往腳的方向|拉到緊就好，不要彈
 quad|一手扶牆，另一手抓同側的腳背|膝蓋靠攏，腳跟往屁股|身體站直，不要往前倒
 chestopen|站在門框中間，手肘 90 度靠在兩側|身體慢慢往前，感覺胸口拉開|肩膀不要聳起來
-sidebend|手舉高，身體往旁邊彎|左右慢慢換|不要往前倒`;
+sidebend|手舉高，身體往旁邊彎|左右慢慢換|不要往前倒
+pullover|躺在椅子上，兩手抓一支啞鈴，舉在胸口上面|手肘微彎，慢慢往頭後面放，放到背拉開，再帶回來|肚子用力，腰不要離開椅子；先用很輕的
+bpress|彈力帶繞過上背，兩手握在胸口兩側，前後腳站穩|往前推到手快打直，兩手往中間靠，停半秒|慢慢放回來，手腕保持直的；身體前傾一點會練到上胸
+bpulld|彈力帶固定在門的上緣，退一步半，屁股往後坐一點|肩膀先往下沉，手打直往大腿壓，停一下|慢慢放到手比頭高一點；手肘越做越彎就是太重
+brow|坐在椅子前半，腳往前伸，彈力帶繞過腳底|手肘往後帶，想著兩邊手肘碰在一起|上半身不要前後晃，放回去數 3 秒
+bface|彈力帶固定在臉的高度，往後站到有張力|往臉拉，手肘跟肩膀一樣高，拳頭往上轉|脖子放鬆；手肘掉下來，就換背在用力了
+blat|兩腳踩住彈力帶，握短一點|手肘帶著往兩邊抬，到肩膀的高度停半秒|慢慢放；沒力了把手肘彎起來，再補幾下
+bohp|踩住彈力帶，兩手舉到肩膀旁邊，肚子用力|往上推到手快打直，最緊的地方停一下|下來數 2 到 3 秒，腰不要往後折；站不穩就跪著做
+bsquat|踩在腳掌正中間，彈力帶繞過肩膀，不要壓在脖子上|屁股往後往下坐，膝蓋跟著腳尖|下去 2 到 3 秒、上來快一點；膝蓋不要往內夾
+brdl|踩住彈力帶，握短一點，膝蓋微彎|屁股往後推，背打直，拉到大腿後面緊|用屁股把身體推直；膝蓋彎太多就練不到腿後
+bcurl|踩住彈力帶，腳踩寬一點會比較重|手心朝上彎，最高點停半秒|慢慢放到手打直，手肘不要往後跑
+btri|坐住彈力帶的一頭，另一頭從背後拉到頭後面|上臂不動，往上伸直|慢慢回到頭後面；手肘不要往兩邊打開，腰不要拱`;
 const CUES = Object.fromEntries((HOW + DRILL_HOW).trim().split('\n').map(r => { const [k, ...v] = r.split('|'); return [k, v]; }));
 export const cuesOf = id => CUES[id] || CUES[demoOf(id)];   // 自己有寫要領就用自己的，沒有才用同一個姿勢的那份

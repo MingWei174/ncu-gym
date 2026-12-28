@@ -203,7 +203,8 @@ const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.m
 const UNIT = { kg: '公斤', db: '公斤（單支）', bw: '額外負重', as: '輔助公斤' };
 
 // iPhone 的主畫面版和 Safari 各存各的資料，所以要在開始之前就提醒
-const SAFARI = navigator.standalone === false, INSTALLED = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const BOXED = C.boxed(navigator.userAgent, navigator.standalone), SAFARI = !BOXED && navigator.standalone === false, INSTALLED = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const Outside = () => html`<div class="note"><p>你是從${BOXED === 'line' ? ' LINE ' : '別的 App '}裡面打開的，Google 不讓這裡登入${BOXED === 'line' ? '。' : '。按右上角的選單，選「在瀏覽器開啟」。'}</p>${BOXED === 'line' && html`<a class="btn big" href="?openExternalBrowser=1">用瀏覽器打開</a>`}</div>`;
 // Android 和電腦的 Chrome 會先問能不能安裝，把它留著，等使用者按按鈕再跳出來
 let asked; addEventListener('beforeinstallprompt', e => { e.preventDefault(); asked = e; dispatchEvent(new Event('installable')); });
 function Install({ bare }) {
@@ -541,12 +542,12 @@ const PROMISE = html`<p><b>朋友看得到：</b>你取的名字、代表你的�
 function Friends({ st, up, soc, say, cloud, onPal, onChat, onVisitPal, news, look, g, go, aim }) {
   const [view, pick] = useView(aim, 'pals', 'team', 'rank', 'role', 'acct');
   const { user, mine, pairs, pals, team, act, wait, fail } = soc;
-  const send = text => { const t = `${text}\n${location.origin}${location.pathname}`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : navigator.clipboard.writeText(t).then(() => say('複製好了，貼給朋友')).catch(() => say(text)); };
+  const send = text => { const t = `${text}\n${location.origin}${location.pathname}?openExternalBrowser=1`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : navigator.clipboard.writeText(t).then(() => say('複製好了，貼給朋友')).catch(() => say(text)); };
   const form = (label, placeholder, button, job) => html`<form class="row" onSubmit=${ev => { ev.preventDefault(); const f = ev.target, v = new FormData(f).get('v').trim(); job(v).then(ok => ok && f.reset()); }}><input class="in grow" name="v" required aria-label=${label} placeholder=${placeholder} autocomplete="off" /><button class="btn" disabled=${wait}>${button}</button></form>`;
   const page = body => html`<section><h2>好友圈</h2>${body}</section>`;
   if (!FIREBASE) return page(html`<p>還沒開通。好友、隊伍和現場回報要有資料庫才能用。開通只要做一次，步驟在專案 README 的「開通好友圈」。</p><p class="soft">其他功能不受影響。</p>`);
   if (soc.down) return page(html`<p>連不上 Google，檢查網路後再試一次。</p><button class="btn" onClick=${() => location.reload()}>重新整理</button>`);
-  if (!user) return page(html`<p>登入後，手機記的在電腦打開也看得到，還能加好友、組隊打魔王。</p><button class="btn big" disabled=${user === undefined} onClick=${() => { up(s => { s.cloud = true; }); S.login().catch(fail); }}>${user === undefined ? '載入中' : '使用 Google 帳號登入'}</button>${KEEP}<p class="soft">${st.sessions.length > 0 ? `這台現在的 ${st.sessions.length} 次訓練也會一起存進去。` : ''}不登入，記錄功能一樣能用，只是紀錄只在這台。</p>`);
+  if (!user) return page(html`<p>登入後，手機記的在電腦打開也看得到，還能加好友、組隊打魔王。</p>${BOXED ? html`<${Outside} />` : html`<button class="btn big" disabled=${user === undefined} onClick=${() => { up(s => { s.cloud = true; }); S.login().catch(fail); }}>${user === undefined ? '載入中' : '使用 Google 帳號登入'}</button>`}${KEEP}<p class="soft">${st.sessions.length > 0 ? `這台現在的 ${st.sessions.length} 次訓練也會一起存進去。` : ''}不登入，記錄功能一樣能用，只是紀錄只在這台。</p>`);
   const account = html`<p>${where(st, cloud)}</p>`, bye = html`<button class="btn alt" onClick=${() => cloud.leave().catch(fail)}>登出</button>`;
   if (mine === undefined) return page(soc.err ? html`<p>${soc.err}</p><button class="btn" onClick=${() => location.reload()}>再試一次</button>` : html`<p class="soft">載入中</p>`);
   if (!mine) return page(html`<p>取一個朋友認得出來的名字，之後可以改。</p><form class="block" style="padding:0" onSubmit=${ev => { ev.preventDefault(); const name = new FormData(ev.target).get('v').trim(); if (name) act(() => S.signUp(st, name)); }}><label class="f">朋友看到的名字<input name="v" required maxlength="12" defaultValue=${st.name} autocomplete="off" /></label>${PROMISE}<button class="btn big" disabled=${wait}>加入好友圈</button></form><h3>帳號</h3>${account}${bye}`);
@@ -612,7 +613,7 @@ function Hello({ onStart, say }) {
   return html`<div class="hello"><div class="map"><${Scene} data=${{ list, n: 26, word: '26 人', me: { who: 'me', g: { ...g, arms: .5, chest: .4, shoulder: .4 }, wear: { hat: 'band.0' }, name: '你的松鼠' }, pet: { who: 'pet', wear: {}, name: '阿鐵' }, marks: ['cone', 'lake', 'taipei101'], at: { cone: [0, -2], lake: [2, 0], taipei101: [-4, -4] }, crew: ['egg', 'boba', 'salad'], boss: { id: 'boba', left: 6, hp: 10 } }} w=${innerWidth} h=${innerHeight} spot="hello" label="松鼠鎮：練一次，鎮上就多一棟房子" /></div>
     <main><section><h1><img class="logo" src="icons/logo.svg" alt="健好就瘦 Fit then Lean" /></h1><p>你練瘦，牠練壯。練一次，松鼠鎮就多一棟房子；路上有幾隻松鼠，重訓室現在就有幾個人。</p>
       ${SAFARI && html`<p class="note">iPhone 請先按 Safari 的「分享」，選「加入主畫面」，再從主畫面打開來開始。主畫面版和 Safari 的紀錄是分開存的。</p>`}
-      ${FIREBASE && !mark && html`<h3>登入帳號</h3><p>紀錄跟著帳號走，手機和電腦是同一份。用過的話，登入就接著上次的。</p><button class="btn big" disabled=${sdk !== 'on'} onClick=${back}>${sdk === 'off' ? '連不上 Google' : sdk === 'on' ? '使用 Google 帳號登入' : '載入中'}</button>${KEEP}<h3>第一次用，先設定</h3>`}
+      ${FIREBASE && !mark && html`<h3>登入帳號</h3><p>紀錄跟著帳號走，手機和電腦是同一份。用過的話，登入就接著上次的。</p>${BOXED ? html`<${Outside} />` : html`<button class="btn big" disabled=${sdk !== 'on'} onClick=${back}>${sdk === 'off' ? '連不上 Google' : sdk === 'on' ? '使用 Google 帳號登入' : '載入中'}</button>`}${KEEP}<h3>第一次用，先設定</h3>`}
       <form class="block" style="padding:0" onSubmit=${e => { e.preventDefault(); onStart({ name: new FormData(e.target).get('name').trim(), days, goal, exp, ...mark }); }}>
         <label class="f">幫牠取名字<input name="name" maxlength="12" placeholder="果果" autocomplete="off" /></label>
         <h3>一週想練幾天</h3>${chips(days, setDays, [1, 2, 3, 4, 5, 6].map(n => [n, `${n} 天`]))}

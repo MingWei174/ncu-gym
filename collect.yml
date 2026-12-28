@@ -3,20 +3,35 @@ name: 收集重訓室人數
 # 開館時間每 5 分鐘抓一次，存到獨立的 data 分支，所以不會跟你 push 程式碼互相衝突。
 # GitHub 的排程常常晚到，忙的時候會直接跳過，所以一天多叫幾次：已經有人在收就馬上結束，沒有才接手。
 # 一個工作最長 6 小時：跑 5.5 小時就自動接力，21:10 收工。
+# 只靠排程的話，每天第一次常常拖到下午一點半，早上都沒收到。所以收工時先排好明天早上那一輪，
+# 等待交給 GitHub：Settings → Environments → New environment → 名稱 morning → 勾 Wait timer 填 660 → Save。
+# 等的時候不佔機器。沒設定也不會壞，只是跟以前一樣靠排程。
 on:
   workflow_dispatch:           # 手動按 Run workflow，或上一輪接力
+    inputs:
+      night: { description: "收工後自動用的，手動按的時候不用勾", type: boolean, default: false }
   push:
     branches: [main]           # 你 push 的時候也順便看一下有沒有在收
   schedule:
-    - cron: "8,23,38,53 0-12 * * *"   # 台灣 08:08 到 20:53，每 15 分鐘看一次
+    - cron: "8,23,38,53 18-23,0-12 * * *"   # 台灣 02:08 到 20:53，每 15 分鐘看一次。半夜就開始叫，是因為常常晚好幾個小時才到
 
 permissions:
   contents: write              # 存資料
   actions: write               # 接力下一輪
 
 jobs:
+  night:
+    name: 等到明天早上
+    if: inputs.night
+    runs-on: ubuntu-latest
+    environment: morning
+    steps:
+      - run: date
+
   look:
     name: 需要接手嗎
+    needs: night
+    if: ${{ !cancelled() && needs.night.result != 'failure' }}   # 平常 night 會跳過，跳過也要往下走
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.look.outputs.go }}
@@ -25,16 +40,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TZ: Asia/Taipei
+          NIGHT: ${{ inputs.night }}
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" --jq .commit.committer.date 2>/dev/null) || last=1970-01-01
           idle=$(( ($(date +%s) - $(date -d "$last" +%s)) / 60 )); now=$(date +%H%M)
           echo "上次存資料是 $idle 分鐘前"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { [ "$idle" -ge 12 ] && [ "$now" -ge 800 ] && [ "$now" -lt 2110 ]; }; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+          if { [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$NIGHT" != true ]; } || { [ "$idle" -ge 12 ] && [ "$now" -ge 750 ] && [ "$now" -lt 2110 ]; }; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
 
   collect:
     name: 收集
     needs: look
-    if: needs.look.outputs.go == 'yes'
+    if: ${{ !cancelled() && needs.look.outputs.go == 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     concurrency:
@@ -66,8 +82,8 @@ jobs:
             sleep 300
           done
 
-      - name: 還沒閉館就接力下一輪
+      - name: 還沒閉館就接力下一輪，收工了就排明天早上
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref main; fi
+        run: if [ "$(date +%H%M)" -lt 2050 ]; then gh workflow run collect.yml --ref main; else gh workflow run collect.yml --ref main -f night=true; fi

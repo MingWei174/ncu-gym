@@ -1,6 +1,7 @@
 // 狗以外的夥伴（貓、兔子、企鵝、水豚、狼……和十二星座），跟 cast.js 的狗用同一副骨架，所以每個姿勢、每件衣服都通用。這裡只寫長相不一樣的地方
 import { G, hill, LOOP, ribbon, round, wave } from './cast.js';
 import { chain, egg, limb, mix, pic, ring } from './figure.js';
+import { thick } from './herd.js';
 
 export const INK = '#2B2233', H0 = { skip: 0 }, B0 = { bow: 1, skip: 0 }, TAU = Math.PI * 2, two = f => [-1, 1].flatMap(f), many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
 export const daisy = (m, s, c, d = '#F2B632', o = B0) => [...many(5, k => egg(G(m, Math.sin(k * 1.2566) * s * .5, Math.cos(k * 1.2566) * s * .5, 0, 0, 0, -k * 72), [s * .32, s * .44, s * .13], c, o)), egg(G(m, 0, 0, s * .08), [s * .22, s * .22, s * .16], d, o)];
@@ -22,12 +23,14 @@ export const EARS = {
   bear: (C, k, sw, D) => { const s = D.earz || 1, m = G(C, k * .84, .7, -.06, -4, k * 16, k * -(18 + sw)), c = D.earc || D.coat; return [egg(m, [.3 * s, .3 * s, .17], c, { ...H0, ear: 1 }), egg(G(m, 0, -.02, .1), [.18 * s, .18 * s, .1], D.inner, { ...H0, ear: 1 })]; },
   side: (C, k, sw, D, S) => { const m = G(C, k * .98, .36, -.04, 10, k * -16, k * -(100 + sw * 2)), c = D.earc || D.coat; return [limb(m, [0, 0, 0], .16, [0, .34, 0], .24, c, S), limb(m, [0, .34, 0], .24, [0, .7, 0], .07, c, S), limb(m, [0, .16, .2], .1, [0, .56, .16], .1, D.inner, S)]; },
   colt: (C, k, sw, D, S) => { const m = G(C, k * .5, .84, -.1, -6, k * -10, k * -(16 + sw)); return [limb(m, [0, 0, 0], .24, [k * .03, .52, 0], .05, D.coat, S), limb(m, [0, .06, .16], .13, [k * .02, .44, .1], .03, D.inner, S)]; },
+  roo: (C, k, sw, D, S) => { const m = G(C, k * .5, .78, -.06, -4, k * -8, k * -(20 + sw)); return [limb(m, [0, 0, 0], .24, [k * .05, .74, 0], .15, D.coat, S), limb(m, [0, .1, .15], .13, [k * .05, .7, .12], .08, D.inner, S)]; },
   tuft: (C, k, sw, D, S) => { const m = G(C, k * .62, .78, 0, -8, 0, k * -(34 + sw)); return [limb(m, [0, 0, 0], .28, [k * .04, .56, 0], .03, D.earc || D.coat, S), limb(m, [0, .05, .16], .14, [k * .03, .38, .1], .03, D.inner, S)]; },
 };
 // ---------- 尾巴：m 尾巴根，晃動已經算在裡面 ----------
 export const TAILS = {
   ringt: (m, D, o) => chain(m, [[0, 0, 0, .24], [.6, .02, -.24, .34], [1.16, .42, -.3, .36], [1.36, 1.06, -.24, .3], [1.2, 1.5, -.16, .12]], D.coat, o).map((q, i) => (i % 4 > 1 ? { ...q, c: D.tailc } : q)),
   scaly: (m, D) => { const P = [[0, -.06, -.06, .34], [.42, -.2, -.24, .32], [.84, -.24, -.4, .28], [1.22, -.14, -.52, .23], [1.54, .08, -.56, .18], [1.78, .38, -.52, .12]]; return P.flatMap(([x, y, z, r], i) => [egg(G(m, x, y, z, 0, 0, i * 9), [r * 1.1, r, r], D.tailc), ...[-1, 0, 1].map(j => egg(G(m, x + .08, y + r * .62, z + j * r * .8, j * 40, 0, -40 + i * 12), [r * .62, r * .7, r * .2], (i + j) % 2 ? D.tailc : mix(D.tailc, '#FFFFFF', .16), { gloss: .5 }))]); },
+  thick: (m, D, o) => thick(m, D, o),   // herd.js 跟這裡互相引用，要用的時候才去拿
   none: () => [],
   stub: (m, D) => [egg(G(m, -.12, .04, -.2), [.34, .34, .3], D.tailc || '#FFFFFF')],
   cat: (m, D, o) => { const p = [[0, 0, 0, .16], [.62, -.12, -.2, .16], [1.14, .26, -.24, .155], [1.24, .9, -.2, .145], [1.0, 1.42, -.14, .12]], a = chain(m, p, D.coat, o); if (D.tailc) a.forEach((q, i) => { if (D.rings ? i % 4 > 1 && i > 4 : i > 14) q.c = D.tailc; }); return a; },

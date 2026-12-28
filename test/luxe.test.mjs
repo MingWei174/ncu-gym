@@ -43,7 +43,7 @@ test('花費：一格十顆鑽石，典藏賞不收錢；代幣、寶箱、重�
 
 test('存檔：格子、典藏賞、交通留得住，亂寫的丟掉；貴賓直接入隊，彩虹種子開不出來；兩台手機合起來不會變少', () => {
   const s = st({ draw: { luxe2703: { 1: 'vip03', 50: 'c300', 53: 'ltr03', 100: 'lca03', 101: 'lst03', x: 'g5' } }, ride: { hsr: 'ltr03', metro: '', air: 'ltr03', sta: 'zz', off: ['lca03', 'ltr03', 5] }, sessions: [] }), b = C.readBackup(JSON.stringify(s)); assert.deepEqual(b.draw.luxe2703, { 1: 'vip03', 50: 'c300', 53: 'ltr03', 100: 'lca03' }); assert.deepEqual(b.ride, { hsr: 'ltr03', metro: '', off: ['lca03'] });
-  C.settle(b); assert.match(b.met.vip03, /^\d{4}-/); assert.ok(R.rewards(b, NOW).crew.crew.some(c => c.id === 'vip03' && c.bio)); const free = R.rewards(st(), NOW).crew; for (const c of free.all) c.met = c.rare === 2 ? '' : '2027-01-01'; const q = st({ chest: { b2612211: 's1' } }); for (let i = 0; i < 20; i++) { q.pots = {}; assert.doesNotMatch(Li.plant(q, free, 1, () => i / 20), /^vip/); }
+  C.settle(b); assert.match(b.met.vip03, /^\d{4}-/); assert.ok(R.rewards(b, NOW).crew.crew.some(c => c.id === 'vip03' && c.bio)); const free = R.rewards(st(), NOW).crew; for (const c of free.all) c.met = c.rare === 2 ? '' : '2027-01-01'; const q = st({ chest: { b2612211: 's1' } }); for (let i = 0; i < 300; i++) { q.pots = {}; assert.doesNotMatch(Li.plant(q, free, 1, () => i / 300), /^(vip|mate)/); }
   const a = { ...b, draw: { luxe2703: { 1: 'vip03', 2: 'g30' } } }, far = { ...b, draw: { luxe2703: { 1: 'vip03', 3: 'k1', 54: 'acu03' } } }, m = C.merge3(b, a, far); assert.deepEqual(m.draw.luxe2703, { 1: 'vip03', 2: 'g30', 3: 'k1', 54: 'acu03' });
 });
 
