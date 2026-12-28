@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../docs/js/core.js';
 import * as K from '../docs/js/campus.js';
+import { DOGS } from '../docs/js/cast.js';
 import { chart, daily } from '../docs/js/stats.js';
 import * as R from '../docs/js/rewards.js';
 import { ITEMS, outfit, SLOTS } from '../docs/js/wear.js';
@@ -237,6 +238,7 @@ test('五隻狗：隱藏成就或鑽石都能拿到，換狗會戴牠自己的�
   s.sessions = [ses('2026-12-02', times(6, () => set('pushup', 0, 12)))]; assert.deepEqual(has(s), ['bone', 'wood']); s.sessions[0].sets[0].ex = 'bench'; s.sessions[0].sets[0].kg = 20; assert.deepEqual(has(s), ['bone']);
   const fed = n => { const x = st({ inbody: [{ date: '2026-11-01', kg: 60 }] }); times(n, i => { x.food[`2026-12-${String(i + 1).padStart(2, '0')}`] = { goal: 90, items: [{ name: '蛋', p: 95 }] }; }); return x; }; assert.deepEqual(has(fed(6)), []); assert.deepEqual(has(fed(7)), ['egg']); const gap = fed(9); delete gap.food['2026-12-05']; assert.deepEqual(has(gap), [], '中間斷一天就重算');
   s.wear.pet = { neck: 'whistle.0', hat: 'cap.0' }; R.wear(s, 'pet', 'bone.0'); assert.deepEqual(s.wear.pet, { hat: 'cap.0', dog: 'bone.0' }); assert.equal(outfit('pet', s.wear.pet).neck, ''); assert.equal(outfit('pet', {}).neck, 'plate.0'); assert.equal(outfit('pet', { dog: 'cat.0' }).dog, 'iron.0');
+  for (const id of Object.keys(DOGS)) assert.ok(Object.values(outfit('pet', { dog: `${id}.0` })).every(v => typeof v === 'string'), `${id} 的穿搭混進不是衣服的東西，商店會當掉`);
   const seen = x => C.readLive({ ...C.live(x), seen: { toMillis: () => NOW } }, NOW).pet; s.wear.ai = { dog: 'egg.0' }; assert.equal(seen(s).dog, 'egg.0', '沒有換代表的時候，朋友看到果果和助理'); assert.ok(!seen(s).lead); s.lead = 'pet'; assert.deepEqual([seen(s).dog, seen(s).lead], ['bone.0', 'pet.0']); assert.equal(C.readBackup(JSON.stringify(s)).wear.pet.dog, 'bone.0'); assert.equal(R.buy(st(), 'sis'), '還差 30 顆鑽石');
 });
 

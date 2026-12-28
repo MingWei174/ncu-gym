@@ -146,7 +146,7 @@ export const BASE = { me: { bottom: 'shorts.0', feet: 'sneaker.0', coat: 'nut.0'
 // 穿搭：{部位: '代號.第幾個顏色'}，加上沒穿時的預設；松鼠的褲子不能空著
 export const outfit = (who, wear = {}) => {
   const w = { ...BASE[who], ...wear }; if (who === 'me' && !w.bottom) w.bottom = BASE.me.bottom;
-  if (who === 'pet') { if (!DOGS[breed(w)]) w.dog = BASE.pet.dog; if (breed(w) !== 'iron' && wear.neck == null) w.neck = DOGS[breed(w)].neck || ''; for (const s of ['face', 'back']) if (wear[s] == null && DOGS[breed(w)][s]) w[s] = DOGS[breed(w)][s]; }
+  if (who === 'pet') { if (!DOGS[breed(w)]) w.dog = BASE.pet.dog; if (breed(w) !== 'iron' && wear.neck == null) w.neck = DOGS[breed(w)].neck || ''; for (const s of ['face', 'back']) { const v = DOGS[breed(w)][s]; if (wear[s] == null && typeof v === 'string') w[s] = v; } }   // 動物的 face 是臉型的三個數字，不是戴在臉上的東西
   if (w.hair && (who === 'me' || !suits(w.hair.split('.')[0], breed(w)))) delete w.hair;   // 槓片吊牌是阿鐵的，別隻有自己的項圈；阿央的圍巾、阿粗的墨鏡、小依的包包，沒特別脫掉就戴著
   w.pose = `p${poseId(String(w.pose || '').split('.')[0].slice(1), kindOf(who, w))}.0`;   // 沒選，或這隻狗不會這個姿勢，就用牠自己的
   return w;

@@ -731,7 +731,11 @@ function App() {
     ${tour && html`<${Tour} key=${tour} id=${tour} go=${go} d=${look.ai} onVisit=${id => setVisit({ id })} onEnd=${() => setTour('')} />`}${toast}`;
 }
 document.documentElement.style.setProperty('--load', 1);
-render(html`<${App} />`, document.getElementById('app'));
+// 有一塊畫到一半出錯，Preact 就不再更新，整個 App 的按鈕都沒反應，看起來像當機。所以一有錯就戳一下：還會更新就沒事，不會更新才跳出來，請他回地圖重來（每一步都先存了才畫，紀錄不會少）
+let beat = 0, poke, ready = false, down = false; const Pulse = () => { const [n, set] = useState(0); beat = n; poke = () => set(n + 1); return null; }, home = () => { history.replaceState(null, '', location.pathname); location.reload(); };
+render(html`<${Pulse} />`, document.createElement('i'));
+for (const k of ['error', 'unhandledrejection']) addEventListener(k, e => { const was = beat; poke(); setTimeout(() => { if (down || (ready && beat !== was)) return; down = true; render(html`<${Sheet} title="剛剛有個地方出錯了" onClose=${home}><p>紀錄都還在，回到地圖就能繼續。</p><button class="btn big" onClick=${home}>回到地圖</button><p class="soft">一直出現的話，把這個畫面截圖給開發者：${(e.reason || e.error || e).message}</p><//>`, document.body.appendChild(document.createElement('div'))); }, 300); });
+render(html`<${App} />`, document.getElementById('app')); ready = true;
 // 第一個畫面的字先到；第一次來的人，看得到畫面過三秒再載其他三包。來過的都存在手機裡，馬上載，招牌才不用重畫一次（人名和手寫字那兩包用到才載）
 const fonts = () => [...document.fonts].filter(f => /GoRound/.test(f.family)).slice(1, 4).forEach(f => f.load().catch(() => {})), seen = setInterval(() => { if (document.getElementById('splash')?.classList.contains('bye')) { clearInterval(seen); setTimeout(fonts, 3000); } }, 500); if (navigator.serviceWorker?.controller) { clearInterval(seen); fonts(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
