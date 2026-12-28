@@ -1,12 +1,12 @@
 // 會出聲的短片：魔王登場、打倒魔王、新紀錄、升級、新夥伴、地標蓋好、拔出來、頒稱號。放映機和共用的筆在 intro.js，配樂在 sound.js（秒數要一起改）
 import { drawDoll } from './doll.js';
-import { drawGood } from './decor.js';
+import { drawGood } from './depot.js';
 import { drawFoe } from './foes.js';
 import { drawCrew } from './crew.js';
 import { aura, glow, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { GOODS } from './goods.js';
 import { cel, dash, dots, focus, INK, lim, mini, out, seg, shout, spring } from './intro.js';
-import { drawMark } from './marks.js';
+import { drawMark } from './depot.js';
 import { MORE_REELS } from './films2.js';
 import { LAST_REELS } from './films3.js';
 import { NEW_REELS } from './films4.js';

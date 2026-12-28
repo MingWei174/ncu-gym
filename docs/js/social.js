@@ -1,9 +1,9 @@
 // 登入、好友、隊伍、現場回報、紀錄存到帳號：網路讀寫都在這裡。誰能做什麼由 firestore.rules 決定。
 // 朋友看得到的只有 core.js 的 card() 和 live()；整份紀錄登入後才會上傳，而且只有自己讀得到。
 import { FIREBASE, RECAPTCHA } from './config.js';
-import { SYSTEM } from './coach.js';
 import { card, live, readBody, readCard, readChat, readDays, readLabel, readLive, readLog, readMachine, readMeal, readMenu, readTable, readWish, within, ymd } from './core.js';
 import { EQUIP, LIST, MIX, MUSCLES } from './data.js';
+export const AI = !!(FIREBASE && RECAPTCHA);   // 有開通才顯示拍照鈕
 
 // 從 Google 官方網址載入，有需要才載，所以不用好友圈的人不會多下載
 let sdk, F, eye;
@@ -73,11 +73,14 @@ export async function ask(input, { mine, pairs }) {
   await F.setDoc(ref('friends', id), { uids, by: me(), state: 'ask', name: mine.name, code });
 }
 export const accept = id => F.updateDoc(ref('friends', id), { state: 'yes', by: me() });
+// 拒絕、封鎖：這份關係留著，記成是我擋的，對方就不能再送邀請；cancel 是整份刪掉，對方可以再邀請
 export const refuse = q => F.updateDoc(ref('friends', q.id), { state: 'no', by: me(), name: '', code: '', ...(q.log?.length && { log: [] }) });   // 聊天一起清掉
 export const cancel = id => F.deleteDoc(ref('friends', id));
 // ---------- 聊天、參觀小鎮 ----------
 // 聊天就存在兩個人的那份關係裡，最多 40 則。只能在最後面加自己的一則，安全規則會檢查
 export async function tell(id, k, v) { let log; await change(ref('friends', id), d => { if (d.state !== 'yes') throw stop('你們現在不是好友'); return { log: log = [...(d.log || []).slice(-39), { u: me(), t: Date.now(), k, v }] }; }, '找不到這位好友').catch(e => { throw e.code === 'permission-denied' ? stop('還不能傳：Firebase 的安全規則要更新一次') : e; }); return log; }
+// 檢舉：m 是他傳的哪一則（沒選就是檢舉這個人的名字或造型），no 是那一則在聊天紀錄裡的第幾則，規則會對。寫進去以後只有開發者看得到
+export async function flag(f, { m, why, note }) { const no = m ? (await read('friends', f.pair)).log.findIndex(x => x.t === m.t && x.u === f.uid) : 0; return F.setDoc(ref('flags', `${me()}_${f.uid}_${m ? m.t : 0}`), { by: me(), who: f.uid, name: f.name, why, kind: m ? m.k : 'name', text: m ? m.v : '', said: m ? m.t : 0, no, note, at: F.serverTimestamp() }); }
 export const hear = async id => readChat((await read('friends', id))?.log);
 export const inbox = () => find('friends', 'uids', 'array-contains', me());
 export const putTown = z => F.setDoc(ref('towns', me()), { z, at: F.serverTimestamp() });
@@ -159,7 +162,7 @@ const why = (e, say) => stop(e.late ? 'AI 太久沒有回，等一下再試' : e
 // 聊天：past 是前幾句，facts 是使用者的近況，notes 是跟問題有關的觀念。這次的問題放最後
 export async function chat(q, past, facts, notes, name) {
   try {
-    const [a, ai] = await gate();
+    const [[a, ai], { SYSTEM }] = await Promise.all([gate(), import('./coach.js')]);
     // 對話要從使用者開始、一人一句輪流，剛才那句還沒回答的先拿掉
     const turns = []; for (const m of past) { const role = m.me ? 'user' : 'model'; if (role !== (turns.at(-1)?.role || 'model')) turns.push({ role, parts: [{ text: m.text }] }); } if (turns.at(-1)?.role === 'user') turns.pop();
     const say = m => a.getGenerativeModel(ai, { model: m, systemInstruction: SYSTEM.replace('阿鐵', name), generationConfig: { maxOutputTokens: 2048 } }).startChat({ history: turns }).sendMessage(`筆記：\n${notes || '這題沒有對到的筆記'}\n\n使用者的近況（給你參考，不用重複）：\n${facts}\n\n他現在問：${q}`);

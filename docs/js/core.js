@@ -1,5 +1,5 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { BLOCKS, cellOf, HERE, HOMEY, inCity, inside, SEAT } from './campus.js';
+import { BLOCKS, cellOf, HERE, HOMEY, inCity, inside, SEAT, shut } from './campus.js';
 import { CAP, copies, homeAt, levelOf, primeOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
 import { KINDS, rideOf } from './garage.js';
@@ -30,7 +30,7 @@ export const fresh = () => ({
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
   ride: {},   // 松鼠鎮的交通換成哪一款：{ metro, rail, hsr, air, sta, hst: 代號，'' 是原本的樣子, off: 停在車庫的車 }（garage.js）
   play: {}, mum: false,   // 哪一天玩了幾秒（畫面開著、有在用才算）；mum：不讓朋友看回顧的那幾個總數
-  know: {}, read: {}, meets: {}, paired: {}, visits: {}, login: {},   // know：看過的觀念。login：哪幾天打開過（login.js）。聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
+  know: {}, read: {}, meets: {}, paired: {}, visits: {}, login: {}, block: {},   // block：封鎖了誰（關係的代號 → 名字）。know：看過的觀念。login：哪幾天打開過（login.js）。聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
   cloud: false, owner: '',   // cloud：true 存到帳號，'no' 自己關掉的，false 還沒問過。owner：這份紀錄是哪個帳號的
 });
@@ -380,10 +380,10 @@ export function settle(st) {
   if (!t.twin) { for (const [a, b] of Object.entries(TWINS)) { const drawn = Object.values(st.draw).some(l => Object.values(l).includes(a)); if (st.own[a] || drawn) { st.own[b] = st.own[a] || 2; if (st.own[a]) st.own[a] = 2; } for (const w of Object.values(st.wear)) for (const k in w) if (typeof w[k] === 'string' && w[k].startsWith(`${a}.`)) w[k] = w[k].replace(a, b); } t.twin = 1; }
   for (const id of drawn(st).got) if (/^(vip|mate)\d\d$/.test(id)) st.met[id] ||= ymd();   // 抽到的小隊成員，直接加入
   const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
-  for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
+  for (const k in t.at) here.has(k) && !used.has(t.at[k]) && !shut(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];   // shut：後來變成大道或圓環的地，另外找地方
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
   let n = 0; const big = new Set(Object.values(t.spot));
-  for (const b of list) if (t.at[b.k] == null) { while (used.has(n) || (n >= HOMEY && big.has(cellOf(n)))) n++; used.add(n); t.at[b.k] = n; }
+  for (const b of list) if (t.at[b.k] == null) { while (used.has(n) || (n >= HOMEY && (big.has(cellOf(n)) || shut(n)))) n++; used.add(n); t.at[b.k] = n; }
   return st;
 }
 export const twins = (list, b) => (b.lv < topOf(b.part) ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
@@ -927,7 +927,8 @@ export function readBackup(text) {
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
-  for (const id of Object.keys(d.know || {})) if (ID.test(id)) st.know[id] = 1;
+  for (const [id, v] of Object.entries(d.know || {})) if (ID.test(id)) st.know[id] = DAYS_.test(v) ? v : 1;   // 哪一天看的，以前記的是 1
+  for (const [id, v] of Object.entries(d.block || {})) if (/^\w{3,260}$/.test(id) && v) st.block[id] = s(v, 12);
   for (const [id, v] of Object.entries(d.meets || {})) if (/^\d{12,14}$/.test(id) && WHEN.test(v?.at) && /^\w{1,128}$/.test(v.uid)) st.meets[id] = { uid: v.uid, name: s(v.name, 12), at: v.at, place: s(v.place, 20) };
   for (const k of ['paired', 'visits']) for (const x of Object.keys(d[k] || {})) if (DAYS_.test(x)) st[k][x] = 1;
   st.mum = !!d.mum; for (const [k, v] of Object.entries(d.play || {})) if (DAYS_.test(k) && n(v, 1, 86400)) st.play[k] = Math.round(v);

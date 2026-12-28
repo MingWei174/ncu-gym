@@ -9,9 +9,8 @@ import { num } from './log.js';
 import { PAGES, VOWS } from './logbook.js';
 import { beep, dish, rock, sat, scope, snowy, yagi } from './relay.js';
 import { sfx } from './sound.js';
-import { calm } from './ticket.js';
 import * as T from './town.js';
-import { Art, Icon, vibrate } from './ui.js';
+import { Art, calm, Icon, vibrate } from './ui.js';
 import * as U from './union.js';
 
 const { PI, sin, cos, min, max, floor, abs, atan2, hypot } = Math, soft = k => { const q = min(1, max(0, k)); return q * q * (3 - 2 * q); }, on = (p, a, b) => min(1, max(0, (p - a) / (b - a))), G = '#3FE08A', AMBER = '#FFB23C';

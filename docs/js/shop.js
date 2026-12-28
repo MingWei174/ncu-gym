@@ -1,7 +1,7 @@
 // 商店：果果和夥伴的衣服、毛色、姿勢，還有松鼠鎮的裝飾和大型建築
 import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
 import { backdrop } from './backs.js';
-import { isLand } from './decor.js';
+import { isLand } from './depot.js';
 import { Face, Stage, still, tuck } from './doll.js';
 import { PATH, prizeOn } from './login.js';
 import { KINDS, rideSet } from './garage.js';
@@ -21,10 +21,9 @@ import { SIGNS } from './signs.js';
 import { sfx } from './sound.js';
 import { inSet, S as STK, sticker } from './stickers.js';
 import * as T from './town.js';
-import { Art, Coin, Gem, Icon, Limit, Sheet, vibrate, Views } from './ui.js';
+import { Art, Coin, Gem, Icon, Limit, Money, Sheet, vibrate, Views } from './ui.js';
 import { ITEMS, kindOf, outfit, SLOTS, suits } from './wear.js';
 
-export const Money = ({ rw }) => html`<span class="money"><${Coin} />${num(rw.coin)}<${Gem} />${num(rw.gem)}</span>`;
 // 一排頭像，點哪一隻就換哪一隻。role：'me' 是代表你的，'ai' 是 AI 助理
 export const Roles = ({ st, up, g, role = 'me', r = rewards(st) }) => html`<div class="leads" role="group" aria-label=${role === 'ai' ? 'AI 助理' : '代表你的角色'}>${['me', ...Object.keys(DOGS).filter(id => owns(st, id, r) && !lacks(st, id, r))].map(id => { const on = facing(st, role) === id; return html`<button key=${id} aria-pressed=${on} onClick=${() => { up(s => face(s, id, role)); vibrate(12); sfx('wear'); }}><${Face} d=${on ? roleOf(st, role, g) : id === 'me' ? { who: 'me', g, wear: st.wear.me } : { who: 'pet', wear: { dog: `${id}.0` } }} size=${60} /><b>${nameOf(id)}</b></button>`; })}</div>`;
 const nameOf = id => (id === 'me' ? '果果' : DOGS[id]?.name || '阿鐵');
@@ -47,8 +46,8 @@ function Swap({ up, say, rw, onClose }) {
 }
 // 金幣和鑽石怎麼來：商店最下面，和錢不夠的時候跳出來的那張共用。[圖示, 做什麼, 補充, 金幣, 鑽石, 去哪一頁, 今天拿到了沒（不是每天算的就不寫）]
 function ways(st, rw) {
-  const day = ymd(), { f } = rw, run = prizeOn(f.login.run || 1), homes = town(st), ate = p => homes.some(b => b.part === p && b.from.some(x => x[0] === day)), q = quests(st, monday(Date.now()), weekly(st)).filter(x => x.done).length;
-  return [['home', '每天打開', '連續越多天越多，第 7 天最多', run.coin, run.gem, '', true], ['train', '練一天', `每一組再加 ${WAGE.set} 金幣，一天最多算 ${WAGE.cap} 組`, WAGE.day, BONUS.day, 'train', f.dates.includes(day)], ['food', '蛋白質吃夠', '一天一次', WAGE.protein, 0, 'body', ate('tree')], ['food', '熱量剛剛好', '隔天才算', WAGE.kcal, 0, 'body'],
+  const day = ymd(), { f } = rw, run = prizeOn(f.login.run || 1, f.login.fit), homes = town(st), ate = p => homes.some(b => b.part === p && b.from.some(x => x[0] === day)), q = quests(st, monday(Date.now()), weekly(st)).filter(x => x.done).length;
+  return [['home', '每天打開', f.login.fit ? '連續越多天越多，第 7 天最多' : '最近七天有練，連續登入才會加倍', run.coin, run.gem, '', true], ['train', '練一天', `每一組再加 ${WAGE.set} 金幣，一天最多算 ${WAGE.cap} 組`, WAGE.day, BONUS.day, 'train', f.dates.includes(day)], ['food', '蛋白質吃夠', '一天一次', WAGE.protein, 0, 'body', ate('tree')], ['food', '熱量剛剛好', '隔天才算', WAGE.kcal, 0, 'body'],
     ['walk', '走 1,000 步', '一天最多算 10,000 步', WAGE.steps, 0, 'walk', st.steps[day] >= 1e4], ['paper', '寫日記', '一天一次', WAGE.diary, 0, 'walk', !!st.diary[day]], ['log', '完成一個週任務', `這週 ${q}/3，三個都完成再加 ${BONUS.full} 顆鑽石`, WAGE.quest, 0, 'train', q > 2 || undefined], ['boss', '打倒一隻魔王', '另外掉一個寶箱', WAGE.link + WAGE.step * 2, BONUS.boss, 'boss'],
     ['friends', '隊伍打贏魔王', '一週一隻', WAGE.team, BONUS.team, 'friends'], ['friends', '跟朋友約好一起練', '兩個人都有來', WAGE.pair, BONUS.pair, 'friends'], ['friends', '去朋友的小鎮', '每天第一次', WAGE.visit, 0, 'friends', !!st.visits[day]], ['cup', '成就和稱號', '一次最多三百顆', 0, '多', 'feats'], ['ticket', '抽獎和寶箱', '每一張都有獎', '有', '有', 'event']];
 }

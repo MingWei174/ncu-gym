@@ -19,7 +19,7 @@ export function Tour({ id, go, d, onVisit, onEnd }) {
       go(''); await wait(420); el.last = false; if (p.path[0][0] === 'map') { el.last = true; onVisit(id); await wait(700); if (!on) return; }
       for (let k = 0; k < p.path.length && on; k++) {
         const e = await seek(p.path[k], live), last = k === p.path.length - 1; if (!on) return; if (!e) { el.current = null; setEnd(/^(friends|team|rank|acct)$/.test(id) ? '這裡要先登入才看得到。' : '現在看不到這個按鈕，可能要先有紀錄，或還沒開放。'); await wait(400); el.last = true; return; }
-        const inside = e.closest('#page'); if (inside && !e.closest('.views')) e.scrollIntoView({ block: 'center' }); el.current = e; setI(k); await wait(last ? 500 : 1050); if (!on) return; if (!last || p.path[k][0] === 'view' || p.path[k][0] === 'fair') { e.click(); await wait(380); } if (last) el.last = true;
+        const inside = e.closest('#page'); if (inside && !e.closest('.views')) e.scrollIntoView({ block: 'center' }); el.current = e; setI(k); await wait(last ? 500 : 1050); if (!on) return; if (!last || p.path[k][0] === 'view' || p.path[k][0] === 'fair') { e.click(); await wait(380); } if (last) { if (!e.isConnected) el.current = await seek(p.path[k], live); el.last = true; }   // 按下去以後整排按鈕可能換了一批，重新圈
       }
     })();
     return () => { on = false; clearInterval(look); removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true); };

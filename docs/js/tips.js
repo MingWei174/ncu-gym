@@ -559,3 +559,5 @@ const score = q => { const b = bits(q); return TIPS.map(t => { const m = q.match
 export const findTip = q => { const [a] = score(q); return a?.k > 4 ? a.t : undefined; };
 // 給 AI 的筆記：最像的四則，整則都給
 export const notes = q => score(q).slice(0, 4).map(({ t }) => `【${t.title}】${t.lead}${t.points.join('')}`).join('\n');
+// 今天看這則：同一天都是同一則，點開、看過了也不換（看過的記是哪一天看的，今天才看的還算在今天的候選裡）
+export const pickOf = (know, day) => { const left = TIPS.filter(t => !know[t.id] || know[t.id] === day), t = today(Date.parse(`${day}T12:00:00+08:00`)); return left.includes(t) || !left.length ? t : left[+day.slice(8) % left.length]; };

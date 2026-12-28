@@ -26,6 +26,13 @@ test('保底：運氣最差的時候，第 60、120 抽剛好是特別賞，先�
   const e = st(); D.pull(e, P, mine(e), () => X); assert.equal(D.sureIn(e, P), 119, '早早抽到一個，第二個照樣 120 抽以內'); assert.equal(D.sureIn(e, F), 60, '另一池分開算');
 });
 
+test('沒走完的保底帶到下個月：最多 20 次，兩池分開，拿到以後從那裡重新數，沒抽的月份會留著', () => {
+  const on = (key, n, x = {}) => ({ [key]: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, x[i + 1] || 'c100'])) }), at = (draw, key) => { const p = D.ofKey(key); return [D.carried({ draw }, p), D.sureIn({ draw }, p)]; };
+  assert.deepEqual(at(on('onyx2701', 45), 'onyx2702'), [20, 40]); assert.deepEqual(at(on('onyx2701', 12), 'onyx2702'), [12, 48]); assert.deepEqual(at(on('onyx2701', 45), 'petal2702'), [0, 60], '另一池不算'); assert.deepEqual(at(on('onyx2701', 45), 'onyx2704'), [20, 40], '中間兩個月沒抽，還在');
+  assert.deepEqual(at(on('onyx2701', 70, { 60: 'chen01' }), 'onyx2702'), [10, 50]); assert.deepEqual(at(on('onyx2701', 40, { 5: 'chen01' }), 'onyx2702'), [0, 60], '第 5 抽就中了，離 120 還沒走到 60'); assert.deepEqual(at(on('onyx2701', 120, { 60: 'chen01', 120: 'pking01' }), 'onyx2702'), [0, 60]);
+  assert.deepEqual(at({ ...on('onyx2701', 15), ...on('onyx2702', 15) }, 'onyx2703'), [20, 40], '兩個月加起來也是最多 20'); const s = st(); s.draw = on('onyx2612', 50); const p = D.ofKey('onyx2701'); for (let i = 1; i < 40; i++) assert.equal(D.pull(s, p, mine(s), () => N).tier, 'N'); assert.deepEqual(D.pull(s, p, mine(s), () => N), { no: 40, id: 'chen01', tier: 'X' }); assert.equal(D.sureIn(s, p), 60, '第二個在 100 抽以內');
+});
+
 test('一個月一池最多 120 抽，兩池、每個月分開算，隔年同一個月再開', () => {
   const s = st(); for (let i = 1; i <= 120; i++) assert.equal(D.pull(s, P, mine(s), () => N).no, i); assert.equal(D.pull(s, P, mine(s), () => N), null); assert.deepEqual([D.tries(s, P.key).left, D.tries(s, F.key).left, D.tries(s, 'onyx2702').left], [0, 120, 120]);
   assert.equal(D.nowPool('onyx', +new Date('2027-01-31T23:59')).key, 'onyx2701'); assert.equal(D.nowPool('petal', +new Date('2027-02-01T00:00')).key, 'petal2702'); const again = D.poolAt('onyx', 2028, 0); assert.notEqual(again.key, P.key); assert.deepEqual([again.odd, again.rare], [P.odd, P.rare]);

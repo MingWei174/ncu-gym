@@ -3,6 +3,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { Face } from './doll.js';
 import { dayText } from './log.js';
+import Guard, { saw } from './guard.js';
 import { mine as owned } from './prize.js';
 import { how } from './shop.js';
 import { S as SIZE, SETS, STICKERS, sticker } from './stickers.js';
@@ -28,8 +29,10 @@ function Meet({ f, st, soc, crowd, busy, onSend }) {
     <button type="button" class="btn big" disabled=${busy || late} onClick=${() => onSend(`${at}|${st.gyms[st.gym].name}`, more)}>${late ? '這個時間過了' : `約在${st.gyms[st.gym].name}`}</button><p class="soft">只會傳日期、時間和地點，朋友看不到你的課表。</p></div>`;
 }
 
+// 長按半秒（手指滑走就不算）；電腦按右鍵也可以
+const hold = fn => { let t, a; const off = () => clearTimeout(t); return { onPointerDown: e => { a = [e.clientX, e.clientY]; t = setTimeout(fn, 500); }, onPointerMove: e => a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 9 && off(), onPointerUp: off, onPointerCancel: off, onContextMenu: e => { e.preventDefault(); off(); fn(); } }; };
 export default function Chat({ f, st, up, soc, say, look, crowd, onVisit, onClose }) {
-  const id = f.pair, uid = soc.user.uid, [log, setLog] = useState(() => C.readChat(soc.pairs.find(p => p.id === id)?.log)), [tray, setTray] = useState(''), [busy, setBusy] = useState(false), end = useRef(), now = useRef(); now.current = log;
+  const id = f.pair, uid = soc.user.uid, [log, setLog] = useState(() => C.readChat(soc.pairs.find(p => p.id === id)?.log)), [tray, setTray] = useState(''), [guard, setGuard] = useState(null), [busy, setBusy] = useState(false), end = useRef(), now = useRef(); now.current = log;
   const fresh = l => { if (JSON.stringify(l) === JSON.stringify(now.current)) return; setLog(l); soc.heard(id, l); };
   useEffect(() => {
     let on = true, t, quiet = 0; const tick = async () => { if (!document.hidden) try { const was = now.current.length && now.current.at(-1).t, l = await S.hear(id); if (!on) return; quiet = (l.at(-1)?.t || 0) === was ? quiet + 1 : 0; fresh(l); } catch { /* 沒網路就等下一次 */ } if (on) t = setTimeout(tick, quiet > 24 ? 15e3 : 5e3); };
@@ -46,8 +49,8 @@ export default function Chat({ f, st, up, soc, say, look, crowd, onVisit, onClos
     if (m.k === 'yes' || m.k === 'no') { const x = meets[m.v]; return x && html`<p class="sys">${m.u === uid ? '你' : f.name}${m.k === 'yes' ? '答應了' : m.u === x.by ? '取消了' : '這次不行'}：${when(x)}</p>`; }
     const x = meets[m.t]; return x && html`<div class="bub date"><small>約你一起練</small><b>${when(x)}</b><span>${x.place}</span>${+new Date(x.at) < Date.now() ? html`<small>時間過了</small>` : x.state === 'no' ? html`<small>取消了</small>` : html`<div class="row">${x.state === 'yes' ? html`<small>約好了</small>` : x.by === uid ? html`<small>等${f.name}回覆</small>` : html`<button class="btn" disabled=${busy} onClick=${() => send('yes', x.id)}>好</button>`}<button class="link" disabled=${busy} onClick=${() => send('no', x.id)}>${x.state === 'yes' || x.by === uid ? '取消' : '這次不行'}</button></div>`}</div>`;
   };
-  return html`<${Sheet} title=${f.name} cls="chat" onClose=${onClose} head=${html`<${Face} d=${f.look} size=${36} />${f.name}`} side=${html`<button class="btn alt" onClick=${onVisit}>去他的小鎮</button>`}>
-    <div class="talk" aria-live="polite">${!log.length && html`<p class="soft">還沒有訊息。按左邊的笑臉傳一張貼圖，貼圖會用你現在的穿搭畫。</p>`}${log.map(m => { const d = C.ymd(m.t), head = d !== day; day = d; const b = body(m); return b && html`${head && html`<p class="sys">${dayText(d)}</p>`}<div key=${m.t} class=${`chatl ${m.u === uid ? 'own' : ''} ${/yes|no/.test(m.k) ? 'mid' : ''}`}>${b}${!/yes|no/.test(m.k) && html`<time class="num">${C.hm(new Date(m.t).getHours() * 60 + new Date(m.t).getMinutes())}</time>`}</div>`; })}<i ref=${end}></i></div>
+  return html`<${Sheet} title=${f.name} cls="chat" onClose=${onClose} head=${html`<${Face} d=${f.look} size=${36} />${f.name}`} side=${html`<button class="btn alt icon" aria-label="檢舉或封鎖" onClick=${() => setGuard(0)}><${Icon} n="flag" size=${20} /></button><button class="btn alt" onClick=${onVisit}>去他的小鎮</button>`}>
+    <div class="talk" aria-live="polite">${!log.length && html`<p class="soft">還沒有訊息。按左邊的笑臉傳一張貼圖，貼圖會用你現在的穿搭畫。</p>`}${log.map(m => { const d = C.ymd(m.t), head = d !== day; day = d; const b = body(m); return b && html`${head && html`<p class="sys">${dayText(d)}</p>`}<div key=${m.t} class=${`chatl ${m.u === uid ? 'own' : ''} ${/yes|no/.test(m.k) ? 'mid' : ''}`} ...${m.u !== uid && saw(m) ? hold(() => { vibrate(20); setGuard(m.t); }) : {}}>${b}${!/yes|no/.test(m.k) && html`<time class="num">${C.hm(new Date(m.t).getHours() * 60 + new Date(m.t).getMinutes())}</time>`}</div>`; })}<i ref=${end}></i></div>
     <form class="say" onSubmit=${text}><button type="button" class="btn alt icon" aria-label="貼圖" aria-expanded=${tray === 'stk'} onClick=${() => setTray(tray === 'stk' ? '' : 'stk')}><${Icon} n="smile" size=${22} /></button><button type="button" class="btn alt icon" aria-label="約時間一起練" aria-expanded=${tray === 'meet'} onClick=${() => setTray(tray === 'meet' ? '' : 'meet')}><${Icon} n="date" size=${22} /></button><input class="in grow" name="t" maxlength="200" autocomplete="off" placeholder="說點什麼" aria-label="訊息" onFocus=${() => setTray('')} /><button class="btn icon" aria-label="傳送" disabled=${busy}><${Icon} n="send" size=${22} /></button></form>
-    ${tray === 'stk' && html`<${Tray} st=${st} d=${look} say=${say} onPick=${s => send('sticker', s)} />`}${tray === 'meet' && html`<${Meet} f=${f} st=${st} soc=${soc} crowd=${crowd} busy=${busy} onSend=${(v, more) => send('meet', v, more)} />`}<//>`;
+    ${tray === 'stk' && html`<${Tray} st=${st} d=${look} say=${say} onPick=${s => send('sticker', s)} />`}${tray === 'meet' && html`<${Meet} f=${f} st=${st} soc=${soc} crowd=${crowd} busy=${busy} onSend=${(v, more) => send('meet', v, more)} />`}${guard != null && html`<${Guard} f=${f} at=${guard} soc=${soc} up=${up} say=${say} done=${onClose} onClose=${() => setGuard(null)} />`}<//>`;
 }

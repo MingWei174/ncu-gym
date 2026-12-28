@@ -5,7 +5,7 @@ import { ARTS, Card } from './arts.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
 import { FOE, FOES, GIANTS, HALL, MUSCLES, WORLDS } from './data.js';
-import { isLand } from './decor.js';
+import { isLand } from './depot.js';
 import { Stage, still, tuck } from './doll.js';
 import { glow, rays, starry } from './fx.js';
 import { GOODS } from './goods.js';
@@ -21,6 +21,7 @@ import { TELLS, VOGUES } from './vogue.js';
 import { face, facing, inRegion, lacks, MARKS, owns, REGIONS, roleOf } from './rewards.js';
 import { origin } from './shop.js';
 import { SIGNS } from './signs.js';
+import { cast as reel } from './reels.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
 import { Art, Limit, Sheet, useView, Views } from './ui.js';
@@ -147,7 +148,8 @@ function Poster({ k, t, data }) {
   const [f, setF] = useState(null); useEffect(() => { (k === 'intro' ? import('./intro.js').then(m => m.film) : import('./films.js').then(async m => { await m.REELS[k].ready?.(data); return m.REELS[k].draw; })).then(d => setF(() => d)).catch(() => {}); }, []);
   return html`<${Art} w=${150} h=${206} every=${1e9} deps=${[!!f]} draw=${(x, w, h) => { x.fillStyle = '#2B1C38'; x.fillRect(0, 0, w, h); f?.(x, w, h, t, data); }} />`;
 }
-export function Dex({ st, up, say, rw, g, go, onVisit, setFit, aim, film, cast }) {
+export function Dex({ st, up, say, rw, g, go, onVisit, setFit, aim, film, p, look, foe }) {
+  const cast = (k, x = {}) => reel(k, x, { st, rw, p, look, foe });
   const [tab, pickTab] = useView(aim, 'who', 'crew', 'foe', 'mark', 'good', 'house', 'art', 'show'), [few, setFew] = useState('all'), [zone, setZone] = useState(Object.keys(REGIONS)[0]), [sort, setSort] = useState('land'), keep = on => few === 'all' || (few === 'mine') === !!on, [open, setOpen] = useState(null), list = C.town(st), feats = Object.fromEntries(rw.feats.map(f => [f.id, f])), ids = Object.keys(MARKS), got = ids.filter(id => feats[id].lv).length, goods = mine(st), beat = won(st), far = worldly(st), foes = [...FOES, ...GIANTS, ...WORLDS], down = f => rw.f.foes.has(f.id) || beat.has(f.id) || far.has(f.id), arts = ARTS.filter(a => a.got(st, rw)), here = WHO.filter(([id]) => id === 'me' || owns(st, id, rw));
   const pick = k => example(k, { st, rw, foes: [...foes.filter(down).map(f => f.id), ...C.boss(st, C.monday(Date.now())).list.map(f => f.id)], worlds: WORLDS.filter(down).map(f => f.id), dogs: here.slice(1).map(w => w[0]), arts: arts.map(a => a.id), level: C.progress(st).level }), [eg, setEg] = useState(() => Object.fromEntries(SHOWS.map(([k]) => [k, pick(k)])));
   const tabs = [['who', 'smile', '角色', here.length, WHO.length], ['crew', 'walk', '小隊', rw.crew.crew.length, rw.crew.all.length], ['foe', 'boss', '魔王', foes.filter(down).length, foes.length], ['mark', 'pin', '地標', got, ids.length], ['good', 'pot', '建設', Object.keys(GOODS).filter(id => goods.has(id)).length, Object.keys(GOODS).length], ['house', 'home', '房子'], ['art', 'photo', '插圖', arts.length, ARTS.length], ['show', 'play', '動畫']], now = tabs.find(t => t[0] === tab);

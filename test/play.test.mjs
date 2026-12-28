@@ -20,6 +20,7 @@ import * as B from '../docs/js/loot.js';
 import * as X from '../docs/js/luxe.js';
 import * as P from '../docs/js/prize.js';
 import * as R from '../docs/js/rewards.js';
+import { PLACES, sports } from '../docs/js/sports.js';
 import * as U from '../docs/js/union.js';
 import { PAGES } from '../docs/js/logbook.js';
 import { litOf, SIGNS } from '../docs/js/signs.js';
@@ -27,6 +28,7 @@ import { titleOf, TITLES } from '../docs/js/titles.js';
 import { TELLS } from '../docs/js/vogue.js';
 import { ITEMS } from '../docs/js/wear.js';
 import { fits, pickPose, POSES } from '../docs/js/poses.js';
+import { pickOf, TIPS } from '../docs/js/tips.js';
 
 const NOW = +new Date('2026-12-29T19:20'), TODAY = C.ymd(NOW), day = n => C.ymd(NOW - n * C.DAY), times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const set = (ex, kg = 40, reps = 10) => ({ ex, kg, reps, rest: null, t: null }), ses = (d, sets) => ({ start: +new Date(d + 'T18:00'), end: +new Date(d + 'T19:00'), gym: 'ncu', plan: null, name: '自由訓練', crowd: null, quiet: false, sets });
@@ -209,6 +211,10 @@ test('每日登入：連續、補簽卡、里程碑、全勤，全部從哪幾�
   assert.deepEqual([at(run('2026-11-01', 30), '2026-11-30').full, at(run('2026-11-01', 29), '2026-11-29').full], [1, 0]); assert.deepEqual([at(run('2026-10-01', 3, 4), '2026-10-03').hour(2, 5), at(run('2026-10-01', 3, 4), '2026-10-03').hour(4, 8)], [3, 0], '存的是幾點加 1');
   const s = st({ login: run('2026-10-01', 30) }), r = R.rewards(s, NOW), z = R.rewards(st(), NOW); assert.ok(P.mine(s).has('mornb') && !P.mine(s).has('sunlh')); assert.equal(U.tokens(s, NOW).spare - U.tokens(st(), NOW).spare, 5); assert.ok(B.chests(s, NOW).some(c => c.key === 'xlogin0001n3')); assert.equal(r.f.coin - z.f.coin, r.f.login.coin); assert.ok(r.titles.find(t => t.id === 'dailyk').got); assert.equal(new Set(LG.PATH.map(x => x[0])).size, LG.PATH.length);
   const back = C.readBackup(JSON.stringify({ v: 1, sessions: [], login: { '2026-10-01': 9, '2026-10-02': 99, nope: 3, '2026-10-03': 24 }, chest: { xlogin0001n3: 'g5' } })); assert.deepEqual(back.login, { '2026-10-01': 9, '2026-10-03': 24 }); assert.deepEqual(back.chest, { xlogin0001n3: 'g5' });
+  // 2027 年起，加倍要最近七天有練過
+  const old = run('2026-12-01', 20), y = run('2027-01-01', 28), set = (...ds) => ds.map(d => ({ start: +new Date(d + 'T20:00'), sets: [{}] })), sum = (login, sessions, now) => LG.logins({ login, sessions }, +new Date(now + 'T12:00')).coin, full = n => Array.from({ length: n }, (_, i) => LG.prizeOn(i + 1).coin).reduce((a, b) => a + b, 0), flat = n => Array.from({ length: n }, (_, i) => LG.prizeOn(i + 1, false).coin).reduce((a, b) => a + b, 0);
+  assert.equal(sum(old, [], '2026-12-20'), full(20), '規則改以前領的一毛都不能少'); assert.equal(sum(y, [], '2027-01-28'), flat(28), '只打開不練，沒有加倍'); assert.equal(sum(y, set('2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'), '2027-01-28'), full(28), '一週練一次就跟以前一模一樣');
+  assert.equal(sum(y, set('2027-01-28'), '2027-01-28') - flat(28), LG.prizeOn(28).coin - LG.prizeOn(28, false).coin, '晚上才練，今天早上領的也補上'); assert.deepEqual([at(y, '2027-01-28').fit, LG.logins({ login: y, sessions: set('2027-01-22') }, +new Date('2027-01-28T12:00')).fit, LG.logins({ login: y, sessions: set('2027-01-21') }, +new Date('2027-01-28T12:00')).fit], [false, true, false], '第七天還算，第八天就不算');
 });
 
 test('星座賞：一個月一個星座接著換，集滿八件解開稱號，十二個都集滿是尊爵', () => {
@@ -276,7 +282,10 @@ test('圖都在：插圖、每個開場要用的檔案、離線清單', async ()
   assert.equal(ARTS.length, 160); assert.equal(new Set(ARTS.map(a => a.id)).size, 160); for (const a of ARTS) { assert.ok(fs.existsSync(new URL(`../docs/art/${a.id}.webp`, import.meta.url)), a.id); assert.ok(a.name && a.who && a.how && a.text, a.id); }
   // 合照：同一個月兩張單人照都有才有，隔壁月的不算
   const has = (...l) => { const s = st({ draw: { [D.poolAt('onyx', 2027, 0).key]: Object.fromEntries(l.map((id, i) => [i + 1, id])) } }), rw = R.rewards(s, NOW); return id => ARTS.find(a => a.id === id).got(s, rw); }; assert.deepEqual([has('gaa01')('both01'), has('gaa01', 'faa02')('both01'), has('gaa01', 'faa01')('both01'), has('gaa01', 'faa01')('both02')], [false, false, true, false]);
-  const js = fs.readdirSync(new URL('../docs/js', import.meta.url)).map(f => f.replace('.js', '')), sw = file('../docs/sw.js'), html = file('../docs/index.html'); for (const f of js) assert.ok(sw.includes(`'${f}'`), `sw.js 少了 ${f}`); for (const f of js) if (!['app', 'intro', 'films', 'films2', 'ocr', 'chat'].includes(f)) assert.ok(html.includes(`js/${f}.js`), `index.html 少了 ${f}`);
+  const js = fs.readdirSync(new URL('../docs/js', import.meta.url)).map(f => f.replace('.js', '')), sw = file('../docs/sw.js'), html = file('../docs/index.html'); for (const f of js) assert.ok(sw.includes(`'${f}'`), `sw.js 少了 ${f}`); 
+  // 預先載入的剛好是 app.js 一開始就要的：少了會一支等一支，多了第一次打開會變慢（2026-12-28 從 1.9 MB 減到 1.3 MB）
+  const now = new Set(), q = ['app']; while (q.length) { const f = q.pop(); if (now.has(f)) continue; now.add(f); q.push(...[...file(`../docs/js/${f}.js`).matchAll(/^(?:import|export)[^'\n(]*?'\.\/([\w-]+)\.js'/gm)].map(m => m[1])); }
+  const pre = [...html.matchAll(/rel="modulepreload" href="js\/(\w+)\.js"/g)].map(m => m[1]); assert.deepEqual(pre.sort(), [...now].filter(f => f !== 'app').sort()); for (const f of ['marks', 'decor', 'event', 'tips', 'shop', 'dex']) assert.ok(!now.has(f), `${f} 又變成一打開就要載了`);
   assert.equal(new Set([...FOES, ...GIANTS, ...WORLDS].map(f => f.id)).size, 80); assert.deepEqual([...ROTA].sort(), FOES.map(f => f.id).sort());
   const weak = Object.fromEntries(FOES.map(f => [f.id, f.weak])); ROTA.forEach((_, i) => assert.equal(new Set([0, 1, 2, 3, 4].map(k => weak[ROTA[(i + k) % ROTA.length]])).size, 5, `從 ${ROTA[i]} 開始的五隻有重複的弱點`));
   assert.deepEqual(C.lineup(+new Date(2026, 11, 21)).map(f => f.id), ['rain', 'towel', 'sofa', 'bag', 'bed'], '這週已經在打的不能換'); assert.deepEqual([C.teamBoss({}, '2026-12-21').id, C.worldBoss('2026-12-21').id], ['tome', 'grav'], '名單變長，打贏過的不會換成別隻'); assert.deepEqual([C.teamBoss({}, '2026-12-28').id, C.worldBoss('2026-12-28').id], ['donut', 'mam'], '下一週的也不換'); assert.deepEqual([C.teamBoss({}, '2027-01-04').id, C.worldBoss('2027-01-04').id], ['mahjo', 'sugar'], '名單變成八十隻以前就排好的那一週');
@@ -301,7 +310,7 @@ test('校園格局：每塊建地、每個地標格都不重複，環校道路�
   assert.ok(out.filter(b => K.inCity(...b)).length > Object.values(GOODS).filter(g => g.slot === 'land').length, '新城放得下全部的大型建築');
   // 進城繞行的車都是一整圈，不會開到能蓋房子的地上（轉角磨圓，容許切到一點點）；可以蓋的地都離環狀公路夠遠
   const lot = (x, y) => { const i = Math.floor((x + .31) / K.PITCH), j = Math.floor((y + .31) / K.PITCH), a = x - i * K.PITCH, b = y - j * K.PITCH; return a > .05 && a < 1.95 && b > .05 && b < 1.95 && (K.canSit(i, j) || K.kind(i, j) === 'lots') ? `${i},${j}` : ''; };
-  assert.equal(K.TRIPS.length, 5); for (const [n, T] of K.TRIPS.entries()) { assert.ok(T.every((p, k) => Math.hypot(p[0] - T.at(k - 1)[0], p[1] - T.at(k - 1)[1]) < 1), `第 ${n} 條斷掉了`); assert.deepEqual([...new Set(T.map(p => lot(...p)).filter(Boolean))], [], `第 ${n} 條開到房子上`); }
+  assert.equal(K.TRIPS.length, 10); for (const [n, T] of K.TRIPS.entries()) { assert.ok(T.every((p, k) => Math.hypot(p[0] - T.at(k - 1)[0], p[1] - T.at(k - 1)[1]) < 1), `第 ${n} 條斷掉了`); assert.deepEqual([...new Set(T.map(p => lot(...p)).filter(Boolean))], [], `第 ${n} 條開到房子上`); }
   assert.ok(K.OUTER.length > 800, String(K.OUTER.length)); assert.equal(new Set(K.lots(K.YARD).map(l => `${l.x},${l.y}`)).size, K.YARD); for (const p of four(K.OUTER)) assert.ok(inn(K.LOOP, ...p) && K.nearest(K.LOOP, ...p).d > 1.2, `公路壓到空地 ${p}`);
 });
 
@@ -355,3 +364,39 @@ test('阿鐵帶路：每個功能用自己的名字問得到，平常的健身�
 test('活動的 id 會直接當成樣式的名字，不可以跟別的樣式撞名（撞到的話整張卡片會浮起來）', () => {
   const css = file('../docs/style.css'); for (const id of [...Object.keys(P.EVENTS), 'pine', ...Object.keys(U.BOX)]) assert.ok(!new RegExp(`(^|[{},]) *\\.${id} *[{,]`, 'm').test(css), `.${id}`);
 });
+
+test('小隊去運動：幾隻都排得下，不會跑出場地、不會瞬間移動，也不會疊在一起', () => {
+  const box = ['field', 'court', 'pool', 'ball'].map(k => { const [, i, j, m, n] = K.AREAS.find(q => q[0] === k); return [i * K.PITCH - K.ROAD, j * K.PITCH - K.ROAD, m * K.PITCH + K.ROAD, n * K.PITCH + K.ROAD]; });
+  for (const n of [0, 1, 5, 12, PLACES, PLACES + 9]) { const last = {}; for (let t = 0; t < 60; t += .1) {
+    const c = sports(Array.from({ length: n }, (_, i) => `m${i}`), t).filter(o => o.crew); assert.equal(c.length, Math.min(n, PLACES));
+    for (const o of c) { assert.ok(box.some(([a, b, w, h]) => o.x > a && o.x < a + w && o.y > b && o.y < b + h), `${o.crew} ${t}`); const l = last[o.crew]; if (l) assert.ok(Math.hypot(o.x - l.x, o.y - l.y) < .15, `${o.crew} ${t} 瞬間移動`); last[o.crew] = o; }
+    for (const p of c) for (const q of c) if (p.crew < q.crew) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > .12, `${p.crew} 和 ${q.crew} 疊在一起 ${t}`);
+  } }
+});
+
+test('松果港和鹿林星城：空地夠多、號碼沒變，變成大道的地不能蓋，原本蓋在上面的自己換到別的地方', () => {
+  const n = k => K.QUARTER.filter(p => K.wardOf(...p) === k).length; assert.ok(n('port') > 150 && n('lulin') > 120, `${n('port')} ${n('lulin')}`); assert.ok(K.QUARTER.every(p => K.canSit(...p)));
+  // 每一塊地的號碼都不能動：動了，大家蓋好的房子會搬家。這串數字是 2026-12-28 記下來的
+  assert.equal(K.YARD, 5048); assert.equal(K.lots(K.YARD).reduce((h, l) => (h * 31 + l.i * 97 + l.j * 7 + (l.x % K.PITCH > .5 ? 3 : 1)) % 1000003, 7), 734626);
+  const shut = [...Array(K.YARD).keys()].filter(K.shut); assert.equal(shut.length, 69 * 4); for (const q of shut) { const { i, j } = K.lot(q); assert.ok(K.band(i, j) && !K.canSit(i, j)); }
+  const s = C.settle(st({ sessions: [ses('2026-12-01', [set('bench')])], own: { wheel: 1 } })), home = C.town(s)[0].k; s.town.at[home] = shut[0]; s.town.spot.wheel = K.cellOf(shut[5]); C.settle(s);
+  assert.ok(!K.shut(s.town.at[home]) && s.town.at[home] < K.HOMEY); assert.ok(K.canSit(...R.sites(s).wheel));
+});
+
+test('戴髮箍只換掉自己頭上的裝飾，頭髮一根都不少；戴帽子才把頭頂的丸子和馬尾收起來', async () => {
+  // 有幾個月的衣服會用畫布做花紋，node 沒有，給假的
+  const any = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 1 : any()), apply: () => any(), construct: () => any(), set: () => true }), old = [globalThis.Path2D, globalThis.document]; globalThis.Path2D = any(); globalThis.document = { createElement: () => ({ getContext: any }), addEventListener() {} };
+  try {
+    const { model } = await import('../docs/js/wear.js'), who = Object.keys(DOGS).filter(id => DOGS[id].human); assert.ok(who.length > 50, String(who.length));
+    for (const id of who) {
+      const [bare, band, cap] = ['', 'snowh.0', 'cap.0'].map(hat => model({ who: 'pet', wear: { dog: id, ...(hat && { hat }) } }).parts), hair = l => l.filter(p => p.hair).length, bow = (l, k) => l.filter(p => p.bow === k).length;
+      assert.ok(hair(bare) > 9, `${id} 沒有頭髮`); assert.equal(hair(band), hair(bare) - bare.filter(p => p.hair && p.bow === 1).length, `${id} 戴髮箍少了頭髮`); assert.equal(bow(band, 2), bow(bare, 2), id); assert.equal(bow(band, 1), 0, id); assert.equal(bow(cap, 2), 0, `${id} 的丸子從帽子穿出來`);
+    }
+  } finally { [globalThis.Path2D, globalThis.document] = old; }
+});
+
+test('今天看這則：同一天都是同一則，看過了也不換；明天不會再挑到看過的', () => {
+  const day = '2026-12-29', first = pickOf({}, day), know = { [first.id]: day }; assert.equal(pickOf(know, day).id, first.id, '看完就換掉了'); assert.equal(pickOf({ ...know, squat: 1 }, day).id, first.id);
+  assert.notEqual(pickOf(know, '2026-12-30').id, first.id); const all = Object.fromEntries(TIPS.map(t => [t.id, 1])); assert.ok(pickOf(all, day), '全部看完也要有一則');
+});
+

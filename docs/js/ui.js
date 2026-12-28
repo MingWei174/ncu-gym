@@ -20,6 +20,7 @@ const ICONS = {
   ok: 'M4.5 12.8 9.8 18 19.5 6.8', x: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   del: 'M8.6 5.5h10.6A1.8 1.8 0 0 1 21 7.3v9.4a1.8 1.8 0 0 1-1.8 1.8H8.6L3 12zM11.4 9.6l4.8 4.8M16.2 9.6l-4.8 4.8',
   down: 'M5.5 9.2 12 15.6l6.5-6.4',
+  flag: 'M6 21V4.2M6 5c4-2 7 1.6 12 0v8.6c-5 1.6-8-2-12 0',
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2M9 9.4v.6M15 9.4v.6',
   date: 'M5.6 5.2h12.8A1.6 1.6 0 0 1 20 6.8v11.6a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 18.4V6.8a1.6 1.6 0 0 1 1.6-1.6zM4 9.8h16M8.4 3v3.6M15.6 3v3.6M12 12.4v4.6M9.7 14.7h4.6',
   chat: 'M5.4 4.6h13.2A2.4 2.4 0 0 1 21 7v7.4a2.4 2.4 0 0 1-2.4 2.4h-6.2L8 20.4v-3.6H5.4A2.4 2.4 0 0 1 3 14.4V7a2.4 2.4 0 0 1 2.4-2.4zM8 10.6h.1M12 10.6h.1M16 10.6h.1',
@@ -97,7 +98,7 @@ export const Voice = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const listen = () => new Promise((ok, no) => { const r = new Voice(); r.lang = 'zh-TW'; r.maxAlternatives = 4; r.onresult = e => ok([...e.results[0]].map(a => a.transcript)); r.onerror = e => no(e.error); r.onend = () => no('no-speech'); r.start(); });
 export const DEAF = { 'not-allowed': '要允許使用麥克風才能用說的', 'service-not-allowed': '這個版本的瀏覽器不能語音輸入，改用 Safari 或 Chrome 直接打開', network: '語音辨識要有網路', 'no-speech': '沒聽到聲音，再按一次' };
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const slow = matchMedia('(prefers-reduced-motion: reduce)'); export const calm = () => slow.matches;
 let used = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, () => { used = performance.now(); }, { capture: true, passive: true });   // 45 秒沒碰，裝飾的圖就畫慢一點，省電
 let frame = 0, spent = 0, late = 0;   // 這一格畫面大家一共花了幾毫秒；超過 10 就留到下一格，但每格至少讓一張還沒畫過的畫出來
 // 會動的插圖。w、h 是畫的單位，實際大小跟著版面，多大都清楚；draw(ctx, w, h, 秒)。live：使用者自己打開的示範，減少動態時也要動
@@ -108,7 +109,7 @@ export function Art({ w, h, draw, deps = [], label, live, every = 40, cls, size 
     const fit = () => { const k = cv.clientWidth * Math.min(devicePixelRatio, 2.5) / w; if (!k) return; const W = Math.round(w * k), H = Math.round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } dirty = true; };
     const ro = new ResizeObserver(fit), io = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; }); ro.observe(cv); io.observe(cv); fit(); document.fonts.ready.then(() => { dirty = true; }); const off = back(cv, () => { dirty = true; });
     const under = () => !cv.closest('dialog') && document.querySelector('dialog[open]');   // 有視窗蓋在上面，後面的圖先停，省電
-    const still = () => calm.matches && !live;
+    const still = () => calm() && !live;
     const loop = t => { raf = requestAnimationFrame(loop); if (t !== frame) { frame = t; spent = 0; } if (document.hidden || !seen || !cv.clientWidth || (!dirty && (still() || t - last < (live || t - used < 45e3 ? wait : wait * 4) || under()))) return;   // 看不到就不畫，省電
       if (spent > 10) { if (!dirty || late === t) return; late = t; }
       last = t; dirty = false; ctx.setTransform(cv.width / w, 0, 0, cv.width / w, 0, 0); ctx.clearRect(0, 0, w, h); const from = performance.now(); now.current(ctx, w, h, still() ? .4 : t / 1000); const ms = performance.now() - from; spent += ms; wait = Math.max(every, Math.min(was, ms) * 3); was = ms; };   // 畫得慢的裝置就少畫幾張，按鈕才不會卡。連兩張都慢才算慢：第一張要準備材料，本來就比較久
@@ -153,6 +154,9 @@ export function Shot({ busy, wait = '辨識中', big, album, onFile }) {   // al
   if (cam) return html`<div><${Cam} cls="free" px=${1920} onOpen=${v => { video.current = v; }} onBad=${() => { setCam(false); setBad(true); }} /><div class="shutter"><span></span><button type="button" class="snap" aria-label="拍下來" onClick=${snap}></button><button type="button" class="link" onClick=${() => setCam(false)}>取消</button></div></div>`;
   return html`<div class="shot">${TOUCH && !album && (bad ? html`<label class=${cls} tabindex="0" onClick=${lighten}>拍照<input type="file" accept="image/*" capture="environment" onChange=${pick} class="hide" /></label>` : html`<button type="button" class=${cls} onClick=${() => setCam(true)}>拍照</button>`)}<label class=${TOUCH && big && !album ? 'btn big alt' : cls} tabindex="0" onClick=${lighten}>${album ? '選一張截圖' : TOUCH ? '從相簿選' : '選照片'}<input type="file" accept="image/*" onChange=${pick} class="hide" /></label></div>`;
 }
+// 用到才下載的頁面：先空著，載好換上去。from 是 () => import('./那個檔.js')，name 是裡面的哪一個。
+// 載不到有兩種：沒網路又還沒存起來，或是 App 開著的時候剛好更新了、新舊兩版對不起來。瀏覽器會記住失敗的那一次，所以兩種都要重新整理，紀錄早就存好了
+export const lazy = (from, name) => { let V; return p => { const [bad, setBad] = useState(false), [, tick] = useState(0); useEffect(() => { V || from().then(m => { V = m[name]; tick(1); }, () => setBad(true)); }, []); return V ? html`<${V} ...${p} />` : bad ? html`<section><p role="status">${navigator.onLine ? 'App 剛剛更新了，重新整理就能繼續，紀錄都還在。' : '這一頁還沒下載過，現在連不上網路。'}</p><button class="btn" onClick=${() => location.reload()}>重新整理</button></section>` : null; }; };
 export function Sheet({ title, head, onClose, cls = '', side, children }) {
   const ref = useRef();
   useEffect(() => { ref.current.showModal(); }, []);
@@ -224,3 +228,4 @@ export function Bars({ rows, unit, goal, name, color = 'var(--beam)', onPick }) 
       ${goal > 0 && html`<line x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4" />`}
     </svg>${goal > 0 && html`<p class="soft" style="font-size:13px">虛線是目標 ${goal} ${unit}。</p>`}</div>`;
 }
+export const Money = ({ rw }) => html`<span class="money"><${Coin} />${rw.coin.toLocaleString()}<${Gem} />${rw.gem.toLocaleString()}</span>`;

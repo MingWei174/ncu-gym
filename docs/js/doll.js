@@ -49,7 +49,7 @@ export const still = (d, { h = 100, res = 2, t, face, turn = 0 } = {}) => {
 // 縮圖：w×h 的格子剛好裝得下整隻，角、帽子、手上的旗子都在裡面。most 是一般身材多大
 export const tuck = (x, d, w, h, { turn = -12, t, most = 126 } = {}) => { const r = reach(d, turn, t), big = Math.round(FULL.size * Math.min(most / FULL.size, (h - 10) / (r.top - Math.min(0, r.low)), (w / 2 + 2) / r.side)); T.put(x, still(d, { h: big, turn, t }), w / 2 - (d.who === 'me' && big > most * .95 ? 4 : 0), h - 5 + Math.min(0, r.low + .05) * big / FULL.size); };
 // 字型載好以後，衣服上的字要重畫
-document.fonts.ready.then(() => { redraw(); T.forget('doll'); });
+const inked = () => { redraw(); T.forget('doll'); }; document.fonts.ready.then(inked); document.fonts.addEventListener('loadingdone', inked);
 addEventListener('gl', () => { far.clear(); T.forget('doll'); }); T.back(window, lost => lost && redraw());
 
 // 頭像。有背景的話，圓框裡就是那片會動的背景；戴星座稱號的，外面多一圈星星

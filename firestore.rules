@@ -153,6 +153,20 @@ service cloud.firestore {
       allow delete: if old().uids == [me()];
     }
 
+    // 檢舉：寫得進去、誰都讀不到，開發者到 Firebase 主控台的 flags 看。檢舉訊息的話，要真的是他說過的那一則，不能自己編
+    match /flags/{id} {
+      function talk() { return get(/databases/$(database)/documents/friends/$(pair(me(), next().who))).data; }
+      function quoted() {
+        let m = talk().log[next().no];
+        return m.u == next().who && m.t == next().said && m.k == next().kind && m.v == next().text;
+      }
+      allow create, update: if next().keys().hasOnly(['by', 'who', 'name', 'why', 'kind', 'text', 'said', 'no', 'note', 'at'])
+        && next().by == me() && next().who != me() && id.matches(me() + '_' + next().who + '_[0-9]{1,14}')
+        && next().why in ['harass', 'sexual', 'scam', 'threat', 'other'] && nick(next().name)
+        && next().note is string && next().note.size() <= 200 && next().at == request.time
+        && (next().kind == 'name' ? next().text == '' && next().said == 0 && me() in talk().uids : quoted());
+    }
+
     // 器材排隊回報：每人每種器材一份，一分鐘最多改一次；App 只顯示 30 分鐘內的
     match /reports/{id} {
       function valid() {

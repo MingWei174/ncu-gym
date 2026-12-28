@@ -12,9 +12,8 @@ import { mine } from './prize.js';
 import { goodsOf, rewards, seat } from './rewards.js';
 import { Band, Hidden, Log, Prints, Quad, SignalCap, Snow, Station, Truth, Tune } from './signal.js';
 import { sfx } from './sound.js';
-import { calm } from './ticket.js';
 import * as T from './town.js';
-import { Art, Gem, Icon, Limit, Tabs8, vibrate } from './ui.js';
+import { Art, calm, Gem, Icon, Limit, Tabs8, vibrate } from './ui.js';
 import * as U from './union.js';
 
 const { PI, sin, cos, min, max, hypot, floor } = Math, TAU = PI * 2, RAIN = ['#FF6B8A', '#FFB347', '#FFE45C', '#6FE3A0', '#5CC8FF', '#B08CFF'];

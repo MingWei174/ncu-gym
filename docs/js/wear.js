@@ -158,14 +158,19 @@ export const breed = wear => String(wear?.dog || 'iron').split('.')[0];
 export const kindOf = (who, wear) => (who === 'me' ? 'me' : DOGS[breed(wear)] ? breed(wear) : 'iron');
 export const cry = wear => DOGS[breed(wear)]?.voice || 'bark';   // 牠怎麼叫，聲音在 sound.js
 export const dogName = wear => DOGS[breed(wear)]?.name || DOGS.iron.name;
+// 帽子有三種。LID：扣在頭頂的帽子，頭頂翹起來的頭髮、丸子、馬尾、連帽（bow: 2）收起來，帽沿以上的髮束切掉，才不會從帽子裡穿出來
+// SHELL：整顆頭套進去、臉露在外面的，後腦的髮束也切掉。ATOP：擺在頭頂正中間的，只收丸子和馬尾。其他的（髮箍、皇冠、髮簪、耳機）只換掉自己頭上的裝飾（bow: 1），頭髮一根都不少
+export const LID = new Set('cap dad beanie bucket grad douli pinecone santa strwh sleep jelly mushr beret chef cowb summh moonh spokh xmash zlibh tassl gha08 fha02 fha04 fha05 fha06 fha08 ode24'.split(' ')), SHELL = new Set('astro rhelm frog shark lionh boatk bearh'.split(' ')), ATOP = new Set('tulip egghd termh lampy ramen boxht fbe04'.split(' '));
+const lidded = wear => { const id = String(wear.hat || '').split('.')[0]; return LID.has(id) ? 3 : SHELL.has(id) ? 2 : ATOP.has(id) ? 1 : 0; }, TRIM = { 3: [0, 1, 0, .44], 2: [0, .707, -.707, .57] };
 // 穿搭 → 零件
 export function dress(f, wear) {
-  const on = Object.values(wear).map(v => String(v).split('.')).filter(([id]) => ITEMS[id]), hide = [...on.map(([id]) => ITEMS[id].hides), wear.neck && 'collar', wear.top && 'strap', wear.hat && 'bow', wear.hand && 'prop'].filter(Boolean);   // 穿了別的，就先收起自己的項圈、胸背帶、蝴蝶結和手上的東西
-  return [...f.parts.filter(p => !hide.some(h => p[h])), ...on.flatMap(([id, c]) => ITEMS[id].make(ITEMS[id].slot === 'face' && f.A.look ? { ...f, A: { ...f.A, head: f.A.look } } : f, ITEMS[id].colors[c] || ITEMS[id].colors[0]))];
+  const on = Object.values(wear).map(v => String(v).split('.')).filter(([id]) => ITEMS[id]), hide = [...on.map(([id]) => ITEMS[id].hides), wear.neck && 'collar', wear.top && 'strap', wear.hand && 'prop'].filter(Boolean), lid = lidded(wear);   // 穿了別的，就先收起自己的項圈、胸背帶、蝴蝶結和手上的東西
+  const own = f.parts.filter(p => !hide.some(h => p[h]) && !(wear.hat && p.bow && (lid || p.bow === 1)));
+  return [...(TRIM[lid] && f.A.human ? own.map(p => (p.hair && p.k > 1 && !p.clip ? { ...p, clip: TRIM[lid] } : p)) : own), ...on.flatMap(([id, c]) => ITEMS[id].make(ITEMS[id].slot === 'face' && f.A.look ? { ...f, A: { ...f.A, head: f.A.look } } : f, ITEMS[id].colors[c] || ITEMS[id].colors[0]))];
 }
 // 整隻：穿搭、毛色、姿勢都算好。d：{ who: 'me' 或 'pet', g 肌肉量, wear, move: 動畫裡才有的姿勢 { f, long } }；act 0 到 1 是姿勢做多少；pose 指定別的姿勢；face 只畫頭；grip：手上另外拿東西（佈景用）
 export function model(d, { t = 0, act = 1, pose, face, grip, ...o } = {}) {
   const wear = outfit(d.who, d.wear), kind = kindOf(d.who, wear), act1 = d.move || POSES[poseId(pose || wear.pose.slice(1, -2), kind)], T = LOOP * (act1.long || 1), p = ((t % T) + T) % T / T; if (grip) delete wear.hand;
-  const P = fade(act1.f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), cut: wear.hair, hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
+  const P = fade(act1.f(p), act), f = (d.who === 'me' ? squirrel : dog)({ t, ...o, kind, g: d.g, coat: coatOf(wear, p), cut: wear.hair, lid: lidded(wear), hold: grip || wear.hand ? 1 : 0, pose: face ? bust(P) : P });
   return { parts: [...dress(f, wear), ...(grip ? grip(f.A.grip) : [])], orb: f.orb, side: f.view.side, back: P.back, front: P.front };   // back、front：背後和前面的光，用平面畫，單位跟身體一樣
 }

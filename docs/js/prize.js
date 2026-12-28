@@ -108,3 +108,6 @@ export const veiled = st => Object.fromEntries(Object.keys(st.draw).flatMap(key 
 export function pulls(st, ev, nos, rnd) { const s = structuredClone(st); return nos.flatMap(no => { const own = mine(s), id = tear(s, ev, no, rnd); return id ? [{ no, id, dup: own.has(id) ? ev.rows.find(r => r[2].includes(id))[1] : 0 }] : []; }); }
 // 花在抽獎的金幣。過期的活動也要算，所以從存檔的箱子反推是哪一次
 export const spent = st => Object.keys(st.draw).map(boxOf).filter(Boolean).reduce((n, ev) => n + tickets(st, ev).paid * ev.price, turnCost(st).coin + duetSpent(st));
+// 還剩多久：首頁的按鈕和抽獎頁都用
+export const daysTo = d => Math.max(0, Math.round((new Date(d + 'T00:00') - new Date(ymd() + 'T00:00')) / 864e5));
+export const leftText = ev => { const n = daysTo(ev.to); return n > 1 ? `還有 ${n} 天` : `剩 ${Math.max(1, Math.ceil((new Date(ev.to + 'T00:00') - Date.now()) / 36e5))} 小時`; };

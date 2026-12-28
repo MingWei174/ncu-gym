@@ -1,8 +1,7 @@
 // 首頁那張夾板。點一下會打開，往上拉也會：紙跟著手指拉長、夾子發亮、一路冒星星，拉過頭放手，整頁就彈開
 import { html, useRef } from '../vendor/preact-htm.js';
 import { sfx } from './sound.js';
-import { calm } from './ticket.js';
-import { Icon, vibrate } from './ui.js';
+import { calm, Icon, vibrate } from './ui.js';
 
 const FAR = 118, INKS = ['#FFD36B', '#FF9AC4', '#8FD8F5', '#9BE8A6', '#C9A6FF'];
 export function Slip({ fold, off, open, children }) {

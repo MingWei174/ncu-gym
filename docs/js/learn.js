@@ -1,7 +1,8 @@
 // 觀念頁：分主題看、用字找，看過的會打勾。內容都在 tips.js
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
+import { ymd } from './core.js';
 import { EX } from './data.js';
-import { CHANNEL, KINDS, START, TIP, TIPS, TITLE, today, video } from './tips.js';
+import { CHANNEL, KINDS, OF, pickOf, START, TIP, TIPS, TITLE, today, video } from './tips.js';
 import { Icon, useView, Views } from './ui.js';
 
 // go(動作)：打開示範，只有觀念頁會給。seen：看過了，onSee：打開的時候記下來
@@ -9,11 +10,13 @@ export const Tip = ({ t, open, go, seen, onSee }) => html`<details class="know" 
   ${go && t.moves.length > 0 && html`<div class="chips">${t.moves.map(id => html`<button class="chip" onClick=${() => go(id)}><${Icon} n="play" size=${17} /> ${EX[id].name}</button>`)}</div>`}
   <p class="soft">原片：${t.from.map((v, i) => html`${i ? '、' : ''}<a href=${video(v)} target="_blank" rel="noopener">${TITLE[v]}</a>`)}</p></details>`;
 
+// 首頁今天的觀念、課表下面跟著部位換的那一則
+export const TipToday = () => html`<${Tip} t=${today()} />`, TipMix = ({ mix }) => html`<${Tip} t=${TIP[OF[mix]]} />`;
 const listOf = k => (k === 'start' ? START.map(id => TIP[id]) : TIPS.filter(t => t.kind === k));
 // aim：從別頁指定要看哪一則（tip-代號）
 export function Learn({ st, up, open, go, aim, look }) {
   const want = TIP[aim.slice(4)]?.kind, [q, setQ] = useState(''), [kind, pick] = useView(want || aim, ...Object.keys(KINDS)), w = q.trim(), hit = w ? TIPS.filter(t => [t.title, t.lead, ...t.points].join('').includes(w) || t.find.test(w)) : [];
-  const see = id => st.know[id] || up(s => { s.know[id] = 1; }), list = listOf(kind), left = TIPS.filter(t => !st.know[t.id]), one = left.includes(today()) || !left.length ? today() : left[new Date().getDate() % left.length], row = (t, o) => html`<${Tip} key=${kind + t.id} t=${t} go=${open} seen=${!!st.know[t.id]} onSee=${see} open=${o} />`;
+  const see = id => st.know[id] || up(s => { s.know[id] = ymd(); }), list = listOf(kind), left = TIPS.filter(t => !st.know[t.id]), one = pickOf(st.know, ymd()), row = (t, o) => html`<${Tip} key=${kind + t.id} t=${t} go=${open} seen=${!!st.know[t.id]} onSee=${see} open=${o} />`;
   useEffect(() => { if (want) setQ(''); }, [aim]);
   return html`<${Views} now=${w ? '' : kind} pick=${k => { setQ(''); pick(k); }} list=${Object.entries(KINDS).map(([k, [, icon, t]]) => [k, icon, t])} />
     <section><input class="in" type="search" aria-label="找觀念" placeholder="找找看，例如：蛋白質、沒感覺" value=${q} onInput=${e => setQ(e.target.value)} /></section>

@@ -8,7 +8,7 @@ import { Chest } from './chest.js';
 import { DOGS } from './cast.js';
 import { Crew, Doll } from './dex.js';
 import { drawDoll, Stage, still } from './doll.js';
-import { drawGood, isLand } from './decor.js';
+import { drawGood, isLand } from './depot.js';
 import { petal, posy } from './flora.js';
 import { aura, glow, rays, rgba, rnd, starry } from './fx.js';
 import { KINDS as LINES } from './garage.js';
@@ -17,16 +17,16 @@ import { num } from './log.js';
 import { Good } from './map.js';
 import { POSES } from './poses.js';
 import { sky } from './grounds.js';
-import { coming, gradeName, gradeOf, LAMPS, mine, MONTHS, onNow, pine, pool, pulls, size, STAMPS, starNow, tickets, titled } from './prize.js';
+import { coming, daysTo, gradeName, gradeOf, LAMPS, mine, MONTHS, onNow, pine, pool, pulls, size, STAMPS, starNow, tickets, titled } from './prize.js';
 import { goodsOf, rewards, seat } from './rewards.js';
 import { sfx } from './sound.js';
 import { drawStarBoard, StarBox } from './stars.js';
-import { calm, H, Kuji, W } from './ticket.js';
+import { H, Kuji, W } from './ticket.js';
 import { inSet, S as STK, sticker } from './stickers.js';
 import { THEMES } from './themes.js';
 import { RANK, titleOf } from './titles.js';
 import * as T from './town.js';
-import { Art, Coin, Gem, Icon, Limit, Tabs8, vibrate } from './ui.js';
+import { Art, calm, Coin, Gem, Icon, Limit, Tabs8, vibrate } from './ui.js';
 import { homeAt, nowPool, SIDES, tries } from './duet.js';
 import { Duet, DuetCap } from './pools.js';
 import { Luxe, LuxeCap } from './salon.js';
@@ -34,8 +34,7 @@ import { luxeNow } from './luxe.js';
 import { BOX, boxAt, isOpen, rounds, tokens } from './union.js';
 import { ITEMS } from './wear.js';
 
-const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`; export const last = to => C.ymd(new Date(to + 'T12:00') - C.DAY); const daysTo = d => Math.max(0, Math.round((new Date(d + 'T00:00') - new Date(C.ymd() + 'T00:00')) / C.DAY));
-export const leftText = ev => { const n = daysTo(ev.to); return n > 1 ? `還有 ${n} 天` : `剩 ${Math.max(1, Math.ceil((new Date(ev.to + 'T00:00') - Date.now()) / 36e5))} 小時`; };
+const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`; export const last = to => C.ymd(new Date(to + 'T12:00') - C.DAY);
 export const full = d => `${d.slice(0, 4)}/${md(d)}`;
 // 倒數到最後一秒。結束的那一刻自己重算，不用重開
 export function Count({ to, onEnd }) {

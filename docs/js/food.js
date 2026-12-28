@@ -2,8 +2,8 @@
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { FOODS } from './data.js';
-import { AI, Snap } from './quick.js';
-import { askFood, label, menu, photo } from './social.js';
+import { Snap } from './quick.js';
+import { AI, askFood, label, menu, photo } from './social.js';
 import { dayText, num, Pager, short } from './log.js';
 import { chart, KIND } from './stats.js';
 import { Bars, Cam, Icon, Sheet, Step, vibrate } from './ui.js';

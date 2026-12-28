@@ -20,13 +20,13 @@ function scene(x, w, h, t, look, hot) {
 }
 const Pay = ({ p, size = 15 }) => html`<${Coin} size=${size} />${p.coin}${p.gem > 0 && html`<${Gem} size=${size} />${p.gem}`}`;
 export function Daily({ st, g, look, fresh, onClose }) {
-  const l = logins(st), n = l.run || 1, from = n - (n - 1) % 7, got = fresh && PATH.find(([d]) => d === l.total), t0 = useRef(0), road = useRef(), left = l.next && l.next[0] - l.total, p = prizeOn(n);
+  const l = logins(st), n = l.run || 1, from = n - (n - 1) % 7, got = fresh && PATH.find(([d]) => d === l.total), t0 = useRef(0), road = useRef(), left = l.next && l.next[0] - l.total, p = prizeOn(n, l.fit), top = more(n);
   useEffect(() => { road.current?.querySelector('.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); road.current.closest('dialog').firstElementChild.scrollTop = 0; if (fresh) { sfx(got ? 'get2' : 'get1'); vibrate(got ? [30, 50, 90] : 25); } }, []);
   return html`<${Sheet} title="每日登入" cls="daily" onClose=${onClose}>
     <div class="dawn"><${Art} w=${460} h=${190} live every=${33} deps=${[]} label="你的角色在鎮口跟你打招呼" draw=${(x, w, h, t) => { t0.current ||= t; scene(x, w, h, t, look, fresh ? t - t0.current - .35 : 0); }} /><p><small>連續</small><b class="num">${n}</b><small>天</small></p></div>
     ${fresh && html`<p class="todays"><b>今天領到 <${Pay} p=${p} size=${20} /></b>${got && html`<span>累積第 ${got[0]} 天，另外送你<b>${prizeName(got[1])}</b></span>`}</p>`}
-    <ol class="seven">${Array.from({ length: 7 }, (_, i) => { const d = from + i, x = prizeOn(d); return html`<li key=${d} class=${`${d <= n ? 'got' : ''} ${d === n ? 'now' : ''} ${i > 5 ? 'big' : ''}`} aria-label=${`連續第 ${d} 天，${x.coin} 金幣和 ${x.gem} 顆鑽石${d <= n ? '，已經領了' : ''}`}><small class="num">${d}</small><b class="num"><${Coin} size=${18} />${x.coin}</b><b class="num"><${Gem} size=${18} />${x.gem}</b>${d <= n && html`<i>✓</i>`}</li>`; })}</ol>
-    <p class="soft">每多連續一週，金幣和鑽石都多兩成，最多兩倍（現在 ${more(n)} 倍）。連續 7 天送一張補簽卡，漏一天會自動用掉；你有 ${l.card} 張。</p>
+    <ol class="seven">${Array.from({ length: 7 }, (_, i) => { const d = from + i, x = l.paid[d] || prizeOn(d, l.fit); return html`<li key=${d} class=${`${d <= n ? 'got' : ''} ${d === n ? 'now' : ''} ${i > 5 ? 'big' : ''}`} aria-label=${`連續第 ${d} 天，${x.coin} 金幣和 ${x.gem} 顆鑽石${d <= n ? '，已經領了' : ''}`}><small class="num">${d}</small><b class="num"><${Coin} size=${18} />${x.coin}</b><b class="num"><${Gem} size=${18} />${x.gem}</b>${d <= n && html`<i>✓</i>`}</li>`; })}</ol>
+    <p class="soft">每多連續一週，金幣和鑽石都多兩成，最多兩倍。最近七天有練過才會加倍${top > 1 ? (l.fit ? `，現在 ${top} 倍` : `，今天練一次就回到 ${top} 倍，今天的也會補給你`) : ''}。連續 7 天送一張補簽卡，漏一天會自動用掉；你有 ${l.card} 張。</p>
     <h3>累積 ${l.total} 天</h3><p class="soft">${left ? html`再 ${left} 天拿到<b>${prizeName(l.next[1])}</b>，斷掉也不會歸零。` : '一整年都走完了，謝謝你一直都在。'}</p>
     <ol class="trail" ref=${road}>${PATH.map(([d, id]) => html`<li key=${d} class=${l.total >= d ? 'got' : l.next?.[0] === d ? 'now' : ''}><span><${Prize} id=${id} g=${g} size=${62} /></span><b class="num">${d} 天</b><small>${prizeName(id)}</small></li>`)}</ol>
     <button class="btn big" autofocus onClick=${e => e.currentTarget.closest('dialog').close()}>${fresh ? '收下' : '知道了'}</button></${Sheet}>`;

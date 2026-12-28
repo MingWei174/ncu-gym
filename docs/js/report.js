@@ -4,7 +4,7 @@ import * as C from './core.js';
 import { EX, MUSCLES } from './data.js';
 import { picture as town, townOf } from './map.js';
 import { MARKS, rewards } from './rewards.js';
-import { drawMark } from './marks.js';
+import { drawMark, stocked } from './depot.js';
 import { still } from './doll.js';
 import * as T from './town.js';
 import { SetBars } from './ui.js';
@@ -36,7 +36,7 @@ export async function give(blob, name, say) {
 export async function postcard(st, id, look, say) {
   const W = 1500, H = 1000, cv = canvas(W, H), x = cv.getContext('2d'), [name, where] = MARKS[id], day = C.ymd().replace(/-/g, '.'), days = rewards(st).days, logo = new Image();
   const text = (t, X, Y, size, color = '#2A2140', align = 'left', w = 480) => { x.font = `700 ${size}px GoRound, system-ui, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y, w); };
-  await document.fonts.load('700 60px GoRound', name + where).catch(() => {});
+  await Promise.all([document.fonts.load('700 60px GoRound', name + where), stocked()]).catch(() => {});
   x.fillStyle = '#FFFDF8'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.rect(40, 40, 900, 920); x.clip(); const g = x.createLinearGradient(0, 40, 0, 960); g.addColorStop(0, '#A9DDF3'); g.addColorStop(.62, '#E3F4F7'); g.addColorStop(.62, '#97D187'); g.addColorStop(1, '#7FC173'); x.fillStyle = g; x.fillRect(40, 40, 900, 920);
   x.fillStyle = 'rgba(255,255,255,.8)'; for (const [a, b, r] of [[170, 190, 46], [230, 172, 60], [300, 196, 44], [720, 130, 38], [775, 116, 50], [832, 136, 36]]) { x.beginPath(); x.ellipse(a, b, r, r * .62, 0, 0, 7); x.fill(); }
   drawMark(x, id, 490, 560, 2.7, 1.3, 'day', 3); T.put(x, still(look.me, { h: 340, turn: -14 }), 300, 925); T.put(x, still(look.pet, { h: 270, turn: 16 }), 640, 930); x.restore();

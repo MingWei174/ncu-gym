@@ -4,8 +4,8 @@ import * as C from './core.js';
 import { flowers } from './life.js';
 import { Face } from './doll.js';
 import { dayText, num, Pager } from './log.js';
-import { AI } from './quick.js';
 import * as S from './social.js';
+import { AI } from './social.js';
 import { Bars, Sheet, Shot, ticks, vibrate } from './ui.js';
 
 const HUE = { steps: '#2F9E5B', min: '#2F7FD8', kcal: '#E8692E', burn: '#A8542A', km: '#7A3B9A' }, show = (k, v) => (v == null ? '－' : k === 'km' ? `${v}` : num(v)), full = (st, x) => C.RINGS.every(k => x[k] >= C.aimOf(st)[k]);

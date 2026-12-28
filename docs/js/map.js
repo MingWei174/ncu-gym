@@ -1,10 +1,10 @@
 // 主畫面：可以拖、可以縮放的松鼠鎮。畫法在 town.js，規則在 core.js
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { AIR, AREAS, band, BLOCKS, BLVD, CAMPUS, cellOf, DOME, DOORWAY, HOMEY, HSR, HUB, inCity, inside, ISLE, kind, lots, LOOP, METRO, OUTER, PITCH, RAIL, ridge, ROAD, SEA, SEAT, spot, WAYS, YARD, zoneOf } from './campus.js';
+import { AIR, AREAS, band, BLOCKS, BLVD, CAMPUS, cellOf, DOME, DOORWAY, HOMEY, HSR, HUB, inCity, inside, ISLE, kind, lots, LOOP, METRO, OUTER, PITCH, QUARTER, RAIL, ridge, ROAD, SEA, SEAT, shut, spot, wardOf, WAYS, YARD, zoneOf } from './campus.js';
 import * as C from './core.js';
 import { crewStill } from './crew.js';
 import { EX, HALL, MUSCLES } from './data.js';
-import { drawGood, isLand } from './decor.js';
+import { drawGood, drawMark, isLand, markArt, stirs } from './depot.js';
 import { drawDoll, still } from './doll.js';
 import { ready } from './figure.js';
 import { HOUSE, observatory, TWELVE } from './dome.js';
@@ -14,11 +14,11 @@ import { GOODS } from './goods.js';
 import * as Ground from './grounds.js';
 import { garden } from './life.js';
 import { dayText, Moves } from './log.js';
-import { drawMark, markArt, stirs } from './marks.js';
 import { MARKS, moveSite, rewards, sites } from './rewards.js';
 import { homeAt, ofKey, SIDES, sideOf, STEPS } from './duet.js';
 import { BOX, boxAt, rounds } from './union.js';
 import { sfx } from './sound.js';
+import { PLACES, sports } from './sports.js';
 import { titleOf } from './titles.js';
 import { cry } from './wear.js';
 import { THEMES } from './themes.js';
@@ -49,10 +49,10 @@ const woods = () => (WOODS ||= (() => {
 // at：每座地標和大型建築在哪一格；land：買到或抽到的大型建築；garden：走路種的花
 export function layout(list, { marks = [], soon = [], at = {}, land = [], garden, guest } = {}) {
   const SITE = Object.fromEntries(Object.entries(at).map(([id, p]) => [p.join(), id])), used = new Map(list.map(b => [b.at, b])), items = [], add = (x, y, o) => items.push({ x, y, d: x + y, ...o }), open = new Set([...marks, ...soon.map(x => x[0]), ...land]), half = new Map(soon);
-  const big = new Set([...open].filter(id => at[id]).map(id => at[id].join())); let next = 0; while (used.has(next) || (next >= HOMEY && big.has(cellOf(next)))) next++;
-  const LOTS = lots(Math.max(YARD, next + 4, ...[...used.keys()].map(q => q + 4))), out = new Set([...used.keys(), next].filter(q => q >= HOMEY).map(q => q - q % 4)), yard = [...Array(HOMEY).keys(), ...[...out].flatMap(q => [q, q + 1, q + 2, q + 3])], tidy = new Set([...out].map(cellOf)), bush = [], roads = new Map(), pave = (i, j) => { const id = SITE[`${i},${j}`], k = kind(i, j); if (!roads.has(`${i},${j}`)) roads.set(`${i},${j}`, { i, j, kind: open.has(id) && k !== 'dome' ? 'mark' : inCity(i, j) || k === 'free' ? 'lots' : k === 'site' && !id ? (`${i},${j}` === DOORWAY ? 'gate' : 'park') : k, id, zone: zoneOf(i, j) }); };
+  const big = new Set([...open].filter(id => at[id]).map(id => at[id].join())); let next = 0; while (used.has(next) || (next >= HOMEY && (big.has(cellOf(next)) || shut(next)))) next++;
+  const LOTS = lots(Math.max(YARD, next + 4, ...[...used.keys()].map(q => q + 4))), out = new Set([...used.keys(), next].filter(q => q >= HOMEY).map(q => q - q % 4)), yard = [...Array(HOMEY).keys(), ...[...out].flatMap(q => [q, q + 1, q + 2, q + 3])], tidy = new Set([...out].map(cellOf)), bush = [], roads = new Map(), pave = (i, j) => { const id = SITE[`${i},${j}`], k = kind(i, j); if (!roads.has(`${i},${j}`)) roads.set(`${i},${j}`, { i, j, kind: open.has(id) && k !== 'dome' ? 'mark' : inCity(i, j) || k === 'free' ? 'lots' : k === 'site' && !id ? (`${i},${j}` === DOORWAY ? 'gate' : 'park') : k, id, zone: zoneOf(i, j), ward: wardOf(i, j) }); };
   for (const [i, j] of [...CAMPUS, ...ISLE]) pave(i, j); for (const q of out) pave(LOTS[q].i, LOTS[q].j); for (const id of open) if (at[id]) pave(...at[id]);
-  for (const p of CITY) pave(...p);
+  for (const p of [...CITY, ...QUARTER]) pave(...p);
   const blocks = [...roads.values()], grove = (x, y, s) => (Math.sin(x * .55 + 1) + Math.cos(y * .5) > .2 + (rand(s) - .5) ? 2 + Math.floor(rand(s + 7) * 3) : Math.floor(rand(s + 9) * 2)), wood = (x, y, s) => add(x, y, { tree: grove(x, y, s) });
   for (const q of yard) {
     const l = LOTS[q], b = used.get(q);
@@ -64,7 +64,7 @@ export function layout(list, { marks = [], soon = [], at = {}, land = [], garden
     if (k === 'mark' || (k === 'dome' && open.has(id))) add(x + 1, y + 1, { [GOODS[id] ? 'good' : 'mark']: id, i, j, half: half.get(id) }); if (k === 'dome' && i === DOME[0] && j === DOME[1]) add(x + 1, y + 1, { dome: 1 });
     if (k === 'site') { const door = id === 'gate' && `${i},${j}` === DOORWAY; add(x + (door ? .2 : 1), y + (door ? 1.8 : 1.1), { site: id }); for (const [a, b, s] of door ? [[.1, .3, 1], [1.8, .4, 2]] : [[.3, .4, 1], [1.7, .4, 2], [.4, 1.7, 3]]) wood(x + a, y + b, i * 5 + j * 11 + s); }
     if (k === 'park' && ridge(i, j)) add(x + 1, y + 1, { mount: (i * 3 + j * 5 + 90) % 3, i, j }); else if (k === 'park') for (const [a, b, s] of [[.4, .5, 1], [1.5, .4, 2], [.5, 1.5, 3], [1.4, 1.3, 4]]) wood(x + a, y + b, i * 7 + j * 3 + s);
-    if (k === 'lots' && inCity(i, j) && !tidy.has(`${i},${j}`)) { const s = i * 7 + j * 3; wood(x + [.35, 1.6][s & 1], y + [.4, 1.5][(s >> 1) & 1], s); for (const e of [1, 2]) bush.push({ x: x + .2 + rand(s + e) * 1.6, y: y + .2 + rand(s + e * 9) * 1.6, tree: 5 }); }   // 新城還空著的地
+    if (k === 'lots' && (inCity(i, j) || wardOf(i, j)) && !tidy.has(`${i},${j}`)) { const s = i * 7 + j * 3; wood(x + [.35, 1.6][s & 1], y + [.4, 1.5][(s >> 1) & 1], s); for (const e of [1, 2]) bush.push({ x: x + .2 + rand(s + e) * 1.6, y: y + .2 + rand(s + e * 9) * 1.6, tree: 5 }); }   // 新城還空著的地
     if (k === 'hall' || k === 'dorm') add(x + 1.2, y + 1.2, { hall: k === 'dorm' ? 1 : ((i + j) & 1 ? 2 : 0) + (i & 2 ? 4 : 0), i, j });
     if (k === 'pond') for (const [a, b] of [[.12, .3], [1.86, .24], [.2, 1.84]]) add(x + a, y + b, { tree: 5 });
   }
@@ -93,7 +93,7 @@ function stroll(n, t) {
 }
 // 小隊排成一列，繞著擂台散步
 function parade(id, i, t) {
-  const d = ROAD / 2, w = 2 + d * 2, s = ((t * .3 - i * .36) % (w * 4) + w * 4) % (w * 4), side = Math.floor(s / w), k = s % w, a = PITCH - d, [x, y] = [[a + k, a], [a + w, a + k], [a + w - k, a + w], [a, a + w - k]][side];
+  const d = ROAD / 2, w = 2 + d * 2, s = ((t * .3 - i * .72) % (w * 4) + w * 4) % (w * 4), side = Math.floor(s / w), k = s % w, a = PITCH - d, [x, y] = [[a + k, a], [a + w, a + k], [a + w - k, a + w], [a, a + w - k]][side];
   return { x, y, d: x + y, crew: id, turn: [38, -38, -142, 142][side] };
 }
 
@@ -112,7 +112,7 @@ function ground(ctx, v, d, tn) {
   world(Ground.roads);
   const roads = d.map.roads.map(r => ({ ...r, p: at(r.i * PITCH, r.j * PITCH), s: (r.i + r.j * 2 + 40) % 3 })).filter(({ p: [a, e] }) => a > -170 * z && a < n.w + 170 * z && e > -150 * z && e < n.h + 40 * z), flat = roads.filter(r => !big.has(r.kind)), put = (key, a, e, ox, oy, f, p) => T.put(g, T.sprite(key, a, e, ox, oy, res, tn, f), ...p, z);
   for (const q of ['kerb', 'track', 'dash', 'walk']) for (const r of flat) if ((q === 'walk') === !!r.zone) put(q, 340, 172, 170, 34, T.road[q], r.p);
-  for (const r of flat) put(`lawn-${r.kind}-${r.s}-${r.zone || ''}`, 206, 108, 103, 5, () => T.lawn(r.kind, r.s, r.zone), r.p);
+  for (const r of flat) put(`lawn-${r.kind}-${r.s}-${r.zone || r.ward || ''}`, 206, 108, 103, 5, () => T.lawn(r.kind, r.s, r.zone || r.ward), r.p);
   for (const f of d.map.flowers) { const p = at(f.x, f.y); if (p[0] > -9 && p[1] > -2 && p[0] < n.w + 9 && p[1] < n.h + 16) put(`bloom-${f.c}-${f.v}`, 16, 18, 8, 15, () => T.bloom(f.c, f.v), p); }
   world(Ground.areas);
   for (const f of d.map.forest) { const p = at(f.x, f.y); if (p[0] > -40 * z && p[1] > -4 && p[0] < n.w + 40 * z && p[1] < n.h + 80 * z) put(`tree-${f.tree}`, 74, 88, 30, 76, () => T.tree(f.tree), p); }
@@ -129,7 +129,7 @@ export function drawTown(ctx, v, d, t) {
   if (d.me) live.push({ x: RING - .42, y: RING + .42, d: RING * 2, me: d.me });
   if (d.pet && ready()) live.push({ x: RING + .3, y: RING + .3, d: RING * 2 + .6, me: d.pet, pet: 1 });
   if (d.boss) live.push({ x: RING + .42, y: RING - .42, d: RING * 2 + .01, boss: d.boss });
-  if (ready()) (d.crew || []).slice(0, 12).forEach((id, i) => live.push(parade(id, i, t)));
+  if (ready()) { const c = d.crew || [], n = Math.min(8, Math.ceil(c.length / 3)), rest = c.slice(n), k = rest.length > PLACES ? Math.floor(Date.now() / 9e5) * 7 % rest.length : 0; c.slice(0, n).forEach((id, i) => live.push(parade(id, i, t))); live.push(...sports([...rest.slice(k), ...rest.slice(0, k)], t)); }   // 三分之一（最多八隻）繞擂台，其他的去運動；放不下的每十五分鐘換一批
   (d.pals || []).slice(0, 5).forEach((f, i) => { const [x, y] = [[-.95, .95], [.95, -.95], [-.85, -.85], [.82, .82], [0, 1]][i]; live.push({ x: RING + x, y: RING + y, d: RING * 2 + x + y, me: f, small: 1 }); });
   if (!d.still) for (const o of traffic(t)) live.push(o);   // 路上的車、船和飛機
   const all = [...v.seen.list, ...live.filter(o => see(at(o.x, o.y), o.wide || 100))].sort((a, b) => a.d - b.d), glow = [], held = d.carry;
@@ -144,7 +144,7 @@ export function drawTown(ctx, v, d, t) {
     else if (o.mark) mark(o, p);
     else if (o.dome) dome(p);
     else if (o.good) good(o, p);
-    else if (o.crew) { const c = crewStill(o.crew, { h: 44, res: Math.min(3, Math.ceil(res)), t: t * 1.6 + o.x, act: 'step', turn: Math.abs(o.turn) }); ctx.fillStyle = 'rgba(28,30,70,.18)'; ctx.beginPath(); ctx.ellipse(p[0] + z, p[1], 9 * z, 3.4 * z, 0, 0, 7); ctx.fill(); ctx.save(); ctx.translate(...p); if (o.turn < 0) ctx.scale(-1, 1); T.put(ctx, c, 0, 0, z); ctx.restore();   // 往左走就把往右走的翻過來，少畫一半
+    else if (o.crew) { const c = crewStill(o.crew, { h: o.h || 44, res: Math.min(3, Math.ceil(res)), t: o.tt ?? t * 1.6 + o.x, act: o.act || 'step', turn: Math.abs(o.turn) }); if (!o.sink) { ctx.fillStyle = 'rgba(28,30,70,.18)'; ctx.beginPath(); ctx.ellipse(p[0] + z, p[1], 9 * z, 3.4 * z, 0, 0, 7); ctx.fill(); } ctx.save(); ctx.translate(...p); if (o.sink) { ctx.beginPath(); ctx.rect(-40 * z, -80 * z, 80 * z, 82 * z); ctx.clip(); } if (o.turn < 0) ctx.scale(-1, 1); T.put(ctx, c, 0, ((o.sink || 0) - (o.lift || 0)) * z, z); ctx.restore();   // sink：泡在水裡幾像素，水面以下不畫；lift：跳起來   // 往左走就把往右走的翻過來，少畫一半
       hits.push({ crew: 1, box: [p[0] - 14 * z, p[1] - 38 * z, p[0] + 14 * z, p[1] + 5 * z] }); }
     else if (o.giant) { const w = Math.sin(t * 1.1 + o.x) * .035; ctx.save(); ctx.translate(...p); ctx.rotate(w); show(S(`giant-${o.giant}`, 60, 78, 30, 70, () => T.giant(o.giant)), [0, 0]); ctx.restore(); hits.push({ crew: 1, box: [p[0] - 18 * z, p[1] - 62 * z, p[0] + 18 * z, p[1]] }); }
     else if (o.hall != null) show(S(`hall-${o.hall}`, 220, 210, 110, 106, () => T.hall(o.hall)), at(o.i * PITCH, o.j * PITCH));
@@ -160,7 +160,7 @@ export function drawTown(ctx, v, d, t) {
   if (glow.length) { ctx.globalCompositeOperation = 'lighter'; for (const [[a, b], r, k] of glow) { const q = ctx.createRadialGradient(a, b, 1, a, b, r * z); q.addColorStop(0, `rgba(255,196,104,${k})`); q.addColorStop(1, 'rgba(255,160,70,0)'); ctx.fillStyle = q; ctx.fillRect(a - r * z, b - r * z, r * z * 2, r * z * 2); } ctx.globalCompositeOperation = 'source-over'; }
   if (d.sel && !d.moving) { ctx.fillStyle = 'rgba(24,17,51,.45)'; ctx.fillRect(0, 0, w, h); for (const o of all) if (o.b && (o.b.k === d.sel || d.twins?.has(o.b.k))) house(o, at(o.x, o.y)); }   // 選到一棟：其他變暗，能合成的一起亮
   const mode = held?.type || d.moving; if (mode) {   // 選地、拖著走的時候：能放的地全部亮起來，外面的空地也算。一次畫完，很多塊也不會慢
-    const s = mode === 'site' ? 2 : 1, L = s > 1 ? plots(held?.id || d.lift).filter(p => !d.map.lived.has(p.join())).map(([i, j]) => [i * PITCH, j * PITCH]) : d.map.lots.slice(0, YARD).filter((l, q) => !d.map.used.has(q) && !d.map.big.has(`${l.i},${l.j}`)).map(l => [l.x, l.y]);
+    const s = mode === 'site' ? 2 : 1, L = s > 1 ? plots(held?.id || d.lift).filter(p => !d.map.lived.has(p.join())).map(([i, j]) => [i * PITCH, j * PITCH]) : d.map.lots.slice(0, YARD).filter((l, q) => !d.map.used.has(q) && !shut(q) && !d.map.big.has(`${l.i},${l.j}`)).map(l => [l.x, l.y]);
     ctx.beginPath(); for (const [x, y] of L) if (see(at(x + s / 2, y + s / 2))) { [[.07, .07], [s - .07, .07], [s - .07, s - .07], [.07, s - .07]].forEach(([a, e], i) => ctx[i ? 'lineTo' : 'moveTo'](...at(x + a, y + e))); ctx.closePath(); }
     ctx.globalAlpha = held ? .45 : .7 + .25 * Math.sin(t * 4); ctx.fillStyle = 'rgba(201,237,184,.55)'; ctx.fill(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(.8, 2.2 * z); ctx.setLineDash(z > .5 ? [5 * z, 5 * z] : []); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
@@ -186,7 +186,7 @@ export function drawTown(ctx, v, d, t) {
   }
   function good(o, [cx, cy]) {
     const f = d.fx?.[`good:${o.good}`], k = f ? (T0 - f.t0) / 1000 : 9, q = o.lot ? at(o.lot.x, o.lot.y) : at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
-    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = drawGood(ctx, o.good, q[0], q[1] - up, z, t, tn, res); hits.push({ good: o.good, id: o.k || o.good, c, x: q[0], y: q[1], s: z }); if (d.sel === o.k && o.k) frame(o.lot.x, o.lot.y, 1, '#FFFFFF');
+    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = drawGood(ctx, o.good, q[0], q[1] - up, z, t, tn, res); if (!c) return; hits.push({ good: o.good, id: o.k || o.good, c, x: q[0], y: q[1], s: z }); if (d.sel === o.k && o.k) frame(o.lot.x, o.lot.y, 1, '#FFFFFF');
     if (k > .48 && k < 1.2) { const e = ease((k - .48) / .7), w = o.lot ? .5 : 1; ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (64 + 46 * e) * z * w, cy + Math.sin(a) * (32 + 22 * e) * z * w, (12 - 6 * e) * z * w, 0, 7); ctx.fill(); } }
   }
   function house({ b, lot: l }, [cx, cy]) {
@@ -211,7 +211,7 @@ export function drawTown(ctx, v, d, t) {
   }
   function mark(o, [cx, cy]) {
     const f = d.fx?.[`mark:${o.mark}`], k = f ? (T0 - f.t0) / 1000 : 9, q = at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
-    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = o.half ? markArt(o.mark, res, tn) : drawMark(ctx, o.mark, q[0], q[1] - up, z, t, tn, res); hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
+    const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = o.half ? markArt(o.mark, res, tn) : drawMark(ctx, o.mark, q[0], q[1] - up, z, t, tn, res); if (!c) return; hits.push({ mark: o.mark, c, x: q[0], y: q[1], s: z });
     if (o.half) return build(c, q, o.half);
     if (k > .48 && k < 1.2) { const e = ease((k - .48) / .7); ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (64 + 46 * e) * z, cy + Math.sin(a) * (32 + 22 * e) * z, (12 - 6 * e) * z, 0, 7); ctx.fill(); } }
   }
@@ -234,6 +234,7 @@ export function drawTown(ctx, v, d, t) {
 const ZONES = {
   zcampus: ['校園', '重訓室、練出來的房子、中大的地標', 1, 0, .4, -2, -11], dome: ['松鼠天文台', '圓頂和十二座星宮', 10, -13, .62, 10, -16.4], zcity: ['松果新城', '圓環、兩條大道，大房子小房子都能蓋', -23, 0, .4, -25, -18], zisle: ['台灣與離島', '各地的地標，照真的位置擺', 39, -2, .22, 40, -31],
   zair: ['松果國際機場', '每分鐘都有飛機起降', -3, -25, .42, -3, -33], zrail: ['松果車站', '環島鐵路，區間車、自強號和蒸汽火車', 1, 36, .8, 1, 33.4], zhsr: ['高鐵松果站', '從山裡鑽出來，停一下再走', 1, 28, .7], zmrt: ['捷運環狀線', '繞校園一圈，四個站', -3, -15, .62], zgate: ['中央大學正門', '出去右轉是松果大道', -8.8, 11.4, .9], zback: ['後門宵夜街', '鹹酥雞、珍奶、滷味、蛋餅', -14, -1.6, .9],
+  zport: ['松果港', '靠海的新城區：碼頭、燈塔、海產攤，空地都能蓋', 18, 21, .42, 13, 12], zlulin: ['鹿林星城', '天文台後面的新城區：渾天儀、望遠鏡台、熱氣球，空地都能蓋', 22, -31, .42, 25, -39.6],
 };
 // 地圖要的資料，一次整理好。rw 是 rewards(st)
 export const townOf = (st, rw) => ({ list: C.town(st), decos: C.decos(st), land: C.lands(st), marks: rw.marks, soon: rw.soon, at: sites(st), garden: garden(st), theme: st.theme, ride: rideSet(st.ride, id => rw.f.had.has(id)) });
@@ -395,7 +396,7 @@ function Guide({ eye, onGo, onClose }) {
   const [w, h, k, X, Y] = ATLAS, jump = e => { const b = e.currentTarget.getBoundingClientRect(); onGo(((e.clientX - b.left) / b.width - .5) * w / k + X, ((e.clientY - b.top) / b.height - .5) * h / k + Y, .5); };
   return html`<${Sheet} title="小鎮導覽圖" onClose=${onClose}><div class="atlas" onClick=${jump}><${Art} w=${w} h=${h} every=${1e9} label="整個小鎮的地圖：中間校園，左邊松果新城，右邊台灣與離島，上面機場，下面車站" draw=${x => {
     const th = T.theme(), at = (a, b) => { const [p, q] = P(a, b); return [w / 2 + (p - X) * k, h / 2 + (q - Y) * k]; }, line = (pts, c, n, close) => { x.strokeStyle = c; x.lineWidth = n; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...at(...p))); if (close) x.closePath(); x.stroke(); };
-    x.fillStyle = T.meadow('day'); x.fillRect(0, 0, w, h); x.save(); x.transform(k * A, k * A / 2, -k * A, k * A / 2, ...at(0, 0)); Ground.roads(x); for (const [i, j] of [...CAMPUS, ...PLOTS.filter(b => !inside(...b))]) { x.fillStyle = inside(i, j) ? th.lot : { n: '#7FD3B4', m: '#8ED67E', s: '#DCDC74', e: '#7FDCC0', i: '#C6E39A' }[zoneOf(i, j)] || (inCity(i, j) ? '#D9CFE8' : 'rgba(255,255,255,.16)'); x.fillRect(i * PITCH, j * PITCH, 2, 2); } x.restore();
+    x.fillStyle = T.meadow('day'); x.fillRect(0, 0, w, h); x.save(); x.transform(k * A, k * A / 2, -k * A, k * A / 2, ...at(0, 0)); Ground.roads(x); for (const [i, j] of [...CAMPUS, ...PLOTS.filter(b => !inside(...b))]) { x.fillStyle = inside(i, j) ? th.lot : { n: '#7FD3B4', m: '#8ED67E', s: '#DCDC74', e: '#7FDCC0', i: '#C6E39A' }[zoneOf(i, j)] || { port: '#EADFB0', lulin: '#B5D3EE' }[wardOf(i, j)] || (inCity(i, j) ? '#D9CFE8' : 'rgba(255,255,255,.16)'); x.fillRect(i * PITCH, j * PITCH, 2, 2); } x.restore();
     line(METRO, '#7A3B9A', 2.2, 1); line(HSR, '#F2762E', 2.2); x.strokeStyle = '#E2574C'; x.lineWidth = 2; x.strokeRect(w / 2 + (eye.x - X - eye.w / 2 / eye.z) * k, h / 2 + (eye.y - Y - eye.h / 2 / eye.z) * k, eye.w / eye.z * k, eye.h / eye.z * k);
     for (const [name, , c, r, , a, b] of Object.values(ZONES)) if (b != null) pill(x, ...at(...spot(c, r)), name, 'rgba(90,40,117,.9)', '#FFFFFF', 11);
   }} /></div><div class="spots">${Object.entries(ZONES).map(([id, [name, note]]) => html`<button key=${id} onClick=${() => onGo(id)}><b>${name}</b><small>${note}</small></button>`)}</div><p class="soft">紅框是現在看的地方。地圖上也可以用兩根手指縮小，點紫色的名牌直接過去。蓋東西不限校園：新城和公路裡面的空地都能放，長按房子就能拖過去。</p><//>`;

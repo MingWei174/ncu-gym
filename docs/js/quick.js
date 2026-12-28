@@ -1,14 +1,13 @@
 // 省時間的幾個入口：拍照問 AI（食物、菜單、器材、課表共用同一個視窗）、一句話記整次訓練
 import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
-import { FIREBASE, RECAPTCHA } from './config.js';
 import * as C from './core.js';
 import { EQUIP, EX, MUSCLES } from './data.js';
 import { demoOf } from './demo.js';
 import { stepOf } from './pad.js';
 import * as S from './social.js';
+import { AI } from './social.js';
 import { DEAF, Icon, listen, Sheet, Shot, Voice } from './ui.js';
 
-export const AI = !!(FIREBASE && RECAPTCHA);   // 有開通才顯示拍照鈕
 
 // 拍一張照片問 AI：先登入、先同意，才會選照片。job(照片) 回傳結果；children(結果, 重拍) 畫結果，空的就當沒看到
 export function Snap({ title, hint, none, job, text, st, up, soc, say, go, onClose, children }) {   // text：不拍照，打的字直接送去問

@@ -175,7 +175,7 @@ export const road = {
   dash: () => { const a = -ROAD / 2, z = 2 + ROAD / 2; g.setLineDash([7, 8]); g.lineCap = 'butt'; g.strokeStyle = col(TH.dash, TH.glow); g.lineWidth = 1.6; g.beginPath(); for (const [p, q] of [[P(a, a), P(z, a)], [P(a, z), P(z, z)], [P(a, a), P(a, z)], [P(z, a), P(z, z)]]) { g.moveTo(...p); g.lineTo(...q); } g.stroke(); g.setLineDash([]); },
 };
 // kind：lots 建地、gym 重訓室、plaza 擂台、gate 鎮口、mark 地標、site 地標預定地。田徑場、湖這些大塊的在 grounds.js
-const ZONES = { n: '#8FD0EC', m: '#6FBF74', s: '#FFD978', e: '#86DDCB', i: '#F9C6D6' };   // 模型園區：北中南東離島各染一點不同的顏色
+const ZONES = { n: '#8FD0EC', m: '#6FBF74', s: '#FFD978', e: '#86DDCB', i: '#F9C6D6', port: '#FFE9B8', lulin: '#A9CFF2' };   // 模型園區：北中南東離島各染一點不同的顏色
 export function lawn(kind, seed, zone) {
   flat(0, 0, 2, 2, 0, TH.kerb, 2.4, TH.glow); flat(.03, .03, 1.94, 1.94, 0, kind === 'plaza' ? '#EFE7F5' : zone ? mix(hex(TH.lawn), hex(ZONES[zone]), .42) : TH.lawn, 1);
   if (kind === 'plaza') {   // 擂台：格子地磚，中間一圈
@@ -184,7 +184,7 @@ export function lawn(kind, seed, zone) {
   }
   if (kind === 'site') { g.setLineDash([7, 7]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.2; g.beginPath(); [P(.2, .2), P(1.8, .2), P(1.8, 1.8), P(.2, 1.8)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); }
   if (kind === 'gate') for (let i = 0; i < 26; i++) { const [a, b] = P(.14 + rand(i) * 1.72, .14 + rand(i + 60) * 1.72); oval(a, b, 1.7, 1.3, ['#FFFFFF', '#F6A8C4', '#FFD36B', '#C9A6E4'][i % 4]); }
-  if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, TH.lot, 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], TH.blade, 1.2); } }
+  if (kind === 'lots') for (const x of [0, 1]) for (const y of [0, 1]) { flat(x + .06, y + .06, .88, .88, 0, zone ? mix(hex(TH.lot), hex(ZONES[zone]), .42) : TH.lot, 2); for (let i = 0; i < 3; i++) { const [a, b] = P(x + .2 + rand(seed * 9 + x * 4 + y * 2 + i) * .6, y + .2 + rand(seed * 5 + x + y * 7 + i + 30) * .6); line([[a - 2, b - 2.6], [a, b], [a + 2, b - 3]], TH.blade, 1.2); } }
 }
 // 下一棟要蓋在哪：虛線框加一塊牌子
 export const nextLot = () => { flat(.1, .1, .8, .8, 0, '#C9EDB8', 2); g.setLineDash([5, 5]); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.4; g.beginPath(); [P(.14, .14), P(.86, .14), P(.86, .86), P(.14, .86)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]); };
@@ -221,7 +221,7 @@ export const ODD = {
 Object.assign(ODD, groves({ oval, line, poly, lite, dark, star, col, ctx: () => g, leaf: () => TH.leaf }));   // 月奢華松果箱的二十二種
 // 主題有 shine 的話，晚上的樹像有打燈
 export const tree = v => { const keep = tone; if (TH.shine && tone === 'night') tone = 'lamp'; try { grow(v); } finally { tone = keep; } };
-const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76), () => flowering('#F3BE3C', .84)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
+const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76), () => flowering('#F3BE3C', .84), () => ODD.palm(0), () => flowering('#A98BE6', .9)][v - 6]() : ODD[TH.trees] ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
 // 山：模型園區中間還空著的地方就是中央山脈。v：0 有雪的高山、1 兩座連在一起、2 圓一點的綠山
 export const mount = v => {
   const [a, b] = P(1, 1), odd = !!TH.trees || TH.night, G = odd ? TH.leaf[1] : '#4E9A5E', M = (x, y, w, h, snow, s) => {
@@ -294,8 +294,10 @@ export const back = (cv, f) => {
   const go = () => { if (document.hidden) return; const c = cache.values().next().value, lost = !!c && !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); if (lost) { cache.clear(); px = 0; } f(lost); }, on = [[document, 'visibilitychange'], [window, 'pageshow'], [window, 'gl'], [cv, 'contextrestored']];
   for (const [x, e] of on) x.addEventListener(e, go); return () => { for (const [x, e] of on) x.removeEventListener(e, go); };
 };
+// 字型分成幾包，後面那幾包載好的時候，先前用別的字畫的招牌全部重畫（gl 是大家重畫的訊號）
+globalThis.document?.fonts?.addEventListener?.('loadingdone', () => { cache.clear(); px = 0; dispatchEvent(new Event('gl')); });
 export const lighten = () => { cache.clear(); px = 0; };   // 要切去相簿之前先把記憶體讓出來，網頁才不會被手機關掉
 export const paint = ctx => { g = ctx; };
 export const lot = n => (n > 6 ? [200, 270, 100, 214] : [128, 190, 64, 138]);   // 畫布多大、這塊地的上角在哪。七級的比較大
-export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, ...lot(n), res, tn, () => { base(n); BUILD[part](n); });
+export const building = (part, n, res, tn) => sprite(`b-${part}-${n}`, ...lot(n), res, tn, () => { base(n); BUILD[part]?.(n); });   // 抽獎的五種房子和主題的樹寫在 decor.js，還沒載好以前先空著
 export { star };

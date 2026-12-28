@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Store } from './rules.mjs';
+import { Store, Time } from './rules.mjs';
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), CODE = { ann: 'AAAAA2', bob: 'BBBBB2', cat: 'CCCCC2' };
 const card = (name, code, more = {}) => ({ name, code, level: 3, cones: 4, grow: '10,20,30,40,50,60', wk: '2026-12-21', days: 1, did: '全身 A，10 組', didAt: 1, cheers: [], ...more });
@@ -97,6 +97,15 @@ test('雲端備份：好友也讀不到，別台先寫過就要先合併', () =>
   for (const x of [d(70, 60, { z: '文字' }), d(70, 60, { z: new Uint8Array(900001) }), d(70, 60, { at: 5 }), d(70, 60, { note: 1 }), d('70', 60), d(0, 60)]) no(put('ann', 'ann', x)); no(put('bob', 'ann', d(70, 60)));
   yes(s.get('ann', 'saves/ann')); no(s.get('bob', 'saves/ann'), '好友不行'); no(s.get(null, 'saves/ann')); no(s.list('ann', 'saves', () => true)); no(put('bob', 'ann', null));
   yes(put('ann', 'ann', null)); no(put('ann', 'ann', d(70, 60)), '別台刪掉之後，這台不會又把它寫回去'); yes(put('ann', 'ann', d(80, 0)), '重新打開'); no(put('ann', 'ann', d(90, 60)), '刪掉重來的跟舊的不會撞號');
+});
+
+test('檢舉：要真的是他說過的那一則，寫進去以後誰都讀不到；封鎖以後對方加不回來', () => {
+  const s = world(), id = befriend(s, 'ann', 'bob'); s.docs.set(id, { ...s.docs.get(id), log: [{ u: 'ann', t: 1700000000001, k: 'text', v: '嗨' }, { u: 'bob', t: 1700000000002, k: 'text', v: '難聽的話' }] });
+  const flag = (by, who, more = {}) => ({ by, who, name: who, why: 'harass', kind: 'text', text: '難聽的話', said: 1700000000002, no: 1, note: '', at: new Time(s.now), ...more }), put = (u, d, key = `flags/${d.by}_${d.who}_${d.said}`) => s.write(u, [key, d]);
+  yes(put('ann', flag('ann', 'bob'))); yes(put('ann', flag('ann', 'bob', { note: '一直傳' })), '同一則改一下補充'); no(s.get('ann', 'flags/ann_bob_1700000000002')); no(s.get('bob', 'flags/ann_bob_1700000000002')); no(s.list('bob', 'flags', () => true)); no(s.write('bob', ['flags/ann_bob_1700000000002', null]), '自己刪掉');
+  for (const more of [{ text: '他沒說過' }, { no: 0 }, { said: 1700000000009 }, { kind: 'sticker' }, { why: '沒有原因' }, { note: 'x'.repeat(201) }, { by: 'cat' }, { x: 1 }]) no(put('ann', flag('ann', 'bob', more)), JSON.stringify(more).slice(0, 40)); no(put('cat', flag('cat', 'bob')), '不認識的人'); no(put('ann', flag('ann', 'ann', { text: '嗨', no: 0, said: 1700000000001 })), '檢舉自己'); no(put('ann', flag('ann', 'bob'), 'flags/xx'));
+  yes(put('ann', flag('ann', 'bob', { kind: 'name', text: '', said: 0, no: 0 })), '名字或造型'); no(put('cat', flag('cat', 'bob', { kind: 'name', text: '', said: 0, no: 0 })));
+  yes(s.write('ann', edit(s, id, { ...drop('ann'), log: [] }))); no(s.write('bob', ask('bob', 'ann')), '封鎖以後加不回來'); yes(s.write('ann', [id, null])); yes(s.write('bob', ask('bob', 'ann')), '解除以後可以');
 });
 
 test('聊天：好友才能傳，只能在最後面加自己的一則，滿 40 則擠掉最舊的', () => {

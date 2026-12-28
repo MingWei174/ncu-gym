@@ -60,7 +60,8 @@ const DRAW = {
   },
   // 正門的橢圓草坪：一圈車道，樹籬修成字
   oval(x, a, b, w, h) {
-    const th = theme(), cx = a + w / 2, cy = b + h / 2, r = h / 2 - .1, k = w / 2 - r - .1; rect(x, th.lawn, a, b, w, h, .3); pitch(x, th.kerb, cx, cy, k, r + .06); pitch(x, th.road, cx, cy, k, r); ring(x, th.dash, .05, cx, cy, k, r - .34); pitch(x, th.kerb, cx, cy, k, r - .66); pitch(x, th.lawn, cx, cy, k, r - .72); pitch(x, th.lot, cx, cy, k, r - .86);
+    const th = theme(), cx = a + w / 2, cy = b + h / 2, r = h / 2 - .1, k = w / 2 - r - .1; rect(x, th.lawn, a, b, w, h, .3); const link = (c, e) => { for (const g of [1, 2]) rect(x, c, a + g * U - e, b - .1, W + e * 2, .7, 0); for (const s of [-1, 1]) run(x, c, W + e * 2, [[cx + s * w / 2, b + W / 2], [cx + s * (w / 2 - .5), b + W / 2 + .04], [cx + s * (k + r * .66), cy - r * .66]]); };   // 圓環接到旁邊的路：上面兩條、左上右上各一條
+    x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); link(th.kerb, .06); pitch(x, th.kerb, cx, cy, k, r + .06); link(th.road, 0); pitch(x, th.road, cx, cy, k, r); x.restore(); ring(x, th.dash, .05, cx, cy, k, r - .34); pitch(x, th.kerb, cx, cy, k, r - .66); pitch(x, th.lawn, cx, cy, k, r - .72); pitch(x, th.lot, cx, cy, k, r - .86);
     for (const [i, t] of [...'中大', ...'松鼠'].entries()) word(x, t, cx + [-1.95, -1.05, 1.05, 1.95][i], cy + .03, .82, '#FFF6DC', '#4FA05A'); dot(x, '#F6A034', cx, cy, .44); dot(x, '#FFF6DC', cx, cy, .36); word(x, '練', cx, cy + .02, .44, '#7A3B9A');
     for (let i = 0; i < 26; i++) { const q = i / 26 * Math.PI * 2, e = r - .8; dot(x, ['#F2607D', '#FFC94A', '#FFFFFF'][i % 3], cx + Math.sign(Math.cos(q)) * k + Math.cos(q) * e, cy + Math.sin(q) * e, .045); }
   },

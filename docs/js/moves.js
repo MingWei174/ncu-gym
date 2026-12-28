@@ -4,7 +4,7 @@ import { all, setsOf, setText, strength, weightAt } from './core.js';
 import { EQUIP, LIST, MUSCLES, SAID } from './data.js';
 import { demoOf, drawDemo, peak, SIZE } from './demo.js';
 import { NAME } from './guide.js';
-import { AI } from './quick.js';
+import { AI } from './social.js';
 import { Art, useView, Views } from './ui.js';
 
 const WARM = Object.entries(NAME).map(([id, name]) => ({ id, name, main: 'warm' })), PARTS = { ...MUSCLES, warm: '暖身伸展' }, ALL = () => [...LIST.filter(e => demoOf(e.id)), ...WARM];

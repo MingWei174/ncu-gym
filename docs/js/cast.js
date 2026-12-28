@@ -103,8 +103,8 @@ export const DOGS = {
 
 // o：turn 左右看、nod 抬頭低頭、tilt 歪頭（度）；t 秒；talk、blink 0 到 1；wag 尾巴搖多快；kind 哪一隻；pose 現在這一刻的姿勢（poses.js 算好的）
 const HANG = [-66, 56, -66, 56], CARRY = [-30, 30, 5, 2];
-export function dog({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0, wag = 1, hop = 0, hold = 0, kind = 'iron', cut, pose = {} } = {}) {
-  const D = DOGS[kind] || DOGS.iron; if (D.human) return human({ t, turn, nod, tilt, talk, blink, hop, hold, kind, cut, pose });
+export function dog({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0, wag = 1, hop = 0, hold = 0, kind = 'iron', cut, lid, pose = {} } = {}) {
+  const D = DOGS[kind] || DOGS.iron; if (D.human) return human({ t, turn, nod, tilt, talk, blink, hop, hold, kind, cut, lid, pose });
   const P = { R: HANG, L: HANG, wag: 1, al: 1, ...pose }; if (hold && !P.grip) P.R = CARRY; nod += P.nod || 0; turn += P.turn || 0; tilt += P.tilt || 0; talk = Math.max(talk, P.talk || 0); wag *= P.wag;
   const { coat, patch, paw } = D, X = D.gloss ? { gloss: D.gloss } : {}, fur = D.stripe ? { wrap: brindle('body-' + coat, ...D.stripe, 230) } : {}, furry = D.stripe ? { wrap: brindle('head-' + coat, ...D.stripe, 64, .6) } : {}, slim = D.arm || (D.bs[0] < .8 ? .86 : 1);
   // base：腳踩的地方；root：身體，從屁股的高度彎。whole：腳也跟著身體翻

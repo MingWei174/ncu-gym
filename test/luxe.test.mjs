@@ -57,3 +57,11 @@ test('髮型和套裝：只有那幾個人能用，換人就拿掉；套裝要�
   const s = st({ own: { acu03: 2 } }); assert.equal(R.lacks(s, 'acu03'), 'acu'); s.own.acu = 2; assert.equal(R.lacks(s, 'acu03'), ''); assert.ok(Po.fits('acu01', 'acu08') && Po.fits('acu01', 'acu') && !Po.fits('acu01', 'yiyi') && Po.fits('duo07', 'ncumu02') && Po.fits('ode03', 'yiyi') && !Po.fits('duo07', 'iron')); for (const id of Object.keys(V.VOGUES)) assert.ok(V.TELLS[id]?.every(Boolean), id);
   assert.ok(Po.fits('king05', 'chen00') && Po.fits('king05', 'chen11') && Po.fits('blow05', 'yue11') && !Po.fits('king05', 'yue05'), '石曜辰、花令月不同月份的動作可以互相搭');
 });
+
+test('拼圖：整箱開完一次一片，十二片換一樣自己挑的，同一批只能換一次，備份帶得走', () => {
+  const s = st(), key = i => `luxe${27 + Math.floor(i / 12)}${String(i % 12 + 1).padStart(2, '0')}`, fill = (i, n = L.CELLS) => { s.draw[key(i)] = Object.fromEntries(Array.from({ length: n }, (_, k) => [k + 1, 'c200'])); };
+  for (let i = 0; i < 11; i++) fill(i); fill(11, 49); assert.deepEqual([L.jigsaw(s).have, L.jigsaw(s).ready, L.claim(s, P.mine(s), 'lca03')], [11, false, false], '四十九格不算開完');
+  fill(11); assert.ok(L.jigsaw(s).ready); assert.equal(L.claim(s, P.mine(s), 'lta03'), false, '限定的東西不能用拼圖換'); assert.ok(L.claim(s, P.mine(s), 'acu03')); assert.ok(P.mine(s).has('acu03') && P.mine(s).has('pacu03'), '姿勢跟著套裝一起來');
+  assert.deepEqual([L.jigsaw(s).have, L.claim(s, P.mine(s), 'lca03')], [0, false]); assert.equal(L.luxeSum(s).prime, 1); assert.equal(L.luxeSum(s).full, 12, '換掉拼圖，開過幾箱還是算數'); assert.equal(L.luxeSpent(s), 12 * 500);
+  for (let i = 12; i < 24; i++) fill(i); assert.equal(L.claim(s, P.mine(s), 'acu03'), false, '有的不能再挑'); assert.ok(L.claim(s, P.mine(s), 'lst12')); assert.deepEqual(C.readBackup(JSON.stringify({ v: 1, sessions: [], draw: s.draw })).draw[L.JIG], { 1: 'acu03', 2: 'lst12' });
+});

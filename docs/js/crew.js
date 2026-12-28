@@ -62,6 +62,12 @@ const ids = Object.keys(CREW), SLIM = { chest: 0, back: 0, legs: .1, shoulder: 0
 const MOVE = {
   step: p => { const s = wave(p, 2); return { R: [-60 + 30 * s, 30, -40 + 30 * s, 10], L: [-60 - 30 * s, 30, -40 - 30 * s, 10], RL: [-90 - 26 * s, 0, -96 - 40 * Math.max(0, s), 0], LL: [-90 + 26 * s, 0, -96 + 40 * Math.max(0, -s) * -1, 0], y: .1 * Math.abs(wave(p, 2)), eye: 'joy', mouth: 'grin' }; },
   wave: p => ({ R: [-66, 60, -50, 40], L: [30, 90, 74 + 14 * wave(p, 2), 90], eye: 'joy', mouth: 'grin', tilt: 5 * wave(p), y: .06 * Math.abs(wave(p)) }),
+  // 去運動用的：踢球、游泳（下半身在水裡）、投籃和接球、揮棒、投球
+  kick: p => { const k = hill(p); return { R: [-30, 60, -10, 40], L: [-20, 70, 0, 50], RL: [-90 + 70 * k, 0, -96 + 66 * k, 0], lean: -6 * k, eye: 'joy', mouth: 'grin' }; },
+  swim: p => { const s = wave(p); return { R: [24 + 58 * s, 6, 34 + 50 * s, 0], L: [24 - 58 * s, 6, 34 - 50 * s, 0], lean: 12, eye: 'joy', mouth: 'grin' }; },
+  shoot: p => { const k = hill(p); return { R: [-20 + 92 * k, 14, 20 + 66 * k, 0], L: [-20 + 92 * k, 14, 20 + 66 * k, 0], y: .2 * k, eye: 'joy', mouth: 'grin' }; },
+  bat: p => { const k = hill(p); return { R: [6, 70 - 90 * k, 26, 20 - 60 * k], L: [6, 10 + 60 * k, 26, -10 + 50 * k], lean: 8 * k, eye: 'mad', mouth: 'grin' }; },
+  pitch: p => { const k = hill(p); return { R: [70 - 40 * k + 60 * p, 20, 88 - 130 * Math.max(0, p - .55) * 2, 10], L: [-10 + 40 * k, 40, 10, 20], LL: [-90 + 50 * k, 0, -100 + 20 * k, 0], lean: 14 * Math.max(0, p - .5), eye: 'mad', mouth: 'grin' }; },
   hit: p => { const k = hill(p * 2 % 1); return { R: [20 + 40 * k, 10, 40 + 30 * k, 0], L: [20 + 40 * k, 10, 40 + 30 * k, 0], al: 1.1, lean: 22 * k, y: .5 * k, whole: 1, eye: 'mad', mouth: 'grin' }; },
 };
 // 頭上的東西放大一點，縮到很小也認得出來：以頭頂為中心，位置和大小一起乘

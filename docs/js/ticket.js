@@ -9,7 +9,7 @@ import { goodsOf } from './rewards.js';
 import { drawSign, heaven, SIGNS } from './signs.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
-import { Art, vibrate } from './ui.js';
+import { Art, calm, vibrate } from './ui.js';
 
 const { PI, sin, cos, abs, min, max, tan, floor } = Math, TAU = PI * 2, CASH = /^([gcx]\d+|t\d\w+|s1)$/;
 export const W = 380, H = 236;   // 籤的大小，畫圖用的單位
@@ -98,7 +98,6 @@ function spark(x, s, rank, c1, c2) {
   const n = [8, 18, 34, 46][rank], C = rank > 2 ? ['#FF6B8A', '#FFB347', '#FFE45C', '#6FE3A0', '#5CC8FF', '#B08CFF'] : [c1, c2, '#FFFFFF', '#FFD54A']; if (s < .5) { x.strokeStyle = rgba('#FFFFFF', .9 * (1 - s * 2)); x.lineWidth = 10 * (1 - s * 2); x.beginPath(); x.roundRect(-s * 30, -s * 30, W + s * 60, H + s * 60, 20); x.stroke(); }
   for (let i = 0; i < n; i++) { const a = rnd(i) * TAU, v = 60 + rnd(i + 7) * 90, X = W / 2 + cos(a) * (W * .44 + v * s), Y = H / 2 + sin(a) * (H * .4 + v * s) + 60 * s * s, al = max(0, 1 - s / (.8 + rnd(i + 2) * .5)); if (al) i % 3 ? starry(x, X, Y, 9 * al, C[i % C.length], al) : put(x, X, Y, s * 6 + i, 1, () => { x.fillStyle = rgba(C[i % C.length], al); x.fillRect(-4, -2.5, 8, 5); }); }
 }
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 一張籤。w 是畫面上多寬；run 變成 true 就自己撕開（全部撕開用的）；children 是印在裡面的東西；onOpen 是全部撕開的那一刻
 export function Kuji({ ev, no, g, w, rank = 0, tone = ['#FFF3DC', '#C9A37A'], run, wait, label, onOpen, children }) {
   const now = useRef({ k: 0, a: 0, to: 0, tick: 0, done: 0, at: 0 }).current, hold = useRef(null), [on, setOn] = useState(false), t0 = useRef(0);

@@ -1,4 +1,4 @@
-// 月奢華松果箱：用鑽石抽。一個月一箱五十格抽屜，抽過的不會再出現；典藏賞是另外擲的，每一抽 0.5%，第五十抽 5%，沒有保底
+// 月奢華松果箱：用鑽石抽。一個月一箱五十格抽屜，抽過的不會再出現；典藏賞是另外擲的，每一抽 0.5%，第五十抽 5%，沒有保底；整箱開完給一片拼圖，十二片換一樣
 // 存檔跟其他抽獎放在一起：st.draw = { luxe2612: { 7: 'c300', 57: 'lca12' } }。1–50 是哪一格抽屜，自己挑的；50 加上第幾抽，是那一抽多掉的典藏賞
 import { ymd } from './core.js';
 import { two } from './moons.js';
@@ -49,11 +49,15 @@ export const monthOf = id => { const b = BOXES.find(b => b.keep.includes(id) || 
 // 套裝帶著自己的姿勢一起來（代號一樣，前面加 p）
 export const along = id => (/^(acu|yiyi|ncu[a-z]+)0\d$/.test(id) ? [id, `p${id}`] : [id]);
 const each = st => Object.entries(st.draw).filter(([k]) => isLuxe(k)), cells = d => Object.keys(d).filter(n => +n <= CELLS).length;
-export const luxeIds = st => each(st).sort(([a], [b]) => a.localeCompare(b)).flatMap(([, d]) => Object.values(d));
+// 拼圖：整箱開完一次給一片，十二片換一樣自己挑的典藏賞，六十樣都可以挑。挑過什麼跟抽獎放在一起：st.draw.jigsaw0000 = { 1: 'lca03' }
+export const PIECES = 12, JIG = 'jigsaw0000', PRIMES = BOXES.flatMap(b => b.prime);
+export const jigsaw = st => { const full = each(st).filter(([, d]) => cells(d) >= CELLS).map(([k]) => k).sort(), took = Object.values(st.draw[JIG] || {}), have = full.length - took.length * PIECES; return { full, took, have: Math.max(0, have), ready: have >= PIECES }; };
+export const claim = (st, had, id) => { const j = jigsaw(st); if (!j.ready || had.has(id) || !PRIMES.includes(id)) return false; (st.draw[JIG] ||= {})[j.took.length + 1] = id; return true; };
+export const luxeIds = st => [...each(st).sort(([a], [b]) => a.localeCompare(b)).flatMap(([, d]) => Object.values(d)), ...Object.values(st.draw[JIG] || {})];
 export const luxeSpent = st => each(st).reduce((n, [, d]) => n + cells(d), 0) * COST;
 export const luxeKeys = st => luxeIds(st).filter(id => id === 'k1').length;
 // 成就和稱號用的：一共幾抽、清空幾箱、典藏賞幾樣、最後一抽中過幾次、集滿過幾個月的典藏賞
 export function luxeSum(st) {
-  const all = each(st), hits = all.flatMap(([k, d]) => Object.entries(d).filter(([n]) => +n > CELLS).map(([n, id]) => [k, n - CELLS, id])), prime = new Set(hits.map(h => h[2]).filter(id => id !== FULL));
+  const all = each(st), hits = all.flatMap(([k, d]) => Object.entries(d).filter(([n]) => +n > CELLS).map(([n, id]) => [k, n - CELLS, id])), prime = new Set([...hits.map(h => h[2]), ...jigsaw(st).took].filter(id => id !== FULL));
   return { n: all.reduce((a, [, d]) => a + cells(d), 0), full: all.filter(([, d]) => cells(d) >= CELLS).length, prime: prime.size, last: hits.filter(h => h[1] === CELLS).length, sets: BOXES.filter(b => b.prime.every(p => prime.has(p))).length, first: hits.some(h => h[1] === 1) ? 1 : 0 };
 }

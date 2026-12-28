@@ -3,7 +3,6 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import * as C from './core.js';
 import { G, LOOP, wave } from './cast.js';
 import { burst, Got, wide } from './event.js';
-import { calm } from './ticket.js';
 import { mine } from './prize.js';
 import { at, egg, limb, pic, ready, render, ring } from './figure.js';
 import { glow, rays, rnd, starry } from './fx.js';
@@ -11,7 +10,7 @@ import { chests, isBig, open, SURE, TABLE, TIERS, until } from './loot.js';
 import { goodsOf, seat } from './rewards.js';
 import { sfx } from './sound.js';
 import * as T from './town.js';
-import { Art, vibrate } from './ui.js';
+import { Art, calm, vibrate } from './ui.js';
 
 const S0 = { skip: 0 }, B = { e: [.14, .14] };
 // 每一級的箱子：[木板, 木板暗, 鐵條, 鎖, 打開時的光]

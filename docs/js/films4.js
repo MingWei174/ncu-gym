@@ -4,7 +4,7 @@ import { drawFoe } from './foes.js';
 import { doll, fit, flash, label, party, strip, unit, wash, words } from './films.js';
 import { glow, rays, rgba, rnd, starry, TAU } from './fx.js';
 import { cel, dash, focus, INK, mini, out, seg, shout, spring } from './intro.js';
-import { drawMark } from './marks.js';
+import { drawMark } from './depot.js';
 import { drawSign, heaven } from './signs.js';
 
 const { sin, cos, PI, min, max, floor, abs, hypot } = Math, RAIN = ['#FF6B8A', '#FFB347', '#FFE45C', '#6FE3A0', '#5CC8FF', '#B08CFF'], BAND = ['egg', 'fruit', 'milk', 'dumb', 'shoe', 'boba', 'sushi', 'bento', 'barb', 'hamme', 'kapok', 'pinea'];

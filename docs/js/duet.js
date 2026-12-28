@@ -1,5 +1,5 @@
 // 石破花開的規則：曜石星廊（誕生石）和浮花秘境（月份花語），兩池各自算。每個月換一批，隔年同一個月再開一次
-// 存檔跟松果賞放在一起：st.draw = { onyx2612: { 7: 'c100' } }，第幾抽是什麼。隱藏賞是原色版，每個月都抽得到、沒有保底；特別賞是那個月的異色版和姿勢，60 抽保一個、120 抽保兩個
+// 存檔跟松果賞放在一起：st.draw = { onyx2612: { 7: 'c100' } }，第幾抽是什麼。隱藏賞是原色版，每個月都抽得到、沒有保底；特別賞是那個月的異色版和姿勢，60 抽保一個、120 抽保兩個，沒走完的帶到下個月
 import { DAY, ymd } from './core.js';
 import { BLOOMS, STONES, two } from './moons.js';
 
@@ -27,8 +27,12 @@ export function tries(st, key) {
   const p = ofKey(key), on = d => d >= p.from && d < p.to, used = Object.keys(st.draw[key] || {}).length, days = new Set([...st.sessions, st.active].filter(s => s?.sets.length).map(s => ymd(s.start)).filter(on)).size, from = [['每個月送', GIFT], [`練一天 1 抽（${days} 天）`, days]], free = GIFT + days;
   return { from, free, used, spare: Math.min(CAP - used, Math.max(0, free - used)), paid: Math.max(0, used - free), left: CAP - used };
 }
+// 離保底還沒走完的次數會帶到下個月，最多 20 次。帶 30 次會倒過來：一個月只抽 30 次的人平均 44 抽就有一個特別賞，比一次抽滿 60 次的人（49 抽）還划算；20 次是 53 到 69 抽
+export const CARRY = 20;
+const odds = (p, l) => l.filter(id => tierOf(p, id) === 'X').length;
+export const carried = (st, p) => Object.keys(st.draw).filter(k => sideOf(k) === p.side && k < p.key).sort().reduce((c, k) => { const l = Object.values(st.draw[k]), x = odds(ofKey(k), l); return x >= SURE.length ? 0 : Math.max(0, Math.min(CARRY, c + l.length - (x ? SURE[x - 1] : 0))); }, 0);
 // 再幾抽一定有特別賞（1 就是下一抽）；兩個都有過了是 0
-export const sureIn = (st, p) => { const l = Object.values(st.draw[p.key] || {}), at = SURE[l.filter(id => tierOf(p, id) === 'X').length]; return at ? Math.max(1, at - l.length) : 0; };
+export const sureIn = (st, p) => { const l = Object.values(st.draw[p.key] || {}), at = SURE[odds(p, l)]; return at ? Math.max(1, at - carried(st, p) - l.length) : 0; };
 // 改規則以前，異色版就是當時的隱藏賞。那時候抽到的人補一份原色版，才不會變成有了卻不能換上
 export const primeOf = st => [...new Set(Object.entries(st.draw).flatMap(([k, d]) => { const s = SIDES[sideOf(k)]; return s ? Object.values(d).flatMap(id => (id.startsWith(s.who) ? s.hide[0] : /^p(king|blow)/.test(id) ? s.hide[1] : [])) : []; }))];
 const dice = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32, by = (rows, r) => rows.find(x => (r -= x.at(-1)) < 0)[0];
