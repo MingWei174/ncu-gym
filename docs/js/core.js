@@ -1,8 +1,10 @@
 // 純計算，不碰畫面，所以可以用 node --test 測。
-import { BLOCKS, HERE, inCity, inside, SEAT } from './campus.js';
+import { BLOCKS, cellOf, HERE, HOMEY, inCity, inside, SEAT } from './campus.js';
 import { CAP, copies, homeAt, levelOf, primeOf, SIDES, sideOf, tries } from './duet.js';
 import { GOODS } from './goods.js';
-import { mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
+import { KINDS, rideOf } from './garage.js';
+import { CELLS, isLuxe } from './luxe.js';
+import { drawn, mine } from './prize.js';   // 兩個檔互相拿，只在函式裡用
 import { BOX, boxAt, pieces, PIECES, tokens } from './union.js';
 import { FOE, FOES, GIANTS, ROTA, WORLDS, EX, LIST, MIX, MUSCLES, SAID, SPLIT, FOODS, EQUIP, NCU_EQUIP, PERIODS, STACK } from './data.js';
 
@@ -24,6 +26,7 @@ export const fresh = () => ({
   steps: {}, diary: {}, met: {}, draw: {}, notes: {}, title: '', show: '', lead: '', theme: '',
   move: {}, aim: {},   // 健康 App 的活動時間、熱量、距離（哪一天），和三個圈的目標；步數一樣放在 steps
   swap: {}, chest: {}, world: {}, pots: {},   // 什麼時候用幾顆鑽石換了金幣、開過的寶箱、每週跟大家打贏世界魔王幾階段、花盆（寫法在 loot.js、life.js）
+  ride: {},   // 松鼠鎮的交通換成哪一款：{ metro, rail, hsr, air, sta, hst: 代號，'' 是原本的樣子, off: 停在車庫的車 }（garage.js）
   play: {}, mum: false,   // 哪一天玩了幾秒（畫面開著、有在用才算）；mum：不讓朋友看回顧的那幾個總數
   know: {}, read: {}, meets: {}, paired: {}, visits: {}, login: {},   // know：看過的觀念。login：哪幾天打開過（login.js）。聊天看到哪、約好的時間、一起練過的日子、哪天去過朋友的小鎮。lead：'pet' 就讓朋友看到狗
   // 步數、日記、拔起來的小隊、抽獎、每個動作的備註、稱號、展示的插圖
@@ -359,6 +362,7 @@ export function town(st) {
 // 舊的存檔沒有分助理：以前陪在旁邊的那隻，就是現在的 AI 助理；牠已經去代表你的話，換阿鐵來
 const helper = st => (st.lead ? {} : { ...st.wear.pet });
 // 新蓋的分到最近的空地；紀錄刪掉的，把地空出來；兩台裝置合併後撞在同一塊地的，後面那棟換地方
+const TWINS = { wheel: 'flmwh', claw: 'pawgl', holo: 'holob', cotto: 'cottn', kbell: 'kbelb' };
 export function settle(st) {
   st.sessions.sort((a, b) => a.start - b.start); st.wear.ai ||= helper(st);
   st.coined ||= { union: tokens(st).paid, ...Object.fromEntries(Object.keys(st.draw).filter(sideOf).map(k => [k, tries(st, k).paid])) };   // 改價錢以前付錢抽了幾次，只記這一次，那幾次照舊價算
@@ -370,11 +374,14 @@ export function settle(st) {
     const room = BLOCKS.filter(b => inside(...b) && !full.has(b.join())); for (const id of lands(st)) if (!here(id) && (t.spot[id] || !SEAT[id])) { const to = (t.spot[id] ? city : room.length ? room : city).shift(); if (to) t.spot[id] = to.join(); }
     for (const id of Object.keys(t.spot)) if (!inside(...at(t.spot[id])) && !GOODS[id]) delete t.spot[id]; t.isle = 1;
   }
+  // 有五件穿戴的以前跟建築共用代號，買一個會兩個都有。拆開那一次兩個都留著：付過的算在穿戴的那件，另一件記 2，就是送的
+  if (!t.twin) { for (const [a, b] of Object.entries(TWINS)) { const drawn = Object.values(st.draw).some(l => Object.values(l).includes(a)); if (st.own[a] || drawn) { st.own[b] = st.own[a] || 2; if (st.own[a]) st.own[a] = 2; } for (const w of Object.values(st.wear)) for (const k in w) if (typeof w[k] === 'string' && w[k].startsWith(`${a}.`)) w[k] = w[k].replace(a, b); } t.twin = 1; }
+  for (const id of drawn(st).got) if (/^(vip|mate)\d\d$/.test(id)) st.met[id] ||= ymd();   // 抽到的小隊成員，直接加入
   const list = [...town(st), ...decos(st)], here = new Set(list.map(b => b.k)), by = deeds(st), used = new Set();
   for (const k in t.at) here.has(k) && !used.has(t.at[k]) ? used.add(t.at[k]) : delete t.at[k];
   for (const k in t.into) if (!by[k] || !by[t.into[k]]) delete t.into[k];
-  let n = 0;
-  for (const b of list) if (t.at[b.k] == null) { while (used.has(n)) n++; used.add(n); t.at[b.k] = n; }
+  let n = 0; const big = new Set(Object.values(t.spot));
+  for (const b of list) if (t.at[b.k] == null) { while (used.has(n) || (n >= HOMEY && big.has(cellOf(n)))) n++; used.add(n); t.at[b.k] = n; }
   return st;
 }
 export const twins = (list, b) => (b.lv < topOf(b.part) ? list.filter(x => x.k !== b.k && x.part === b.part && x.lv === b.lv) : []);
@@ -904,9 +911,9 @@ export function readBackup(text) {
   st.tpl = (Array.isArray(d.tpl) ? d.tpl : []).slice(0, 50).map(t => ({ id: /^t\w{1,24}$/.test(t.id) ? t.id : 't0', name: s(t.name, 20) || '我的課表', items: (t.items || []).filter(i => known.has(i.ex)).map(i => ({ ex: i.ex, sets: n(i.sets, 1, 20) || 3 })) })).filter(t => t.items.length);
   st.hush = !!d.hush;
   const DAYS_ = /^\d{4}-\d\d-\d\d$/, ID = /^[a-z0-9]{2,12}$/, deed = k => /^\d{4}-\d\d-\d\d\|[a-z]{4,8}$/.test(k);
-  for (const [k, v] of Object.entries(d.town?.at || {})) if ((deed(k) || /^deco\|[a-z0-9]{2,12}$/.test(k)) && Number.isInteger(v) && v >= 0 && v < 5000) st.town.at[k] = v;
+  for (const [k, v] of Object.entries(d.town?.at || {})) if ((deed(k) || /^deco\|[a-z0-9]{2,12}$/.test(k)) && Number.isInteger(v) && v >= 0 && v < 2e4) st.town.at[k] = v;
   for (const [k, v] of Object.entries(d.town?.into || {})) if (deed(k) && deed(v) && k.split('|')[1] === v.split('|')[1]) st.town.into[k] = v;
-  for (const k of ['star', 'isle']) if (d.town?.[k]) st.town[k] = 1;
+  for (const k of ['star', 'isle', 'twin']) if (d.town?.[k]) st.town[k] = 1;
   for (const [id, v] of Object.entries(d.town?.spot || {})) if (ID.test(id) && /^-?\d{1,2},-?\d{1,2}$/.test(v)) st.town.spot[id] = v;
   for (const [id, v] of Object.entries(d.own || {})) if (ID.test(id)) st.own[id] = n(v, 1, 1e5) || 1;   // 記的是當時付多少；1 是舊版買的
   for (const [k, v] of Object.entries(d.steps || {})) if (DAYS_.test(k) && n(v, 1, 2e5)) st.steps[k] = Math.round(v);
@@ -914,7 +921,7 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.diary || {})) if (DAYS_.test(k) && n(v?.mood, 1, 5)) st.diary[k] = { mood: Math.round(v.mood), text: s(v.text, 200) };
   for (const [id, v] of Object.entries(d.met || {})) if (ID.test(id) && DAYS_.test(v)) st.met[id] = v;
   for (const [id, v] of Object.entries(d.notes || {})) if (/^\w{1,25}$/.test(id) && String(v).trim()) st.notes[id] = s(v, 60);
-  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, sideOf(k) || k.startsWith('radio') ? CAP : 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
+  for (const [k, v] of Object.entries(d.draw || {})) if (/^[a-z]{3,8}\d{4}$/.test(k) && isMap(v)) { const got = Object.entries(v).filter(([no, id]) => n(no, 1, sideOf(k) || k.startsWith('radio') ? CAP : isLuxe(k) ? CELLS * 2 : 80) && ID.test(id)); if (got.length) st.draw[k] = Object.fromEntries(got); }
   for (const k of ['title', 'show']) st[k] = ID.test(d[k]) ? d[k] : '';
   st.lead = d.lead === 'pet' ? 'pet' : ''; st.theme = ID.test(d.theme) ? d.theme : '';
   for (const [id, v] of Object.entries(d.read || {})) if (/^\w{1,140}$/.test(id) && n(v, 1, 9e12)) st.read[id] = +v;
@@ -927,6 +934,7 @@ export function readBackup(text) {
   for (const [k, v] of Object.entries(d.chest || {})) if (/^([btw]\d{6}\d?|x[a-z]{3,8}\d{4}n\d{1,3})$/.test(k) && /^[a-z0-9]{2,14}$/.test(v)) st.chest[k] = v;
   for (const [k, v] of Object.entries(d.pots || {})) if (/^\d{1,5}$/.test(k) && ID.test(v?.id)) st.pots[k] = { id: v.id, ...(DAYS_.test(v.out) ? { out: v.out } : { base: n(v.base, 0, 1e10) || 0, at: DAYS_.test(v.at) ? v.at : ymd() }), ...(v.r && { r: 1 }) };
   for (const [k, v] of Object.entries(d.swap || {})) if (/^\d{12,14}$/.test(k) && n(v, 1, 1e5)) st.swap[k] = Math.round(v);
+  for (const k of Object.keys(KINDS).slice(1)) if (d.ride?.[k] === '' || rideOf(d.ride?.[k]) === k) st.ride[k] = d.ride[k]; if (Array.isArray(d.ride?.off)) st.ride.off = d.ride.off.filter(id => rideOf(id) === 'car');
   if (isMap(d.coined)) st.coined = Object.fromEntries(Object.entries(d.coined).filter(([k, v]) => (k === 'union' || sideOf(k)) && n(v, 0, 1e4) != null).map(([k, v]) => [k, Math.round(v)]));
   if (Array.isArray(d.prime)) st.prime = Object.values(SIDES).flatMap(s => s.hide).filter(id => d.prime.includes(id));
   for (const [k, v] of Object.entries(d.world || {})) if (DAYS_.test(k) && n(v, 0, 3) != null) st.world[k] = Math.round(v);

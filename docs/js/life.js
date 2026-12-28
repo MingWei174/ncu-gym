@@ -2,6 +2,7 @@
 import { BIO } from './bios.js';
 import { BIO2 } from './pals2.js';
 import { BIO3 } from './pals3.js';
+import { VIPLIST } from './pals4.js';
 import { cameIn, DAY, fair, intake, macros, proteinGoal, setText, ymd } from './core.js';
 import { EX } from './data.js';
 import { drawn } from './prize.js';
@@ -213,8 +214,9 @@ const ROWS = [
   ['gradb', '學士熊', '畢業照裡站在最中間的那一個', '畢聯會扭蛋集滿 1 輪', ({ f }) => f.eras.alumn >= 1],
   ['diplo', '畢業證書', '捲起來的時候，手會有點抖', '畢聯會扭蛋集滿 6 輪', ({ f }) => f.eras.alumn >= 6],
   ...[['genie', '神燈精靈'], ['volca', '小火山'], ['whale', '空中鯨魚'], ['carou', '旋轉木馬'], ['aquar', '魚缸'], ['discb', '鏡球'], ['rainb', '彩虹'], ['satur', '土星']].map(([id, name]) => [id, name, '彩虹種子才開得出來', '種了彩虹種子', () => false, 1]),
+  ...VIPLIST.map(([id, name, bio], i) => [id, name, `貴賓，${i + 1} 月的月奢華松果箱抽得到`, `在 ${i + 1} 月的月奢華松果箱抽到牠`, () => false, 2, bio, 'luxe']),   // rare 2：種子開不出來，只有抽獎會來
 ];
-export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test, rare]) => [id, { id, name, hint, how, test, rare, bio: BIO[id] || BIO2[id] || BIO3[id] }]));
+export const CREW = Object.fromEntries(ROWS.map(([id, name, hint, how, test, rare, bio, limit]) => [id, { id, name, slot: 'crew', hint, how, test, rare, limit, bio: bio || BIO[id] || BIO2[id] || BIO3[id] }]));
 // ---------- 花盆：種子種下去，走路和訓練讓它長大，熟了才拔得起來 ----------
 // 種子從每天的生活來：走滿 walk 步一顆、有練一顆，一開始送 first 顆；彩虹種子從魔王的寶箱來
 // 長大要 grow 步。沒走路也會長：練一天抵 train 步，蛋白質吃夠一天抵 food 步
@@ -231,7 +233,7 @@ export function pots(st) {
 // 種下去就決定裡面是誰，拔的時候才看得到。沒見過的比較容易出現；彩虹種子一定是沒見過的，優先開只有它開得出來的
 export function plant(st, crew, r, rnd = Math.random) {
   const now = pots(st), busy = new Set(now.list.map(x => x.id)); if (now.list.length >= now.room || (r ? now.rainbow : now.seeds) < 1) return '';
-  const free = crew.all.filter(c => !busy.has(c.id)), rare = free.filter(c => c.rare && !c.met), news = free.filter(c => !c.met && !c.rare), can = free.filter(c => c.can || c.met);
+  const free = crew.all.filter(c => !busy.has(c.id)), rare = free.filter(c => c.rare === 1 && !c.met), news = free.filter(c => !c.met && !c.rare), can = free.filter(c => c.can || c.met);
   const from = r ? (rare.length ? rare : news.length ? news : free) : can.flatMap(c => (c.met ? [c] : [c, c, c, c, c])), id = (from.length ? from : news.slice(0, 5))[Math.floor(rnd() * (from.length || 5))].id;
   st.pots[Math.max(0, ...Object.keys(st.pots)) + 1] = { id, base: power(st), at: ymd(), ...(r && { r: 1 }) }; return id;
 }

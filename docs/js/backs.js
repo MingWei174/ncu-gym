@@ -8,6 +8,7 @@ import { gradSketch } from './gradsk.js';
 import { orbita, papery } from './depart.js';
 import { SKIES } from './skies.js';
 import { sketch } from './sketch.js';
+import { VELLUM } from './vellum.js';
 
 const W = 460, H = 260, R = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, TAU = Math.PI * 2, mod = (a, b) => ((a % b) + b) % b;
 const wash = (x, ...cs) => { const g = x.createLinearGradient(0, 0, 0, H); cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, W, H); }, box = (x, c, a, b, w, h, r = 0) => { x.fillStyle = c; if (!r) return x.fillRect(a, b, w, h); x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); }, dot = (x, c, a, b, r, s = r, q = 0) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, Math.max(.01, r), Math.max(.01, s), q, 0, 7); x.fill(); };
@@ -136,6 +137,7 @@ export const BACKS = [
 ].map(([id, name, rare, price, how, draw]) => ({ id, name, rare, price, limit: typeof how === 'string' ? how : undefined, feat: Array.isArray(how) ? how : undefined, draw: DRAW[draw] }));
 // 石破花開的二十四個，跟抽獎頁的展示台是同一張
 for (const s in SKY) SKY[s].forEach((name, m) => BACKS.push({ id: (s === 'onyx' ? 'bst' : 'bfl') + two(m), name, rare: 3, price: 0, limit: s, draw: AIRS[s][m] }));
+BACKS.push(...VELLUM);   // 月奢華松果箱的二十四個
 const OF = Object.fromEntries(BACKS.map(b => [b.id, b])); export const backOf = v => OF[String(v || '').split('.')[0]];
 // 給 Stage 當背景用：畫面不管多大，都照 460 × 260 蓋滿
-export const backdrop = v => { const b = backOf(v); return b && ((x, w, h, t) => { const k = Math.max(w / W, h / H); x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); x.translate((w - W * k) / 2, (h - H * k) / 2); x.scale(k, k); b.draw(x, t); x.restore(); }); };
+export const backdrop = v => { const b = backOf(v); return b && ((x, w, h, t, mute) => { const k = Math.max(w / W, h / H); x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); x.translate((w - W * k) / 2, (h - H * k) / 2); x.scale(k, k); b.draw(x, t, mute ? W : (W - w / k) / 2); x.restore(); }); };   // 第三個：左右各被裁掉多少，有寫字的背景要避開。mute：上面已經有別的字，就把字寫到畫面外面

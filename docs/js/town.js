@@ -3,6 +3,7 @@
 
 import { PITCH, ROAD } from './campus.js';
 import { glow, starry } from './fx.js';
+import { groves } from './groves.js';
 import { THEMES } from './themes.js';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -217,9 +218,10 @@ export const ODD = {
   xtree: v => { if (v === 5) { oval(3, 1, 9, 4, SHADE, 2); for (const [a, c] of [[-4, '#E2382E'], [5, '#4C86D9']]) { poly([[a - 5, 0], [a - 5, -9], [a + 5, -9], [a + 5, 0]], c, 1); line([[a, 0], [a, -9]], '#FFFFFF', 1.8); } return; } const s = [.92, .78, 1.05, 1.28, .86][v]; pine(0, 0, s); for (let i = 0; i < 9; i++) { const k = i / 9, y = -(12 + k * 36) * s, x = Math.sin(i * 2.6) * 13 * (1 - k) * s; oval(x, y, 2.3, 2.3, ['#FF5A4A', '#FFE27A', '#6FC8FF', '#FF9AD0'][(i + v) % 4], true); } star(0, -57 * s, 6.4 * s, '#FFE27A'); },
   dead: v => { if (v === 5 || v === 1) { oval(4, 1, 12, 5, SHADE, 2); for (const k of [-5, 0, 5]) oval(k, -7, 6, 7.6, k ? '#D9702A' : '#F28A2E'); line([[0, -14], [2, -18]], '#4F7A3A', 3); const L = [[-4, -9], [4, -9]]; for (const [a, b] of L) poly([[a - 2, b + 1.6], [a + 2, b + 1.6], [a, b - 2]], '#FFE27A', .3, true); line([[-4.6, -4], [-1.6, -2.6], [1.6, -4], [4.6, -2.8]], '#FFE27A', 1.7); return; } const s = [1, .8, 1.15, 1.3, .85][v]; oval(7, 1, 15 * s, 6 * s, SHADE, 2); const arm = (x, y, q, l, w) => { const X = x + Math.sin(q) * l, Y = y - Math.cos(q) * l; line([[x, y], [X, Y]], '#4A2F45', w); if (w > 1.5) for (const k of [-.7, .45]) arm(X, Y, q + k, l * .72, w * .62); }; arm(0, 0, .06, 20 * s, 6 * s); },
 };
+Object.assign(ODD, groves({ oval, line, poly, lite, dark, star, col, ctx: () => g, leaf: () => TH.leaf }));   // 月奢華松果箱的二十二種
 // 主題有 shine 的話，晚上的樹像有打燈
 export const tree = v => { const keep = tone; if (TH.shine && tone === 'night') tone = 'lamp'; try { grow(v); } finally { tone = keep; } };
-const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
+const grow = v => (v > 5 ? [() => flowering('#F6B8CB'), () => flowering('#F2762E', 1.1, 1), () => flowering('#F6B8CB', .76), () => flowering('#F3BE3C', .84)][v - 6]() : TH.trees ? ODD[TH.trees](v) : [() => oak(0, 0, 1), () => oak(0, 0, .8), () => pine(0, 0, 1.05), () => pine(0, 0, 1.25, TH.leaf[1]), () => pine(0, 0, .85, lite(TH.leaf[0], .1)), () => { bush(-.06, .06, 8); bush(.12, .02, 5, TH.leaf[3]); }][v]());
 // 山：模型園區中間還空著的地方就是中央山脈。v：0 有雪的高山、1 兩座連在一起、2 圓一點的綠山
 export const mount = v => {
   const [a, b] = P(1, 1), odd = !!TH.trees || TH.night, G = odd ? TH.leaf[1] : '#4E9A5E', M = (x, y, w, h, snow, s) => {
@@ -283,6 +285,8 @@ export function sprite(key, w, h, ox, oy, res, tn, draw) {
   return c;
 }
 export const put = (ctx, c, x, y, s = 1) => ctx.drawImage(c, x - c.ox * s, y - c.oy * s, c.w * s, c.h * s);
+// 走路的松鼠：n 是第幾種打扮，step 是哪一步
+export const run = (o, n, step, x, y, s = 1, back = 0) => { const res = Math.max(1, Math.min(3, Math.ceil(o.z * 1.5))); put(o.c, sprite(`walk-${n}-${step}-${back}`, 34, 34, 18, 28, res, o.dark ? 'night' : 'day', () => walker(n, step, !!back)), x, y, o.z * s); };
 export const forget = k => { for (const x of cache.keys()) if (x.startsWith(k)) cache.delete(x); };
 // 上面的 willReadFrequently 是要瀏覽器把圖放在一般記憶體：放顯示卡裡的，手機切到別的 App 會被清成空白。
 // 回到畫面、或畫布拿回記憶體時叫 f 重畫；有的瀏覽器不理那個設定，所以順便看存著的圖還在不在，不在就全部丟掉（lost）

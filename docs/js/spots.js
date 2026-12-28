@@ -2,7 +2,7 @@
 // 畫法跟 views.js 一樣，只給 marks.js 用。STIR 是會動的部分，地圖和介紹卡都會跑
 import { fr, glow, hump, rgba, rnd, starry } from './fx.js';
 import { arch, eave, rock, sea, sign } from './marks.js';
-import { kit, put, rand, sprite, walker } from './town.js';
+import { kit, put, rand, run, sprite, walker } from './town.js';
 import { at, curve, ground, mist, oaks, pines, prism, ripple } from './views.js';
 
 const { P, poly, L, R, flat, box, oval, disc, cyl, dome, line, gable, wl, wr, glass, shade, bush, flag, pine, oak, col, lite, dark, SHADE, pen, night, lit } = kit, { sin, cos, PI, abs, max, min, floor } = Math, TAU = PI * 2;
@@ -229,7 +229,6 @@ export const SPOTS = {
 // 會動的部分。o：{ c 畫筆, S 地上的點換成畫面座標, z 縮放, t 秒, dark 天黑了沒 }
 const say = (o, s, x, y, size, fill, back) => { const { c, z } = o; c.font = `700 ${size * z}px GoRound, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; if (back) { const w = c.measureText(s).width + size * z * .9; c.fillStyle = back; c.beginPath(); c.roundRect(x - w / 2, y - size * z * .8, w, size * z * 1.6, size * z * .5); c.fill(); } c.fillStyle = fill; c.fillText(s, x, y); };
 const puffs = (o, x, y, n, high, r, s, sway = 6) => { const { c, z, t } = o; for (let i = 0; i < n; i++) { const k = fr(t * .32 + i / n); c.fillStyle = rgba(s, .5 * sin(k * PI)); c.beginPath(); c.arc(x + sin(t * 1.6 + i * 2) * sway * z * k, y - k * high * z, r * z * (.5 + k), 0, 7); c.fill(); } };
-const run = (o, n, step, x, y, s = 1, back = 0) => { const res = max(1, min(3, Math.ceil(o.z * 1.5))); put(o.c, sprite(`walk-${n}-${step}-${back}`, 34, 34, 18, 28, res, o.dark ? 'night' : 'day', () => walker(n, step, !!back)), x, y, o.z * s); };
 const HUES = ['#FF6B8B', '#FFC23C', '#5BE08A', '#4FC8FF', '#B07CFF'];
 const quad = (o, l, s, rim) => { const { c, z } = o; c.fillStyle = s; c.beginPath(); l.forEach(([x, y, h], i) => c[i ? 'lineTo' : 'moveTo'](...o.S(x, y, h))); c.closePath(); c.fill(); if (rim) { c.strokeStyle = rim; c.lineWidth = z; c.stroke(); } };
 const foam = (o, l) => { const { c, S, z, t } = o; l.forEach(([x, y], i) => { const k = .5 + .5 * sin(t * 1.4 + i * 1.3), [a, b] = S(x, y - .05 * k); c.fillStyle = `rgba(255,255,255,${.35 + .5 * k})`; c.beginPath(); c.ellipse(a, b, (9 + 6 * k) * z, (2 + 1.6 * k) * z, .2, 0, 7); c.fill(); }); };

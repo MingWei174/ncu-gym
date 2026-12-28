@@ -93,6 +93,13 @@ const ROWS = [
   ['gotk', '收到，請回答', 3, '成為小行星第 10 輪的大獎', '個', 1, f => +f.had.has('gotk'), 'reply', ['#5FF0A8', '#0E5A5A']],
   ['asterk', '以我為名的小行星', 5, '成為小行星的特別獎', '個', 1, f => +f.had.has('asterk'), 'asterk', ['#FFE27A', '#4A3AC4']],
   ['eachk', '在各自的軌道上發光', 6, '成為小行星十二輪全部集滿，阿粗、小依、稱號和其中一張背景都收到', '樣', 16, f => Math.min(12, f.eras.radio) + ['acu', 'yiyi', 'asterk'].filter(id => f.had.has(id)).length + +['borbi', 'bpape'].some(id => f.had.has(id)), 'eachs', ['#FFE9A8', '#5A3AE0']],
+  // ---- 月奢華松果箱：抽到幾格就有的尊爵，最後一個數字是送幾顆鑽石 ----
+  ['velvk', '尊爵會員', 5, '月奢華松果箱一共開 50 格', '格', 50, f => f.luxe.n, 'velvet', ['#F2CC6B', '#8E1F3A'], , , 50],
+  ['blakk', '黑卡貴賓', 5, '月奢華松果箱一共開 150 格', '格', 150, f => f.luxe.n, 'blackc', ['#F2CC6B', '#17131F'], , , 100],
+  ['platk', '白金殿堂', 5, '月奢華松果箱一共開 300 格', '格', 300, f => f.luxe.n, 'chande', ['#FFFFFF', '#7C86B4'], , , 200],
+  ['gemsk', '十二寶石之主', 5, '月奢華松果箱一共開 600 格，剛好是一整年', '格', 600, f => f.luxe.n, 'twelve', ['#FFE9A8', '#5A2FC0'], , , 400],
+  ['lastk', '最後一格的奇蹟', 5, '在一箱的最後一格抽到典藏賞', '次', 1, f => f.luxe.last, 'lastky', ['#CFEFFF', '#3A2A7E'], , , 100],
+  ['privk', '私人典藏室', 5, '收到 10 種不同的典藏賞', '種', 10, f => f.luxe.prime, 'galery', ['#FFE9A8', '#4A1E5E'], , , 300],
   // ---- 中大這幾年的梗：不點名任何人 ----
   ['hourk', '時數是真的', 2, '訓練累積 120 小時', '小時', 120, f => f.hours, 'hours', ['#BFE3FF', '#3F7FC4']],
   ['gluek', '收據黏貼組長', 2, '在商店花掉 150,000 金幣', '金幣', 15e4, f => f.spent, 'recpt', ['#FFE9A8', '#C98A3E']],
@@ -101,6 +108,27 @@ const ROWS = [
   ['repk', '十萬下', 3, '總共做滿 100,000 下', '下', 1e5, f => f.reps, 'count', ['#FFD36B', '#8A3FD0']],
   ['fusek', '合成狂人', 2, '在鎮上合成 400 次', '次', 400, f => f.fused, 'fuse', ['#FFD08A', '#E8653A']],
   ['vegk', '菜市場常客', 1, '記下蔬菜或水果 200 次', '次', 200, f => f.green, 'veggi', ['#BFE88A', '#4FA552']],
+  // ---- 第三批 ----
+  ['snackk', '夜市評審', 1, '記過 120 種不同的食物', '種', 120, f => f.menu, 'snack', ['#FFD36B', '#E8503A']],
+  ['roadk', '鐵腿', 1, '累積走 395 公里，從富貴角走到鵝鑾鼻', '公里', 395, f => f.km, 'road', ['#9FE3B4', '#3F8E6A']],
+  ['ideak', '觀念通', 1, '看過 60 則觀念', '則', 60, f => f.knew, 'idea', ['#FFE27A', '#E8902A']],
+  ['eightk', '早八倖存者', 1, '早上八點以前就登入，累積 30 天', '天', 30, f => f.login.hour(4, 8), 'alarm', ['#FFC98A', '#E8653A']],
+  ['honek', '老實人', 1, '記下「還能再做幾下」，累積 400 組', '組', 400, f => f.told, 'truth', ['#9AC8F6', '#C9982A']],
+  ['moverk', '搬家達人', 1, '自己動手搬過 30 棟房子', '棟', 30, f => f.shifted, 'boxes', ['#F3D9AE', '#C98F55']],
+  ['essayk', '長篇連載中', 1, '寫滿 50 個字的日記，累積 30 篇', '篇', 30, f => f.essay, 'brush', ['#E9E2D0', '#2B1C38']],
+  ['lampk', '點燈人', 2, '擁有 12 盞路燈', '盞', 12, f => f.street, 'street', ['#FFE08A', '#3E4468']],
+  ['wholbk', '一次練完', 2, '一次訓練練到五個以上的部位，累積 20 次', '次', 20, f => f.allin, 'bodyx', ['#FFFFFF', '#4FC8FF']],
+  ['chaink', '連鎖反應', 2, '一週打倒三隻魔王，累積 8 週', '週', 8, f => f.combo, 'combo', ['#FFC23C', '#E2453A']],
+  ['fivek', '五乘五', 2, '同一個動作 5 組、每組剛好 5 下，累積 15 次', '次', 15, f => f.fives, 'five5', ['#FFE27A', '#4A3A8A']],
+  ['richk', '松果銀行行長', 2, '一共賺到 400,000 金幣', '金幣', 4e5, f => f.earned, 'vault', ['#FFD84F', '#C9822A']],
+  ['dashk', '一天三萬步', 2, '有一天走滿 30,000 步', '步', 3e4, f => f.far, 'dash', ['#8FE3FF', '#3F7FD0']],
+  ['zenk', '一動也不動', 2, '棒式一口氣撐 240 秒', '秒', 240, f => f.hold, 'zen', ['#E9DCC0', '#8E94A8']],
+  ['dicek', '手氣調查員', 2, '各種賞和扭蛋一共抽 800 次', '次', 800, f => f.rolls, 'dice', ['#FFB3D1', '#8E2F5A']],
+  ['landk', '地圖上沒有空白', 3, '收集 200 座地標', '座', 200, f => f.marks, 'atlas', ['#BFF0C8', '#1E7E9A']],
+  ['foesk', '魔王圖鑑館長', 3, '六十種魔王都打贏過', '種', 60, f => f.foes.size, 'museum', ['#FFD766', '#5A1E4A']],
+  ['medalk', '三百面獎牌', 3, '拿到 300 個成就', '個', 300, f => f.medals, 'medals', ['#FFE08A', '#C9822A']],
+  ['aplusk', '重訓也拿 A+', 3, '考試週也有練，累積 15 週', '週', 15, f => f.exam, 'aplus', ['#FFB3A8', '#C8342E']],
+  ['hundk', '一百二十種練法', 3, '做過 120 種不同的動作', '種', 120, f => f.kinds, 'skills', ['#BFA8FF', '#2A2A7E']],
   // ---- 星座神祕賞：集滿一個星座的八件才看得到名字 ----
   ...Object.values(SIGNS).map(s => [`z${s.id}`, s.title, 4, `集滿${s.name}神祕賞的八件限定`, '件', 8, f => f.lit[s.id], 'sign', [s.bg[2], s.bg[1]], s.id]),
   ...CROWNS,   // 石破花開的四十八個：本身就是獎品，不另外送鑽石
@@ -111,5 +139,5 @@ const ROWS = [
 ];
 export const RANK = ['', '稀有', '史詩', '傳說', '星座', '尊爵', '收齊', '永恆'], GEMS = [0, 15, 25, 50, 40, 300, 300, 1200];
 // sign：哪個星座的。還沒拿到以前，名字是隱藏的
-export const TITLES = ROWS.map(([id, name, rank, how, unit, goal, get, fx, ink, sign, m]) => ({ id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem: m == null || rank === 6 ? GEMS[rank] : 0 }));
+export const TITLES = ROWS.map(([id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem]) => ({ id, name, rank, how, unit, goal, get, fx, ink, sign, m, gem: gem ?? (m == null || rank === 6 ? GEMS[rank] : 0) }));
 export const titleOf = id => TITLES.find(t => t.id === String(id || '').split('.')[0]) || null;

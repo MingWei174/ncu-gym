@@ -4,6 +4,7 @@ import { SIGNS } from './signs.js';
 import { intake, monday, quests, weekly, ymd } from './core.js';
 import { duetSpent, SIDES, sideOf } from './duet.js';
 import { logins } from './login.js';
+import { along, luxeIds, spareOf } from './luxe.js';
 import { boxAt, rounds, turnCost, WITH } from './union.js';
 
 export const GIFT = 5, STAMPS = [[10, 'g15'], [20, 's1'], [30, 'g40'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
@@ -94,6 +95,7 @@ export function drawn(st) {
   for (const id of st.prime || []) got.add(id);   // 石破花開：改規則那次補送的原色版
   for (const [k, d] of Object.entries(st.draw)) { const s = SIDES[sideOf(k)]; if (s) for (const id of Object.values(d)) if (id !== s.house && !/^k\d/.test(id)) add(id, 10); }
   for (const s of Object.values(SIDES)) if (got.has(s.hide[0])) for (const id of [s.stand, ...s.more]) got.add(id);   // 原色版的人物帶著平常站的姿勢來，花令月還有三個跟小狗小貓的
+  for (const id of luxeIds(st)) if (!/^k\d/.test(id)) for (const x of along(id)) add(x, spareOf(id));   // 月奢華松果箱：套裝帶著自己的姿勢
   for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
   for (const id of logins(st).got) if (!/^[gkx]\d/.test(id)) add(id);   // 登入里程碑送的東西；鑽石、代幣、寶箱各自在別的地方算
   return { got, coin, gem, seed, dupes };

@@ -3,6 +3,8 @@ import { G, LOOP, W } from './cast.js';
 import { at, egg, limb, mix, mul, pic, ring, spot, strand } from './figure.js';
 import { muse } from './muse.js';
 import { STREET } from './street.js';
+import { trim } from './tress.js';
+import { vogue } from './vogue.js';
 import { HAIR } from './hair.js';
 import { add, dir, len, sub, unit } from './rig.js';
 
@@ -42,7 +44,7 @@ function glare(x, who, k, P, fill, mad) {
 }
 // ---------- 臉：整張用畫的，貼在頭的正面。眼睛、嘴巴每種組合只畫一次 ----------
 function face(who, eye, mouth, talk) {
-  const F = who.girl; return pic(`face-${who.id}-${eye}-${mouth}-${talk}`, 640, 640, x => {
+  const F = who.girl; return pic(`face-${who.id}-${who.tone || ''}-${eye}-${mouth}-${talk}`, 640, 640, x => {
     x.scale(1.25, 1.25); x.lineCap = x.lineJoin = 'round'; const P = (s, w, f) => { x.strokeStyle = s; x.lineWidth = w; x.beginPath(); f(); x.stroke(); }, fill = (s, f) => { x.fillStyle = s; x.beginPath(); f(); x.fill(); };
     if (who.fierce || who.open) { const g = x.createLinearGradient(0, 40, 0, who.open ? 200 : 236); g.addColorStop(0, css(who.shade, who.open ? .5 : .85)); g.addColorStop(1, css(who.shade, 0)); x.fillStyle = g; x.fillRect(20, 0, 472, 240); } else fill(css(who.shade, .42), () => { x.moveTo(20, 0); x.lineTo(492, 0); x.lineTo(492, 250); [[452, 176], [410, 232], [372, 172], [322, 222], [284, 168], [246, 214], [206, 168], [160, 226], [116, 176], [72, 236], [20, 190]].forEach(p => x.lineTo(...p)); });   // 瀏海落在額頭上的影子
     if (!who.fierce) for (const k of [-1, 1]) {   // 腮紅
@@ -143,8 +145,8 @@ const gownArt = (D, GOWN) => { const girl = stoled(D); return pic(`gown-${D.id}`
   V(190, 326, GOWN[2]); V(128, 224, girl ? '#FFFFFF' : '#2B2838'); if (girl) { x.fillStyle = '#D8D5E8'; x.beginPath(); x.moveTo(256, 224); x.lineTo(256, 60); x.lineTo(384, 0); x.fill(); x.strokeStyle = '#C9C5DC'; x.lineWidth = 4; x.beginPath(); x.moveTo(256, 90); x.lineTo(256, 210); x.stroke(); }
   else { x.strokeStyle = '#4C4862'; x.lineWidth = 5; x.beginPath(); x.moveTo(256, 214); x.lineTo(256, 20); x.stroke(); x.fillStyle = '#A9A4C4'; for (const y of [62, 118, 170]) { x.beginPath(); x.arc(256, y, 6, 0, 7); x.fill(); } }
 }); };
-export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0, hop = 0, hold = 0, kind, pose = {} } = {}) {
-  const D = WHO[kind] || STREET[kind] || muse(kind), GOWN = D.gown || BLACK, Z = EASE[D.id.replace(/\d+/, '')], own = !pose.RF && !pose.LF && !pose.y && !pose.whole, P = { R: Z.R, L: Z.L, al: 1, bag: !pose.R, tilt: Z.tilt, roll: Z.roll, ...(own && { RF: Z.RF, LF: Z.LF }), ...pose }, sink = own ? Z.sink : 0; if (hold && !P.grip && !P.left) P.R = CARRY; nod += P.nod || 0; turn += P.turn || 0; tilt += P.tilt || 0; talk = Math.max(talk, P.talk || 0);
+export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0, hop = 0, hold = 0, kind, cut, pose = {} } = {}) {
+  const D = trim(cut, WHO[kind] || STREET[kind] || vogue(kind) || muse(kind)), GOWN = D.gown || BLACK, Z = EASE[D.id.replace(/\d+/, '')], own = !pose.RF && !pose.LF && !pose.y && !pose.whole, P = { R: Z.R, L: Z.L, al: 1, bag: !pose.R, tilt: Z.tilt, roll: Z.roll, ...(own && { RF: Z.RF, LF: Z.LF }), ...pose }, sink = own ? Z.sink : 0; if (hold && !P.grip && !P.left) P.R = CARRY; nod += P.nod || 0; turn += P.turn || 0; tilt += P.tilt || 0; talk = Math.max(talk, P.talk || 0);
   const b = Math.sin(t * W) * .016, z = D.tall, hy = 1.5 * z, sy = 2.44 * z + b, base = at(P.x || 0, hop + (P.y || 0), P.z || 0, 0, P.yaw || 0, 0), root = mul(base, mul(at(0, 1.1 - sink, 0, (P.lean || 0) * .8, 0, P.roll || 0), at(0, -1.1, 0))), low = P.whole ? mul(base, mul(at(0, .5, 0, P.lean || 0, 0, P.roll || 0), at(0, -.5, 0))) : base, up = P.whole ? low : root;
   const skin = D.skin, parts = [], arms = [], feet = [], gown = { strap: 1, skip: 1 }, wind = Math.sin(t * W) * .05 + (P.wind || 0) * (.5 + .5 * Math.sin(t * W * 2)), seat = Math.max(0, Math.min(1, -(P.y || 0) / .5)); let grip;
   // 腿：男生黑長褲，女生小腿和白襪子
@@ -190,8 +192,8 @@ export function human({ t = 0, turn = 0, nod = 0, tilt = 0, talk = 0, blink = 0,
   for (const k of [-1, 1]) { const [X, Y, Z] = D.slim ? [.62, -.08, -.02] : [.685, -.09, -.04]; parts.push(egg(G(C, k * X, Y, Z, 0, k * 20), D.slim ? [.07, .15, .11] : [.065, .13, .1], skin, { ...S0, hair: 1 }), egg(G(C, k * (X + .033), Y, Z + .04, 0, k * 30), [.03, .085, .057], D.shade, { ...S0, hair: 1 })); }
   // 長髮垂在背後，抬頭、趴下的時候不能跟著頭轉，不然會從胸口穿出來：位置跟頭一樣，角度只跟一點點
   const back = mul(G(up, 0, sy + .32, .02, -Math.max(0, nod) * .5, turn * .85, -tilt * .6), size(hs)); back.splice(12, 3, C[12], C[13], C[14]);
-  const gust = (P.wind || 0) * -.07 * (1 + .5 * Math.sin(t * W * 2)); if (!P.veil) parts.push(...(D.hair || HAIR[D.style])(C, D.lock, t, gust, back), ...(PIN[D.style]?.(C, gust) || []).map(q => ({ ...q, ...S0, hair: 1, bow: 1 })));
-  if (D.near) parts.push(...D.near({ D, base, up, C, sy, hy, arms, t, P }).map(q => (q.fly ? { ...q, air: 1 } : q)));   // 飄在旁邊的寶石、腳邊的小狗小貓
+  const gust = (P.wind || 0) * -.07 * (1 + .5 * Math.sin(t * W * 2)); if (!P.veil) parts.push(...(D.hair || HAIR[D.style])(C, D.lock, t, gust, back), ...((!D.plain && PIN[D.style]?.(C, gust)) || []).map(q => ({ ...q, ...S0, hair: 1, bow: 1 })));
+  if (D.near) parts.push(...D.near({ D, base, up, C, sy, hy, wd, arms, t, P }).map(q => (q.fly ? { ...q, air: 1 } : q)));   // 飄在旁邊的寶石、腳邊的小狗小貓
   // 衣服的位置：夥伴的衣服是照大頭大身體做的，把那套座標縮小、移到這個身體上
   const kb = .6, sh = [0, sy - 1.86 * kb, 0], body = mul(up, mul(at(...sh), size(kb))), to = p => p.map((v, i) => (v - sh[i]) / kb), look = mul(C, mul(at(0, -.13, .01), size(.6))), lip = mul(C, mul(at(0, -.24, .02), size(.6)));   // look：眼鏡對準眼睛；lip：叼著、咬著的東西對準嘴巴；帽子要罩得住頭髮，所以三套
   const f = { parts, orb: [{ m: C, r: .66 * hs }, { m: chest, r: wd * .9 }], view: { side: 0 }, A: { kind: 'dog', human: D, root: body, base, head: mul(C, D.slim ? mul(at(0, .12, -.05), size(.83)) : mul(at(0, .09, -.07), size(.86))), hs: [1.17, D.slim ? 1.1 : 1.08, 1.17], look, body: G(body, 0, 1.16, 0), bs: [wd / kb * 1.02, .84, wd / kb * .78], arms: arms.map(a => ({ ...a, S: to(a.S), E: to(a.E), F: to(a.F), r: a.r / kb, w: a.w / kb })), feet, grip: mul(grip, size(.82)), t,

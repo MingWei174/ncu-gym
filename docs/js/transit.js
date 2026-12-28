@@ -1,8 +1,11 @@
 // 鎮上會跑的：環狀公路的車、環島鐵路、高鐵、捷運環狀線、飛機、渡輪；還有高架橋、車站、機場這些不會搬家的房子
 // 高架和鐵路切成一小段一小段，車廂也跟著切，每一段照遠近排隊畫，前面的房子才擋得住車。FLEET 是車的樣子，以後要加新塗裝就加在這裡
-import { AIR, HSR, HUB, LOOP, METRO, PITCH as U, RAIL, spot, WAYS } from './campus.js';
+import { AIR, CORE, HSR, HUB, LOOP, METRO, PITCH as U, RAIL, spot, TRIPS, TUBE, WAYS } from './campus.js';
 import { glow } from './fx.js';
-import { kit, put, sprite, tint } from './town.js';
+import { TOWNLY, TOWNSET } from './gates.js';
+import { rideOf } from './garage.js';
+import { ALIVE, CAR, HOUSES, SHEDS, TRAIN } from './joyride.js';
+import { kit, meadow, put, sprite, tint, tree } from './town.js';
 
 const { A, P, poly, oval, line, box, L, R, flat, cyl, dome, gable, wl, wr, col, lit, night, lite, dark, SHADE, pen, flag } = kit, { sin, cos, PI, hypot, min, max, abs, floor, SQRT1_2: S } = Math, rnd = n => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
 // 一條路線：s 是走了多遠，at(s) 回傳在哪
@@ -11,9 +14,10 @@ const split = ([a, b], step) => { const n = Math.ceil(hypot(b[0] - a[0], b[1] - 
 const LINE = { metro: route(METRO, 1), rail: route(RAIL, 1), hsr: route(split(HSR, U / 2)) }, ROADS = [route(LOOP, 1), ...WAYS.map(w => route(w))];
 const hub = (a, b) => { const [x, y] = spot(HUB[0], HUB[1]); return [x + (a + b) * S, y + (b - a) * S]; };   // 站前廣場上的位置：a 往右、b 往下
 const BAYS = [4, 8, 1, 3, 1].map((k, i) => [ROADS.push(route([hub(-9.4 + i * 1.9, 0), hub(-9.4 + i * 1.9, 7.8)])) - 1, k]);   // 停車格裡的公車和計程車：停在一條看不見的短路上
+const LAPS = TRIPS.map(p => ROADS.push(route(p, 1)) - 1);   // 進城繞行的路線
 const near = (l, [x, y]) => { let best = 1e9, s = 0; for (let q = 0; q < l.len; q += .5) { const p = l.at(q), d = hypot(p[0] - x, p[1] - y); if (d < best) { best = d; s = q; } } return s; };
 // 車站停在路線的哪裡
-const STATIONS = { metro: [['校門口站', 1, 15], ['新城站', -14, -2], ['機場站', -3, -16], ['園區站', 17, -1]], rail: [['松果車站', 1, 38], ['東海岸站', 65, 0], ['新城後站', -42, 2]], hsr: [['高鐵松果站', 1, 27]] };
+const STATIONS = { metro: [['校門口站', 1, 15], ['新城站', -14, -2], ['機場站', -3, -16], ['園區站', 17, -1]], rail: [['松果車站', 1, 38], ['東海岸站', 65, 0], ['新城後站', -42, 2]], hsr: [['高鐵松果站', 1, 28]] };
 const STOP = Object.fromEntries(Object.entries(STATIONS).map(([k, l]) => [k, l.map(([, c, r]) => near(LINE[k], spot(c, r))).sort((a, b) => a - b)]));
 
 // ---------- 車 ----------
@@ -26,32 +30,40 @@ export const FLEET = {
   steam: { l: 1.9, w: .29, h: 23, n: 5, gap: .12, nose: .1, c: ['#2F6A4A', '#B0533C', '#F2C94C', '#F2C94C'], band: [4, 6], win: [10, 17], puff: 1 },
   hsr: { l: 2.6, w: .33, h: 25, n: 7, gap: .05, nose: 1.8, c: ['#FFFFFF', '#EEF0F6', '#F2762E', '#3A3F52'], band: [5, 9], win: [13, 18] },
 };
+// 現在開著哪些典藏賞：{ metro, rail, hsr 列車塗裝, air, sta, hst 機場和車站的造型, cars: [一直繞校園的車] }，map.js 照存檔設定。樣子都在 joyride.js
+let RIDE = {}; export const setRide = r => { RIDE = r || {}; };
+const SKIN = {}, skin = (k, f) => { const id = RIDE[k]; return TRAIN[id] ? (SKIN[id + f] ||= { ...FLEET[f], puff: 0, ...TRAIN[id] }) : FLEET[f]; };
 // 誰在哪條線上跑：d 每一站停幾秒、v 一秒走多遠（往前的那一軌、往後的那一軌），trains：[車, 第幾軌（-1、1）, 晚多少出發]。同一軌的車一樣快，才不會追撞
 const RUN = { metro: { d: 1.5, v: [2.6, 2.6], trains: [['mrt', 1, 0], ['mrt', 1, .5], ['mrt2', -1, .25], ['mrt2', -1, .75]] }, rail: { d: 4, v: [2.6, 3.8], trains: [['local', 1, 0], ['steam', 1, .36], ['local', 1, .7], ['express', -1, .1], ['express', -1, .6]] }, hsr: { d: 2.6, v: [13, 13], trains: [['hsr', 1, 0], ['hsr', -1, .5]] } };
 // 一列車在第 t 秒走到哪：每一站前後慢慢停、慢慢開。算好每一段的時間，之後只要查
 const PLAN = {}, timing = (k, dir) => (PLAN[k + dir] ||= (() => { const l = LINE[k], v = RUN[k].v[dir > 0 ? 0 : 1], st = STOP[k], d = RUN[k].d, legs = l.closed ? st.map((s, i) => [s, (st[(i + 1) % st.length] - s + l.len) % l.len || l.len]) : [[-20, st[0] + 20], [st[0], l.len - st[0] + 22]]; let t = 0; const out = legs.map(([s, g], i) => { const go = g / v + 1.4, o = { s, g, t, go }; t += go + (l.closed || !i ? d : 9); return o; }); return { legs: out, T: t }; })());
 const where = (k, dir, ph, t) => { const p = timing(k, dir), q = ((t + ph * p.T) % p.T + p.T) % p.T, o = p.legs.findLast(o => q >= o.t), e = min(1, (q - o.t) / o.go), a = 1.4 / o.go, x = e < a ? e * e / (2 * a) : e > 1 - a ? 1 - a - (1 - e) ** 2 / (2 * a) : e - a / 2, s = o.s + o.g * min(1, x / (1 - a)); return dir > 0 ? s : LINE[k].closed ? -s : LINE[k].len - s; };
 let clock = -1, cars = {};   // 這一格每條線上每節車廂的位置，算一次大家用
-const tick = t => { if (t === clock) return; clock = t; for (const k in RUN) { const l = LINE[k]; cars[k] = RUN[k].trains.flatMap(([f, side, ph]) => { const F = FLEET[f], head = where(k, side, ph, t), step = F.l + F.gap; return Array.from({ length: F.n }, (_, i) => { const a = head - side * i * step, b = a - side * F.l; return { F, side, lo: min(a, b), hi: max(a, b), front: i === 0 ? side : 0, back: i === F.n - 1 ? -side : 0, i }; }); }); if (l.closed) cars[k] = cars[k].flatMap(c => { const w = floor(c.lo / l.len) * l.len, a = c.lo - w, b = c.hi - w; return b > l.len ? [{ ...c, lo: a, hi: b }, { ...c, lo: a - l.len, hi: b - l.len }] : [{ ...c, lo: a, hi: b }]; }); } };
+const tick = t => { if (t === clock) return; clock = t; for (const k in RUN) { const l = LINE[k]; cars[k] = RUN[k].trains.flatMap(([f, side, ph]) => { const F = skin(k, f), head = where(k, side, ph, t), step = F.l + F.gap; return Array.from({ length: F.n }, (_, i) => { const a = head - side * i * step, b = a - side * F.l; return { F, side, lo: min(a, b), hi: max(a, b), front: i === 0 ? side : 0, back: i === F.n - 1 ? -side : 0, i }; }); }); if (l.closed) cars[k] = cars[k].flatMap(c => { const w = floor(c.lo / l.len) * l.len, a = c.lo - w, b = c.hi - w; return b > l.len ? [{ ...c, lo: a, hi: b }, { ...c, lo: a - l.len, hi: b - l.len }] : [{ ...c, lo: a, hi: b }]; }); } };
 const ink = new Map(); let inkOf = ''; const paint = (c, tn) => { if (inkOf !== tn) { ink.clear(); inkOf = tn; } let v = ink.get(c); if (!v) ink.set(c, v = tint(c)); return v; };
 const quad = (c, p, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
-// 一段實心的東西，架在地上的 a→b 上面：half 半寬、lo 底離地幾像素、K 上緣的輪廓 [[比例, 高], …]。回傳可以在側面加色帶的函式
-function slab(c, at, z, a, b, half, lo, K, side, top, tn, glassy) {
+// 一段實心的東西，架在地上的 a→b 上面：half 半寬、lo 底離地幾像素、K 上緣的輪廓 [[比例, 高, 從前一點到這點是不是玻璃], …]。回傳可以在側面加色帶的函式
+function slab(c, at, z, a, b, half, lo, K, side, top, tn) {
   const ux = b[0] - a[0], uy = b[1] - a[1], l = hypot(ux, uy) || 1, s = ux - uy > 0 ? 1 : -1, nx = -uy / l * s * half, ny = ux / l * s * half, [ax, ay] = at(...a), [bx, by] = at(...b), [ox, oy] = [(nx - ny) * A * z, (nx + ny) * A / 2 * z], X = (t, k) => ax + (bx - ax) * t + ox * k, Y = (t, k, h) => ay + (by - ay) * t + oy * k - (lo + h) * z;
-  for (let i = 1; i < K.length; i++) { const [t0, h0] = K[i - 1], [t1, h1] = K[i], steep = glassy && abs(h1 - h0) > 5; quad(c, [X(t0, 1), Y(t0, 1, h0), X(t1, 1), Y(t1, 1, h1), X(t1, -1), Y(t1, -1, h1), X(t0, -1), Y(t0, -1, h0)], steep ? paint('#2B3350', tn) : top); }
+  for (let i = 1; i < K.length; i++) { const [t0, h0] = K[i - 1], [t1, h1, glass] = K[i]; quad(c, [X(t0, 1), Y(t0, 1, h0), X(t1, 1), Y(t1, 1, h1), X(t1, -1), Y(t1, -1, h1), X(t0, -1), Y(t0, -1, h0)], glass ? paint('#2B3350', tn) : top); }
   const wall = (t0, t1, h0, h1, f) => quad(c, [X(t0, 1), Y(t0, 1, h0), X(t1, 1), Y(t1, 1, h0), X(t1, 1), Y(t1, 1, h1), X(t0, 1), Y(t0, 1, h1)], f), p = [X(0, 1), Y(0, 1, 0), X(1, 1), Y(1, 1, 0)]; for (let i = K.length - 1; i >= 0; i--) p.push(X(K[i][0], 1), Y(K[i][0], 1, K[i][1])); quad(c, p, side); const dim = nx > ny; if (dim) quad(c, p, 'rgba(40,24,90,.13)');
   return { wall, end: (t, h, f) => quad(c, [X(t, 1), Y(t, 1, 0), X(t, -1), Y(t, -1, 0), X(t, -1), Y(t, -1, h), X(t, 1), Y(t, 1, h)], f), dir: ux + uy, X, Y, dim };
 }
 // 車廂落在 [s0, s1] 這一段裡的那一部分
 function slice(c, at, z, l, car, s0, s1, off, lo, tn) {
   const a = max(s0, car.lo), b = min(s1, car.hi); if (b - a < .01) return; const { F } = car, shift = s => { const p = l.at(s), q = l.at(s0 + .01), r = l.at(s1 - .01), d = hypot(r[0] - q[0], r[1] - q[1]) || 1; return [p[0] - (r[1] - q[1]) / d * off, p[1] + (r[0] - q[0]) / d * off]; }, T = s => (s - a) / (b - a), high = s => { let h = F.h; if (car.front > 0) h = min(h, F.h * (.36 + .64 * min(1, (car.hi - s) / F.nose))); if (car.front < 0) h = min(h, F.h * (.36 + .64 * min(1, (s - car.lo) / F.nose))); if (car.back > 0) h = min(h, F.h * (.36 + .64 * min(1, (car.hi - s) / F.nose))); if (car.back < 0) h = min(h, F.h * (.36 + .64 * min(1, (s - car.lo) / F.nose))); return h; };
-  const K = [a, ...[car.lo + F.nose, car.hi - F.nose].filter(s => s > a + .01 && s < b - .01).sort((p, q) => p - q), b].map(s => [T(s), high(s)]), [body, roof, b1, b2] = F.c.map(q => paint(q, tn)), o = slab(c, at, z, shift(a), shift(b), F.w, lo, K, body, roof, tn, F.nose > .3);
+  // 擋風玻璃貼在車頭固定的位置。以前看「這一小段斜不斜」決定，車頭開過路段接縫時玻璃一下變大一下變小，看起來就在閃
+  const tips = [[car.front > 0 || car.back > 0, car.hi, -1], [car.front < 0 || car.back < 0, car.lo, 1]].filter(n => n[0]), glass = m => F.nose > .3 && tips.some(([, s, k]) => { const d = (m - s) * k / F.nose; return d > .2 && d < .74; });
+  const K = [a, ...tips.flatMap(([, s, k]) => [.2, .74, 1].map(q => s + k * q * F.nose)).filter(s => s > a + .001 && s < b - .001).sort((p, q) => p - q), b].map((s, i, l) => [T(s), high(s), i > 0 && glass((s + l[i - 1]) / 2)]), [body, roof, b1, b2] = (F.tone ? [F.tone(car.i), ...F.c.slice(1)] : F.c).map(q => paint(q, tn)), o = slab(c, at, z, shift(a), shift(b), F.w, lo, K, body, roof, tn);
   if (z > .24) { const wing = car.front || car.back, i0 = car.lo + (wing < 0 ? F.nose * .8 : .1), i1 = car.hi - (wing > 0 ? F.nose * .8 : .1), p = max(a, i0), q = min(b, i1); o.wall(0, 1, F.band[0], F.band[1], b1); o.wall(0, 1, F.band[1], F.band[1] + 1.6, b2); if (q > p) o.wall(T(p), T(q), F.win[0], F.win[1], tn === 'day' ? paint('#33405F', tn) : '#FFE3A0'); }
-  for (const [s, t] of [[car.hi, 1], [car.lo, 0]]) if (abs((t ? b : a) - s) < .01 && (t ? o.dir > 0 : o.dir < 0)) { const e = high(s), lead = car.front && (car.front > 0) === !!t; o.end(t, e, lead || car.back ? paint(F.nose > .3 ? '#EFF1F6' : F.c[0], tn) : paint('#5A6078', tn)); if (z > .4 && (car.front || car.back) && F.nose < .3) { o.end(t, e, 'rgba(43,51,80,.55)'); o.end(t, e * .42, b1); } }
+  for (const [s, t] of [[car.hi, 1], [car.lo, 0]]) if (abs((t ? b : a) - s) < .01 && (t ? o.dir > 0 : o.dir < 0)) { const e = high(s), lead = car.front && (car.front > 0) === !!t; o.end(t, e, lead || car.back ? paint(F.nose > .3 && !F.deco ? '#EFF1F6' : F.c[0], tn) : paint('#5A6078', tn)); if (z > .4 && (car.front || car.back) && F.nose < .3) { o.end(t, e, 'rgba(43,51,80,.55)'); o.end(t, e * .42, b1); } }
+  if (F.deco && z > .16) F.deco({ c, z, t: clock, tn, car, a, b, at: (s, k, h) => [o.X(T(s), k), o.Y(T(s), k, h)] });
   if (F.puff && car.front && z > .2) for (let i = 0; i < 6; i++) { const k = (clock * .7 + i / 6) % 1, [X, Y] = at(...shift(max(a, min(b, car.front > 0 ? car.hi - .3 : car.lo + .3)))); c.fillStyle = `rgba(255,255,255,${.7 * (1 - k)})`; c.beginPath(); c.arc(X - car.front * k * 26 * z, Y - (lo + F.h + 6 + 46 * k) * z, (3 + 9 * k) * z, 0, 7); c.fill(); }
 }
 // 一段橋面：影子在 isle.js 先畫好了，這裡是橋墩、橋面、欄杆
 const HIGH = { metro: [40, .66], hsr: [56, .8], rail: [6, .94] };   // [軌道離地幾像素, 半寬]。鐵路在地上，沒有橋
+// 捷運在校門口下坡鑽進地下：0 在高架上、1 到地面了，HOLE 裡面那段在地下，看不到
+const HOLE = TUBE.map(i => LINE.metro.cum[i]), SLOPE = 7, dip = s => { const k = max(0, min(1, 1 - max(HOLE[0] - s, s - HOLE[1]) / SLOPE)); return k * k * (3 - 2 * k); };
 function deck(c, at, z, l, s0, s1, k, n, tn) {
   const [H, w] = HIGH[k], a = l.at(s0), b = l.at(s1 - .001), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [X, Y] = at(...m); if (n % (k === 'hsr' ? 2 : 3) === 0) { const q = 6.4 * z; c.fillStyle = paint('#BDB8CC', tn); c.fillRect(X - q, Y - (H - 8) * z, q * 2, (H - 8) * z); c.fillStyle = 'rgba(40,24,90,.16)'; c.fillRect(X, Y - (H - 8) * z, q, (H - 8) * z); c.fillStyle = paint('#D9D5E4', tn); c.beginPath(); c.moveTo(X - q, Y - (H - 18) * z); c.lineTo(X - q * 2.6, Y - (H - 7) * z); c.lineTo(X + q * 2.6, Y - (H - 7) * z); c.lineTo(X + q, Y - (H - 18) * z); c.fill(); }
   const o = slab(c, at, z, a, b, w, H - 8, [[0, 8], [1, 8]], paint('#E9E6F0', tn), paint('#C4BFD2', tn), tn); o.wall(0, 1, 0, 1.6, paint('#A9A3BC', tn)); if (z > .3) o.wall(0, 1, 6, 8, paint(k === 'hsr' ? '#F2762E' : '#7A3B9A', tn)); if (z > .3) { c.lineWidth = 1.4 * z; c.strokeStyle = paint('#6F7486', tn); for (const q of [-.68, -.28, .28, .68]) { c.beginPath(); c.moveTo(o.X(0, q), o.Y(0, q, 8)); c.lineTo(o.X(1, q), o.Y(1, q, 8)); c.stroke(); } }
@@ -59,9 +71,9 @@ function deck(c, at, z, l, s0, s1, k, n, tn) {
 // 車站的月台和屋頂：far 先畫（車後面），near 後畫（車前面）
 // 屋頂的橫切面：[[離中線多遠（1 = 月台外緣）, 多高], …]。鐵路是兩邊月台各一片，中間空著才看得到車
 const HUMP = { hsr: [[[-1.12, 54], [-.7, 70], [-.2, 79], [.3, 77], [.78, 64], [1.12, 48]], ['#FFFFFF', '#F7F4FA', '#ECE8F3', '#DCD6E8', '#C6BED6'], '#F2762E'], metro: [[[-1.1, 40], [-.4, 47], [.4, 46], [1.1, 36]], ['#B58AD0', '#A878C6', '#8E5CB0'], '#F6A034'], rail: [[[.66, 36], [.92, 41], [1.2, 34]], ['#D9705E', '#B9503F'], '#8E3A30'] };
-const shed = (c, at, z, k, a, b, tn, front, e) => { const [H, w] = HIGH[k], [P, C, trim] = HUMP[k], lift = P.at(-1)[1], o = slab(c, at, z, a, b, w * 1.5, H - 8, [[0, 0], [1, 0]], 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', tn), pt = (t, k, h) => [o.X(t * 1.04 - .02, k), o.Y(t * 1.04 - .02, k, h)], roof = P => { for (let i = 1; i < P.length; i++) quad(c, [...pt(0, ...P[i - 1]), ...pt(1, ...P[i - 1]), ...pt(1, ...P[i]), ...pt(0, ...P[i])], paint(C[i - 1], tn)); const [q, h] = P.at(-1); quad(c, [...pt(0, q, h), ...pt(1, q, h), ...pt(1, q, h - 5), ...pt(0, q, h - 5)], paint(trim, tn)); }, pole = (q, h, w) => { if (!e) return; c.strokeStyle = paint('#8E88A0', tn); c.lineWidth = w * z; c.beginPath(); c.moveTo(...pt(0, q, 12)); c.lineTo(...pt(0, q, h)); c.stroke(); };
+const shed = (c, at, z, k, a, b, tn, front, e, [i, n, t] = [0, 1, 0]) => { const [H, w] = HIGH[k], K = k === 'hsr' && SHEDS[RIDE.hst], [P, C, trim] = K ? [K.P, [], K.trim] : HUMP[k], lift = P.at(-1)[1], o = slab(c, at, z, a, b, w * 1.5, H - 8, [[0, 0], [1, 0]], 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', tn), pt = (t, k, h) => [o.X(t * 1.04 - .02, k), o.Y(t * 1.04 - .02, k, h)], roof = P => { for (let j = 1; j < P.length; j++) { quad(c, [...pt(0, ...P[j - 1]), ...pt(1, ...P[j - 1]), ...pt(1, ...P[j]), ...pt(0, ...P[j])], K ? K.pane(i, j - 1, t, tn) : paint(C[j - 1], tn)); if (K && z > .2) { c.strokeStyle = K.lead; c.lineWidth = 1.5 * z; c.stroke(); } } const [q, h] = P.at(-1); quad(c, [...pt(0, q, h), ...pt(1, q, h), ...pt(1, q, h - 5), ...pt(0, q, h - 5)], paint(trim, tn)); }, pole = (q, h, w) => { if (!e) return; c.strokeStyle = paint('#8E88A0', tn); c.lineWidth = w * z; c.beginPath(); c.moveTo(...pt(0, q, 12)); c.lineTo(...pt(0, q, h)); c.stroke(); };
   if (!front) { quad(c, [...pt(0, -1, 12), ...pt(1, -1, 12), ...pt(1, -.68, 12), ...pt(0, -.68, 12)], paint('#F3EFF8', tn)); if (k === 'rail') { pole(-.92, 38, 2.2); return roof(P.map(([q, h]) => [-q, h]).reverse()); } quad(c, [...pt(0, -1, 12), ...pt(1, -1, 12), ...pt(1, -1, lift + 6), ...pt(0, -1, lift + 6)], tn === 'day' ? 'rgba(160,205,235,.55)' : 'rgba(255,220,150,.5)'); return pole(-1, lift + 6, 2.2); }
-  quad(c, [...pt(0, .68, 12), ...pt(1, .68, 12), ...pt(1, 1, 12), ...pt(0, 1, 12)], paint('#F3EFF8', tn)); quad(c, [...pt(0, 1, -2), ...pt(1, 1, -2), ...pt(1, 1, 12), ...pt(0, 1, 12)], paint('#D3CCE0', tn)); quad(c, [...pt(0, .71, 12.4), ...pt(1, .71, 12.4), ...pt(1, .75, 12.4), ...pt(0, .75, 12.4)], paint('#FFD23C', tn)); pole(.92, lift, 2.6); roof(P); };
+  quad(c, [...pt(0, .68, 12), ...pt(1, .68, 12), ...pt(1, 1, 12), ...pt(0, 1, 12)], paint('#F3EFF8', tn)); quad(c, [...pt(0, 1, -2), ...pt(1, 1, -2), ...pt(1, 1, 12), ...pt(0, 1, 12)], paint('#D3CCE0', tn)); quad(c, [...pt(0, .71, 12.4), ...pt(1, .71, 12.4), ...pt(1, .75, 12.4), ...pt(0, .75, 12.4)], paint('#FFD23C', tn)); pole(.92, lift, 2.6); roof(P); if (K && z > .2) K.fx({ c, z, t, pt, i, n }); };
 
 // ---------- 不會動的房子 ----------
 const text = (s, x, y, size, c, raw) => { const g = pen(); g.font = `700 ${size}px GoRound, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = raw ? c : col(c); g.fillText(s, x, y); }, bar = (x, y, w, h, c, r = 3, raw) => { const g = pen(); g.fillStyle = raw ? c : col(c); g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -84,7 +96,20 @@ const SETS = {
   pylon: [620, 260, 310, 214, () => { for (const s of [-1, 1]) for (let i = 1; i < 9; i++) line([[0, -188 + i * 6], [s * i * 34, -10]], '#FFFFFF', 1.5); for (const s of [-1, 1]) line([[s * 17, 6], [s * 3, -196]], '#F4F1F8', 8); line([[-11, -70], [11, -70]], '#F4F1F8', 7); line([[-6, -140], [6, -140]], '#D9D5E4', 6); oval(0, -200, 5, 5, lit() ? '#FF6A5A' : '#F6A034', lit() ? 1 : 0); }],
   arch: [420, 210, 210, 180, () => { const g = pen(); for (const s of [-1, 1]) { oval(s * 150 + 8, 4, 26, 9, SHADE, 2); bar(s * 150 - 15, -104, 30, 108, '#8E5A3A', 6); bar(s * 150 - 19, -112, 38, 14, '#F6A034', 5); bar(s * 150 - 19, -6, 38, 12, '#6E4430', 4); } g.fillStyle = col('#F6E7CF'); g.strokeStyle = col('#8E5A3A'); g.lineWidth = 7; g.beginPath(); g.moveTo(-170, -112); g.quadraticCurveTo(0, -186, 170, -112); g.lineTo(170, -78); g.quadraticCurveTo(0, -146, -170, -78); g.closePath(); g.fill(); g.stroke(); }],
 };
-const place = (name, x, y, d = x + y, o = {}) => ({ x, y, d, wide: SETS[name][0] / 2, run: (c, at, z, t, tn, res) => { const [w, h, ox, oy, f] = SETS[name], s = sprite(`set-${name}`, w, h, ox, oy, min(res, 2), tn, f), [X, Y] = at(x, y); put(c, s, X, Y, z); o.on?.(c, X, Y, z, t, tn); return { hub: o.hub, c: s, x: X, y: Y, s: z }; } });
+Object.assign(SETS, TOWNSET, HOUSES);
+const PART = { terminal: 'air', tower: 'air', station: 'sta' }, dressed = name => { const n = RIDE[PART[name]] + name; return SETS[n] ? n : name; };   // 換了造型的機場、車站
+// 點了說哪一句（SAY 的哪一個），和會動的部分
+const HUBS = { gatee: 'city', gates: 'city', pierb: 'city', spire: 'core', nameb: 'gate', busst: 'gate', hut: 'gate', backg: 'back', stall0: 'back', stall1: 'back', stall2: 'back', stall3: 'back', sideE: 'side', sideS: 'side', sideN: 'side', signm: 'city' };
+const lantern = (c, X, Y, z, t, tn) => { if (tn !== 'day') glow(c, X, Y - 60 * z, 70 * z, '#FFB45A', .6); };
+const LIVE = { backg: lantern, stall0: lantern, stall1: lantern, stall2: lantern, stall3: lantern,
+  // 鐘塔：指針走真的時間，一圈水柱往中間噴
+  spire: (c, X, Y, z, t, tn) => {
+    if (z < .3) return; const d = new Date(), m = d.getMinutes() / 60, h = (d.getHours() % 12 + m) / 12; c.lineCap = 'round';
+    for (const [k, p] of [[.5, P(0, .42, 115)], [-.5, P(.42, 0, 115)]]) { c.save(); c.transform(z, k * z, 0, z, X + p[0] * z, Y + p[1] * z); c.strokeStyle = '#33304A'; for (const [q, l, w] of [[h, 7, 2.2], [m, 11, 1.5]]) { c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); c.lineTo(sin(q * PI * 2) * l, -cos(q * PI * 2) * l); c.stroke(); } c.restore(); }
+    c.strokeStyle = tn === 'day' ? 'rgba(255,255,255,.85)' : 'rgba(190,226,255,.8)'; c.lineWidth = 1.7 * z; for (let i = 0; i < 12; i++) { const q = i / 12 * PI * 2; if (cos(q) + sin(q) < -.7) continue; const top = 24 + 7 * sin(t * 2.4 + i * 1.3); c.beginPath(); for (let j = 0; j < 8; j++) { const k = j / 7, r = 1.02 - .34 * k, [a, b] = P(cos(q) * r, sin(q) * r, 9 + 4 * top * k * (1 - k) + 6 * k); c[j ? 'lineTo' : 'moveTo'](X + a * z, Y + b * z); } c.stroke(); }
+    if (tn !== 'day') { glow(c, X, Y - 190 * z, 90 * z, '#FFD36B', .5); glow(c, X, Y - 20 * z, 90 * z, '#8FD0FF', .3); }
+  } };
+const place = (name, x, y, d = x + y, o = {}) => ({ x, y, d, wide: SETS[name][0] / 2, run: (c, at, z, t, tn, res) => { const name1 = dressed(name), [w, h, ox, oy, f] = SETS[name1], s = sprite(`set-${name1}`, w, h, ox, oy, min(res, 2), tn, f), [X, Y] = at(x, y); put(c, s, X, Y, z); o.on?.(c, X, Y, z, t, tn); if (z > .14) ALIVE[name1]?.(c, X, Y, z, t, tn); return { hub: o.hub, c: s, x: X, y: Y, s: z }; } });
 // 弧形的字：園區和新城的大門
 const curved = s => (c, X, Y, z, t, tn) => { if (z < .25) return; c.save(); c.translate(X, Y); c.scale(z, z); c.font = '700 25px GoRound, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = paint('#7A3B9A', tn); const n = [...s]; n.forEach((ch, i) => { const k = (i + .5) / n.length * 2 - 1, x = k * n.length * 13.4, y = -130 + 35 * (x / 170) ** 2; c.save(); c.translate(x, y + 1); c.rotate(Math.atan(70 * x / 28900)); c.fillText(ch, 0, 0); c.restore(); }); c.restore(); };
 // ---------- 全部不會動的東西，排進地圖的清單 ----------
@@ -92,13 +117,15 @@ const INKS = { hsr: '#F2762E', metro: '#7A3B9A', rail: '#2F5FA8' };
 export function structures() {
   const out = [], gapOf = (l, p, q) => { const d = abs(p - q) % l.len; return l.closed ? min(d, l.len - d) : d; };
   for (const [k, half] of [['metro', 3.6], ['hsr', 6.6], ['rail', 5.4]]) {
-    const l = LINE[k], [H, w] = HIGH[k];
+    const l = LINE[k], [H, w] = HIGH[k], halt = i => STOP[k].some(s => gapOf(l, (l.cum[i] + l.cum[i + 1]) / 2, s) < half), row = l.cum.slice(1).map((_, i) => i).filter(halt);   // row：月台是哪幾段
     for (let i = 0; i < l.cum.length - 1; i++) {
-      const s0 = l.cum[i], s1 = l.cum[i + 1], mid = (s0 + s1) / 2, m = l.at(mid), a = l.at(s0), b = l.at(s1 - .001), stop = STOP[k].some(s => gapOf(l, mid, s) < half), one = b[0] - a[0] - (b[1] - a[1]) > 0 ? 1 : -1;   // one：哪一軌比較靠近我們，後畫
+      const s0 = l.cum[i], s1 = l.cum[i + 1]; if (k === 'metro' && s0 >= HOLE[0] - .01 && s1 <= HOLE[1] + .01) continue; const low = k === 'metro' ? [dip(s0), dip(s1)] : [0, 0], down = low[0] + low[1] > 0, mid = (s0 + s1) / 2, m = l.at(mid), a = l.at(s0), b = l.at(s1 - .001), stop = STOP[k].some(s => gapOf(l, mid, s) < half), one = b[0] - a[0] - (b[1] - a[1]) > 0 ? 1 : -1, near1 = b[0] - a[0] + b[1] - a[1] > 0 ? 1 : -1;   // one：哪一軌比較靠近我們，後畫；near1：同一軌往哪一頭是靠近我們
       out.push({ x: m[0], y: m[1], d: m[0] + m[1], wide: 90, run: (c, at, z, t, tn) => {
-        tick(t); const on = cars[k].filter(q => q.hi > s0 && q.lo < s1); if (k !== 'rail') deck(c, at, z, l, s0, s1, k, i, tn); if (stop) shed(c, at, z, k, a, b, tn, 0, i % 2);
+        tick(t); const on = cars[k].filter(q => q.hi > s0 && q.lo < s1).sort((p, q) => (p.lo - q.lo) * near1);   // 遠的車廂先畫，不然接縫的端面一下全露一下只剩一條線
+        if (down) { const [p, q] = [at(...a), at(...b)], X = q[0] - p[0], Y = q[1] - p[1], m = (low[1] - low[0]) * H * z / (X * X + Y * Y); c.save(); c.transform(1, m * X, 0, 1 + m * Y, 0, low[0] * H * z - m * (p[0] * X + (p[1] - H * z) * Y)); }   // 斜坡：整段照著歪一下，橋和車就一起往下
+        if (k !== 'rail') deck(c, at, z, l, s0, down ? s1 + .14 : s1, k, down ? 1 : i, tn); if (stop) shed(c, at, z, k, a, b, tn, 0, i % 2, [row.indexOf(i), row.length, t]);
         for (const side of [-one, one]) for (const q of on) if (q.side === side) slice(c, at, z, l, q, s0, s1, side * w * .5, H, tn);
-        if (!stop) return; shed(c, at, z, k, a, b, tn, 1, i % 2); const [X, Y] = at(...m); return { hub: k, box: [X - 40 * z, Y - (H + 70) * z, X + 40 * z, Y] };
+        if (down) c.restore(); if (!stop) return; shed(c, at, z, k, a, b, tn, 1, i % 2, [row.indexOf(i), row.length, t]); const [X, Y] = at(...m); return { hub: k, box: [X - 40 * z, Y - (H + 70) * z, X + 40 * z, Y] };
       } });
     }
     // 站名寫在屋簷上，跟著屋簷斜
@@ -112,19 +139,46 @@ export function structures() {
   // 高鐵兩頭的山：左上那座看得到隧道口，右下那座擋在車前面
   { const [[x0, y0], [x1, y1]] = HSR; out.push(place('portal', x0 + 1.6, y0, x0 + y0 - 9), place('hill', x1 - 1.6, y1 + .6, x1 + y1 + 9)); }
   for (const [c, r] of [[-29, -36], [-9, -43], [20, -45], [47, -47], [68, -22], [70, 18], [-47, 14], [-20, 43], [34, 45]]) add('hill', c, r);   // 外圍的山
-  add('pylon', 25, -.2); add('pylon', 51.6, -4.2); add('arch', 14.4, .2, { hub: 'isle', on: curved('台灣與離島模型園區') }); { const [x, y] = WAYS[0][1]; out.push(place('arch', x + 2.4, y + .5, undefined, { hub: 'city', on: curved('松果新城') })); }
+  add('pylon', 25, -.2); add('pylon', 51.6, -4.2); add('arch', 14.4, .2, { hub: 'isle', on: curved('台灣與離島模型園區') });
+  for (const [id, x, y] of TOWNLY) if (SETS[id]) out.push(place(id, x, y, undefined, { hub: HUBS[id], on: LIVE[id] }));
+  // 捷運鑽進地下的地方：水泥箱子蓋著草，朝我們這邊的看得到洞口
+  for (const [i, k] of [[0, 1], [1, -1]]) { const l = LINE.metro, a = l.at(HOLE[i]), b = l.at(HOLE[i] + k * 3.4), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; out.push({ x: m[0], y: m[1], d: m[0] + m[1], wide: 120, run: (c, at, z, t, tn) => { const o = slab(c, at, z, a, b, 1.1, 0, [[0, 36], [.1, 37], [.3, 38], [.6, 32], [.85, 16], [1, 0]], paint('#6FB56C', tn), paint('#A6D98E', tn), tn); quad(c, [o.X(0, 1), o.Y(0, 1, 36), o.X(.1, 1), o.Y(.1, 1, 37), o.X(.1, -1), o.Y(.1, -1, 37), o.X(0, -1), o.Y(0, -1, 36)], paint('#EDE9F3', tn)); o.wall(0, .1, 0, 36, paint('#D9D5E4', tn)); for (const [u, k, r] of [[.24, -.6, 7], [.3, .5, 9], [.46, -.1, 7], [.56, .62, 6], [.62, -.66, 8]]) for (const [dx, dy, f] of [[-.6, 0, '#4E9A5E'], [.6, 0, '#4E9A5E'], [0, -.5, '#6DB878']]) { c.fillStyle = paint(f, tn); c.beginPath(); c.arc(o.X(u, k) + dx * r * z, o.Y(u, k, u < .5 ? 38 : 33) + (dy * r - 4) * z, r * z, 0, 7); c.fill(); } if (o.dir < 0) { o.end(0, 36, paint('#EDE9F3', tn)); quad(c, [o.X(0, .7), o.Y(0, .7, 0), o.X(0, -.7), o.Y(0, -.7, 0), o.X(0, -.7), o.Y(0, -.7, 27), o.X(0, .7), o.Y(0, .7, 27)], '#1D1838'); } return { hub: 'metro', box: [o.X(.5, 0) - 50 * z, o.Y(.5, 0, 44), o.X(.5, 0) + 50 * z, o.Y(.5, 0, 0)] }; } }); }
   return out;
 }
 
 // ---------- 路上的車 ----------
 const CARS = [['#E2574C', 0], ['#FFD23C', 1], ['#4C86D9', 0], ['#FFFFFF', 0], ['#3BA776', 2], ['#9B6BD8', 0], ['#F6A034', 0], ['#33405F', 0], ['#7A3B9A', 2], ['#F5A9C1', 0]];   // 1 計程車、2 公車
-const drive = [...Array.from({ length: 40 }, (_, i) => ({ r: 0, dir: i % 2 ? 1 : -1, s: i / 40 * ROADS[0].len + rnd(i) * 3, k: i % CARS.length, v: 2.7 })), ...BAYS.map(([r, k]) => ({ r, dir: 1, s: 3.9, k, v: 0 })), ...WAYS.map((_, i) => ROADS[i + 1]).flatMap((r, j) => Array.from({ length: Math.ceil(r.len / 14) + 1 }, (_, i) => ({ r: j + 1, dir: i % 2 ? 1 : -1, s: rnd(i * 7 + j * 31) * r.len, k: (i * 3 + j) % CARS.length, v: 2.1 })))];
+// off：離路中間多遠。環狀公路的外線一直繞；內線留給進城的（LAPS），那些路線自己就算好靠右了
+const drive = [...Array.from({ length: 34 }, (_, i) => ({ r: 0, dir: i % 2 ? 1 : -1, s: i / 34 * ROADS[0].len + rnd(i) * 3, k: i % CARS.length, v: 2.7, off: .8 })), ...BAYS.map(([r, k]) => ({ r, dir: 1, s: 3.9, k, v: 0, off: .25 })),
+  ...[1, 2, 3, 4, 5].flatMap((r, j) => Array.from({ length: Math.ceil(ROADS[r + 1].len / 14) + 1 }, (_, i) => ({ r: r + 1, dir: i % 2 ? 1 : -1, s: rnd(i * 7 + j * 31) * ROADS[r + 1].len, k: (i * 3 + j) % CARS.length, v: 2.1, off: .25 }))),
+  ...LAPS.flatMap((r, j) => { const n = j > 3 ? 5 : 13, l = ROADS[r].len; return Array.from({ length: n }, (_, i) => ({ r, dir: 1, s: (i + rnd(i + j * 17) * .5) / n * l, k: (i * 7 + j * 3) % CARS.length, v: j > 3 ? 1.6 : 2.4, off: 0 })); })];
 function auto(c, at, z, l, o, t, tn) {
-  const R_ = ROADS[o.r], [body, kind] = CARS[o.k], bus = kind === 2, len = bus ? 1.3 : .74, s = o.now, a = R_.at(s - o.dir * len / 2), b = R_.at(s + o.dir * len / 2), u = b[0] - a[0], v = b[1] - a[1], d = hypot(u, v) || 1, off = o.r ? .25 : .32, X = v / d * -off, Y = u / d * off, p = [a[0] + X, a[1] + Y], q = [b[0] + X, b[1] + Y], fade = R_.closed ? 1 : min(1, s / 1.6, (R_.len - s) / 1.6); if (fade <= 0) return; c.globalAlpha = fade;
+  const R_ = ROADS[o.r], [body, kind] = CARS[o.k], bus = kind === 2, len = bus ? 1.3 : .74, s = o.now, a = R_.at(s - o.dir * len / 2), b = R_.at(s + o.dir * len / 2), u = b[0] - a[0], v = b[1] - a[1], d = hypot(u, v) || 1, { off } = o, X = v / d * -off, Y = u / d * off, p = [a[0] + X, a[1] + Y], q = [b[0] + X, b[1] + Y], fade = R_.closed ? 1 : min(1, s / 1.6, (R_.len - s) / 1.6); if (fade <= 0) return; c.globalAlpha = fade;
   const [sx, sy] = at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); c.fillStyle = 'rgba(28,24,60,.2)'; c.beginPath(); c.ellipse(sx + 2 * z, sy, (bus ? 42 : 25) * z, (bus ? 15 : 10) * z, 0, 0, 7); c.fill(); const col1 = paint(body, tn), glass = tn === 'day' ? paint('#3F5478', tn) : '#FFE3A0', lamps = (o, h) => { if (z < .3) return; const e = o.dir > 0 ? 1 : 0, f = e ? '#FFF1B8' : '#E2483A'; for (const k of [-.62, .62]) quad(c, [o.X(e, k - .2), o.Y(e, k - .2, h), o.X(e, k + .2), o.Y(e, k + .2, h), o.X(e, k + .2), o.Y(e, k + .2, h + 2.4), o.X(e, k - .2), o.Y(e, k - .2, h + 2.4)], f); };
   if (bus) { const o1 = slab(c, at, z, p, q, .2, 3, [[0, 20], [1, 20]], col1, paint('#FFFFFF', tn), tn); if (z > .3) { o1.wall(.06, .94, 10, 17, glass); o1.wall(0, 1, 3, 5.4, paint('#FFFFFF', tn)); } if (o1.dir > 0) { o1.end(1, 20, col1); o1.end(1, 18, 'rgba(43,51,80,.55)'); o1.end(1, 8, col1); } else { o1.end(0, 20, col1); o1.end(0, 18, 'rgba(43,51,80,.4)'); o1.end(0, 9, col1); } lamps(o1, 3.4); }
-  else { const o1 = slab(c, at, z, p, q, .17, 2.4, [[0, 6.4], [1, 5.6]], col1, col1, tn); o1.end(o1.dir > 0 ? 1 : 0, 6, col1); lamps(o1, 1.4); const r = slab(c, at, z, [p[0] + (q[0] - p[0]) * .16, p[1] + (q[1] - p[1]) * .16], [p[0] + (q[0] - p[0]) * .7, p[1] + (q[1] - p[1]) * .7], .145, 8.4, [[0, 1], [.22, 6.6], [.7, 6.8], [1, .6]], glass, paint(kind === 1 ? '#FFD23C' : body, tn), tn, 1); if (kind === 1 && z > .4) { c.fillStyle = '#FFF6C8'; c.fillRect(sx - 4 * z, sy - 19 * z, 8 * z, 3.4 * z); } }
+  else { const o1 = slab(c, at, z, p, q, .17, 2.4, [[0, 6.4], [1, 5.6]], col1, col1, tn); o1.end(o1.dir > 0 ? 1 : 0, 6, col1); lamps(o1, 1.4); const r = slab(c, at, z, [p[0] + (q[0] - p[0]) * .16, p[1] + (q[1] - p[1]) * .16], [p[0] + (q[0] - p[0]) * .7, p[1] + (q[1] - p[1]) * .7], .145, 8.4, [[0, 1], [.22, 6.6, 1], [.7, 6.8], [1, .6, 1]], glass, paint(kind === 1 ? '#FFD23C' : body, tn), tn); if (kind === 1 && z > .4) { c.fillStyle = '#FFF6C8'; c.fillRect(sx - 4 * z, sy - 19 * z, 8 * z, 3.4 * z); } }
   if (tn !== 'day' && z > .2) { const [hx, hy] = at(...q); glow(c, hx, hy - 5 * z, 15 * z, '#FFE9A8', .75); const [tx, ty] = at(...p); glow(c, tx, ty - 5 * z, 8 * z, '#FF4A4A', .7); } c.globalAlpha = 1;
+}
+
+// 典藏賞的車：側面是一塊跟著路斜的平面，尾巴的特效沿著剛剛開過的路畫
+function special(c, at, z, l, s, id, t, tn) {
+  const a = l.at(s - .3), b = l.at(s + .3), d = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / d, v = (b[1] - a[1]) / d, g = u - v > 0 ? 1 : -1, m = l.at(s), [X, Y] = at(...m), [X1, Y1] = at(m[0] + u, m[1] + v), [X2, Y2] = at(m[0] - v * g * .2, m[1] + u * g * .2), ex = (X1 - X) / 53.7, ey = (Y1 - Y) / 53.7;
+  c.fillStyle = 'rgba(28,24,60,.2)'; c.beginPath(); c.ellipse(X, Y, 36 * z, 13 * z, 0, 0, 7); c.fill();
+  CAR[id]({ c, z, t, tn, flip: ex < 0 ? -1 : 1, tail: k => at(...l.at(s - k)), side: (k, f) => { c.save(); c.transform(ex, ey, 0, z, X + (X2 - X) * k, Y + (Y2 - Y) * k); f(c); c.restore(); }, bill: (x, y, f) => { c.save(); c.translate(X + ex * x, Y + ey * x - y * z); c.scale(z, z); f(c); c.restore(); } });
+}
+// 商店和開獎用的小樣：車在一小段路上開、列車在橋上跑、車站和機場縮小放中間
+const LATE = new Set(['lca01', 'lca07', 'lca10', 'lca12', 'ltr01', 'ltr05', 'ltr06', 'ltr10', 'ltr11', 'ltr12', 'lst09', 'lst10', 'lst11']);   // 會發光的，晚上才好看
+export const rideTone = id => (LATE.has(id) ? 'night' : 'day');
+export function ridePic(id, x, w, h, t, tn = rideTone(id), { bare, go = 0, zoom = 1 } = {}) {   // 動畫用的：bare 只畫車或車站、不畫天空和路；go 往前開多遠；zoom 放大幾倍
+  const kind = rideOf(id), keep = [RIDE, clock], l = route([[-9, 0], [9, 0]]), of = (Z, cy) => (a, b) => [w / 2 + (a - b) * A * Z, cy + (a + b) * A / 2 * Z], lane = (at, half, f) => quad(x, [...at(-9, -half), ...at(9, -half), ...at(9, half), ...at(-9, half)], f); x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); const wide = max(w, min(h * 1.5, w * 1.9)) * zoom; if (!bare) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, tn === 'day' ? '#DDEFF9' : '#1E2150'); g.addColorStop(1, tn === 'day' ? '#C4E3B8' : '#33386E'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+  const scene = (at, Z, side, drop, far = 1.62) => { for (let i = -6; i < 7; i++) { const s = i * 1.7 - (t * 1.6) % 1.7, n = i - floor(t * 1.6 / 1.7), v = floor(rnd(n * 3 + side + 40) * 6), [X, Y] = at(s + rnd(n + 60) * .7, side * (far + rnd(n * 7 + 20) * .8)); if (rnd(n * 5 + side + 9) > .24) put(x, sprite(`tree-${v}`, 74, 88, 30, 76, 2, tn, () => tree(v)), X, Y + drop * Z, Z * .92); } };   // 路邊的樹，往後退
+  if (kind === 'car') { const Z = wide / (h > w ? 236 : 168), at = of(Z, h * (h > w ? .54 : .62)); if (!bare) { lane(at, .9, paint('#F5EEE1', tn)); lane(at, .76, paint('#A6A8BA', tn)); } if (!bare) for (let i = -8; i < 9; i++) { const o = i - (t * 1.6) % 1; quad(x, [...at(o, -.42), ...at(o + .45, -.42), ...at(o + .45, -.36), ...at(o, -.36)], paint('#F2EEF8', tn)); } if (!bare) scene(at, Z, -1, 0); special(x, at, Z, l, 9.1 + go, id, t, tn); if (!bare) scene(at, Z, 1, 0); }
+  else if (TRAIN[id] || kind === 'hst') {
+    const k = kind === 'hst' ? 'hsr' : kind, f = { metro: 'mrt', rail: 'steam', hsr: 'hsr' }[k], Z = wide / (kind === 'hst' ? 600 : 390), at = of(Z, h * (kind === 'hst' ? .68 : .6)), [H, half] = HIGH[k]; RIDE = { [kind]: id }; clock = t; const F = skin(k, f), step = F.l + F.gap, head = (kind === 'hst' ? 14 : h > w ? 10.2 : 11.2) + go, list = Array.from({ length: 6 }, (_, i) => ({ F, side: 1, lo: head - i * step - F.l, hi: head - i * step, front: i ? 0 : 1, back: i === 5 ? -1 : 0, i })), n = 14; if (k === 'rail') { lane(at, .6, paint('#CFC4B4', tn)); for (const q of [-.2, .2]) quad(x, [...at(-9, q - .03), ...at(9, q - .03), ...at(9, q + .03), ...at(-9, q + .03)], paint('#6F7486', tn)); }
+    const woods = (side, far) => !bare && kind !== 'hst' && scene(at, Z, side, k === 'rail' ? 0 : H, k === 'rail' ? 1.5 : far); woods(-1, 3.5);
+    for (let i = 0; i < n; i++) { const s0 = i * l.len / n, s1 = (i + 1) * l.len / n, a = l.at(s0), b = l.at(s1), hall = kind === 'hst' && i > 2 && i < 11; if (k !== 'rail') deck(x, at, Z, l, s0, s1, k, i, tn); if (hall) shed(x, at, Z, k, a, b, tn, 0, i % 2, [i - 3, 8, t]); for (const c of list) if (c.hi > s0 && c.lo < s1) slice(x, at, Z, l, c, s0, s1, 0, H, tn); if (hall) shed(x, at, Z, k, a, b, tn, 1, i % 2, [i - 3, 8, t]); } woods(1, 2);
+  } else { const n = Object.keys(PART).filter(p => SETS[id + p]), both = n.length > 1, Z = w * zoom / (both ? 1060 : 590); for (const p of n.reverse()) { const [W, H, ox, oy, f] = SETS[id + p], X = w / 2 + (p === 'tower' ? -455 : both ? 70 : 0) * Z, Y = h * (h > w ? .62 : both ? .8 : .86); put(x, sprite(`set-${id + p}`, W, H, ox, oy, 2, tn, f), X, Y, Z); ALIVE[id + p]?.(x, X, Y, Z, t, tn); } }
+  x.restore(); [RIDE, clock] = keep; if (clock < 0) cars = {};
 }
 
 // ---------- 飛機：滑行、起飛、繞整個鎮一圈、降落 ----------
@@ -148,15 +202,18 @@ function plane(c, at, z, p, q, H, [tail, belly], tn, t, scale = 1) {
 const FERRY = [[24.6, -12.8, 4.2, 1.9], [54, 4, 2.8, 4.4]].map(([c, r, w, h]) => route(Array.from({ length: 28 }, (_, i) => spot(c + cos(i / 28 * PI * 2) * w, r + sin(i / 28 * PI * 2) * h)), 1));
 function ferry(c, at, z, s, k, tn, t) { const l = FERRY[k], a = l.at(s - 1), b = l.at(s + 1), bob = sin(t * 1.6 + k) * 1.4; for (let i = 0; i < 4; i++) { const p = at(...l.at(s - 1.2 - i * .7)); c.fillStyle = `rgba(255,255,255,${.5 - i * .11})`; c.beginPath(); c.ellipse(p[0], p[1], (12 + i * 5) * z, (4 + i * 1.6) * z, 0, 0, 7); c.fill(); } const h = slab(c, at, z, a, b, .42, bob, [[0, 11], [.8, 10], [1, 14]], paint(k ? '#3F6FA8' : '#E2574C', tn), paint('#F6E7CF', tn), tn); h.wall(0, 1, 7, 10, paint('#FFFFFF', tn)); const m = (p, q) => [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * q]; const r = slab(c, at, z, m(.12, .12), m(.7, .7), .3, 11 + bob, [[0, 13], [1, 13]], paint('#FFFFFF', tn), paint('#E4E7EF', tn), tn); r.wall(.05, .95, 4, 9, tn === 'day' ? paint('#5F9AC4', tn) : '#FFE3A0'); slab(c, at, z, m(.24, .24), m(.38, .38), .14, 24 + bob, [[0, 11], [1, 11]], paint('#F6A034', tn), paint('#33304A', tn), tn); }
 
+// 校門口那座拱會蓋到路：車在拱底下的時候排前面一點
+const under = ([x, y]) => (y > 10 * U && y < 10 * U + 2 && abs(x - U - 1) < .6 ? 11 * U + 2.05 : x + y + .3);
 // 這一秒路上、海上、天上有什麼：[{x, y, d, wide, run}]
 export function traffic(t) {
-  const out = [];
-  for (const o of drive) { const l = ROADS[o.r], s = o.s + o.dir * o.v * t; o.now = l.closed ? ((s % l.len) + l.len) % l.len : ((s % l.len) + l.len) % l.len; const [x, y] = l.at(o.now); out.push({ x, y, d: x + y + .3, run: (c, at, z, tt, tn) => void auto(c, at, z, l, o, tt, tn) }); }
+  const out = [], own = RIDE.cars || [], ring = LAPS[4], many = own.length * (own.length < 5 ? 3 : own.length < 9 ? 2 : 1);   // 典藏賞的車在校園環線一直繞：車少就多跑幾台，一直都看得到
+  for (let i = 0; i < many; i++) { const l = ROADS[ring], s = (i / many * l.len + 1.6 * t) % l.len, m = l.at(s); out.push({ x: m[0], y: m[1], d: under(m), wide: 260, run: (c, at, z, tt, tn) => { special(c, at, z, l, s, own[i % own.length], tt, tn); const [X, Y] = at(...m); return { hub: 'ride', id: own[i % own.length], box: [X - 34 * z, Y - 40 * z, X + 34 * z, Y + 8 * z] }; } }); }
+  for (const o of drive) { if (many && o.r === ring) continue; const l = ROADS[o.r], s = o.s + o.dir * o.v * t; o.now = l.closed ? ((s % l.len) + l.len) % l.len : ((s % l.len) + l.len) % l.len; const m = l.at(o.now), [x, y] = m; out.push({ x, y, d: o.r === ring ? under(m) : x + y + .3, run: (c, at, z, tt, tn) => void auto(c, at, z, l, o, tt, tn) }); }
   for (const k of [0, 1]) { const s = t * .9 * (k ? -1 : 1), [x, y] = FERRY[k].at(s); out.push({ x, y, d: x + y, run: (c, at, z, tt, tn) => void ferry(c, at, z, s, k, tn, tt) }); }
   PLANES.forEach((liv, k) => { const T = t + k * DAY / 2, p = aloft(T), q = aloft(T + .25), up = p[2]; let dir = q; if (hypot(q[0] - p[0], q[1] - p[1]) < .05) dir = [p[0] + 1, p[1] - 1]; out.push({ x: p[0], y: p[1], d: up > 20 ? 1e5 + k : p[0] + p[1], wide: 260 + up, run: (c, at, z, tt, tn) => void plane(c, at, z, p, dir, up, liv, tn, tt, 1 + up / 900) }); });
   for (const [i, a] of [-9, -3, 3, 9].entries()) { const [x, y] = air(a, 5.4); out.push({ x, y, d: x + y, wide: 200, run: (c, at, z, tt, tn) => void plane(c, at, z, [x, y], [x - 1, y - 1], 0, [['#4C86D9'], ['#3BA776'], ['#E2574C'], ['#9B6BD8']][i], tn, tt, .86) }); }
   return out;
 }
 // 廣場上擺的東西：[代號（lamp 路燈、數字是樹、其他是商店裡的裝飾）, a, b]
-export const PLAZA = [['lamp', -12, -6.4], ['lamp', 2.4, -6.4], ['lamp', 12, -6.4], ['lamp', -12, 6.8], ['lamp', -1.6, 6.8], ['lamp', 12, 6.8], [0, -11.8, -3.6], [1, -11.8, -.4], [0, 11.8, 3], [1, 9.2, 6], [0, 6.4, 6.6], ['benchl', 3, -4.9], ['benchl', 11.4, -4.9], ['flowc', -8.6, -3.6], ['vendm', -5.6, -.6], ['phone', -9.6, -.6], ['swanb', 7.2, -2.9]].map(([id, a, b]) => [id, ...hub(a, b)]);
-export const SAY = { air: '松果國際機場：每一分多鐘就有一班飛機繞整個鎮一圈再回來。', rail: '松果車站：環島鐵路，區間車、自強號和一台冒煙的蒸汽火車輪流繞。', hsr: '高鐵松果站：從山裡鑽出來，停一下，再鑽進另一座山。', metro: '捷運環狀線：繞校園一圈，四個站。', isle: '台灣與離島模型園區：照真的形狀和位置擺，中間還空著的是中央山脈。', city: '松果新城：買到、抽到的大型建築都蓋在這裡。' };
+export const PLAZA = [...TOWNLY.filter(([id]) => !SETS[id]), ...[['lamp', -12, -6.4], ['lamp', 2.4, -6.4], ['lamp', 12, -6.4], ['lamp', -12, 6.8], ['lamp', -1.6, 6.8], ['lamp', 12, 6.8], [0, -11.8, -3.6], [1, -11.8, -.4], [0, 11.8, 3], [1, 9.2, 6], [0, 6.4, 6.6], ['benchl', 3, -4.9], ['benchl', 11.4, -4.9], ['flowc', -8.6, -3.6], ['vendm', -5.6, -.6], ['phone', -9.6, -.6], ['swanb', 7.2, -2.9]].map(([id, a, b]) => [id, ...hub(a, b)])];
+export const SAY = { air: '松果國際機場：每一分多鐘就有一班飛機繞整個鎮一圈再回來。', rail: '松果車站：環島鐵路，區間車、自強號和一台冒煙的蒸汽火車輪流繞。', hsr: '高鐵松果站：從山裡鑽出來，停一下，再鑽進另一座山。', metro: '捷運環狀線：繞校園一圈，四個站。', isle: '台灣與離島模型園區：照真的形狀和位置擺，中間還空著的是中央山脈。', city: '松果新城：大型建築和小房子都能蓋。跟校園一樣，長按就能拖過來。', core: '新城的圓環：鐘塔走的是現在的時間，車子會從四條大道繞過去。', gate: '中央大學正門：左邊是松果大道，往前開出去就是環狀公路。', back: '後門宵夜街：鹹酥雞、珍奶、滷味、蛋餅。練完再說。', side: '側門：東邊往模型園區，南邊往車站，北邊往機場。' };

@@ -1,6 +1,6 @@
 // 校園外面的地：潟湖和台灣、離島，機場的跑道，站前廣場，環狀公路、鐵路和幾條主要的路。都畫在 map.js 存著的那張地面上
 // x 是世界座標的畫筆（1 = 一塊地的寬），t 是 grounds.js 傳來的筆：run 線、rect 方塊、dot 圓、word 字、th 主題
-import { AIR, COAST, HSR, HUB, ISLES, LOOP, METRO, PITCH as U, RAIL, SEA, spot, WAYS } from './campus.js';
+import { AIR, BLVD, COAST, CORE, FRONT, HSR, HUB, ISLES, LOOP, METRO, PITCH as U, RAIL, SEA, spot, TUBE, WAYS } from './campus.js';
 
 const { sin, cos, PI, hypot, SQRT1_2: S } = Math, rnd = n => { const v = sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); };
 // 轉 45 度：在這裡面 x 是畫面往右、y 是畫面往下，跑道和標示才會是橫的。c、r 是哪裡
@@ -35,7 +35,23 @@ export function outskirts(x, { run, rect, dot, word, tint, th }) {
   const off = (P, d, closed = 1) => P.map((p, k) => { const a = P[closed ? (k + P.length - 1) % P.length : Math.max(0, k - 1)], b = P[closed ? (k + 1) % P.length : Math.min(P.length - 1, k + 1)], u = b[0] - a[0], v = b[1] - a[1], l = hypot(u, v) || 1; return [p[0] - v / l * d, p[1] + u / l * d]; });
   run(x, th.night ? '#5A5570' : '#CFC4B4', 1.96, RAIL, { close: 1 }); for (const t of [-.47, .47]) { run(x, '#8A6A54', .7, off(RAIL, t), { close: 1, dash: [.12, .3] }); for (const d of [-.2, .2]) run(x, '#6F7486', .08, off(RAIL, t + d), { close: 1 }); }
   // 高架底下的影子
-  x.globalAlpha = .13; run(x, '#20184A', .8, off(METRO, -.5), { close: 1 }); run(x, '#20184A', .9, [[HSR[0][0] + .5, HSR[0][1] - .4], [HSR[1][0] + .5, HSR[1][1] - .4]]); x.globalAlpha = 1;
+  x.globalAlpha = .13; run(x, '#20184A', .8, off([...METRO.slice(TUBE[1] + 2), ...METRO.slice(0, TUBE[0] - 1)], -.5, 0)); run(x, '#20184A', .9, [[HSR[0][0] + .5, HSR[0][1] - .4], [HSR[1][0] + .5, HSR[1][1] - .4]]); x.globalAlpha = 1;
   // 馬路：先鋪完全部的路緣，再鋪路面，接起來才沒有縫。過海的那兩段是橋
-  for (const w of WAYS) run(x, th.kerb, 1.18, w); run(x, th.kerb, 1.5, LOOP, { close: 1 }); for (const w of WAYS) run(x, th.road, .98, w); run(x, th.road, 1.28, LOOP, { close: 1 }); for (const w of WAYS) run(x, th.dash, .06, w, { dash: [.34, .3] }); run(x, th.dash, .07, LOOP, { close: 1, dash: [.44, .38] });
+  const pale = th.night ? th.lot : '#E9E2EE', C = [CORE[0] * U + 1, CORE[1] * U + 1], F = [FRONT[0] * U + 1, FRONT[1] * U + 1];
+  // 圓環和正門外面的廣場先墊底
+  rect(x, th.kerb, C[0] - 3.72, C[1] - 3.72, 7.44, 7.44, 1.5); rect(x, th.lawn, C[0] - 3.56, C[1] - 3.56, 7.12, 7.12, 1.4); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { dot(x, pale, C[0] + a * 2.86, C[1] + b * 2.86, .62); for (let i = 0; i < 11; i++) { const q = i / 11 * PI * 2; dot(x, ['#F2607D', '#FFC94A', '#FFFFFF', '#9B6BD8'][i % 4], C[0] + a * 2.86 + cos(q) * .5, C[1] + b * 2.86 + sin(q) * .5, .09); } }
+  rect(x, th.kerb, F[0] - 4.06, F[1] - 1.62, 8.12, 5.4, .7); rect(x, pale, F[0] - 3.92, F[1] - 1.48, 7.84, 5.12, .6); for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) rect(x, th.night ? th.lawn : '#DCD2E6', F[0] - 3.9 + i * .65, F[1] - 1.46 + j * .635, .65, .635, 0);
+  for (const w of WAYS) run(x, th.kerb, 1.18, w); for (const w of BLVD) { run(x, th.kerb, 2.62, w); run(x, pale, 2.5, w); } run(x, th.kerb, 2.3, LOOP, { close: 1 }); for (const w of WAYS) run(x, th.road, .98, w); for (const w of BLVD) run(x, th.road, 1.94, w); run(x, th.road, 2.08, LOOP, { close: 1 });
+  for (const w of WAYS) run(x, th.dash, .06, w, { dash: [.34, .3] }); run(x, '#FFD23C', .06, LOOP, { close: 1 }); for (const d of [-.54, .54]) run(x, th.dash, .06, off(LOOP, d), { close: 1, dash: [.44, .38] });
+  for (const w of BLVD) { run(x, th.kerb, .34, w); run(x, th.lawn, .24, w); for (const d of [-.58, .58]) run(x, th.dash, .05, off(w, d, 0), { dash: [.34, .3] }); }
+  // 圓環：一圈路，中間是廣場；斑馬線在四個路口
+  dot(x, th.kerb, ...C, 3.52); dot(x, th.road, ...C, 3.4); x.strokeStyle = tint(th.dash); x.lineWidth = .06; x.setLineDash([.4, .34]); x.beginPath(); x.arc(...C, 2.78, 0, 7); x.stroke(); x.setLineDash([]); dot(x, th.kerb, ...C, 2.2); dot(x, pale, ...C, 2.08); dot(x, th.lawn, ...C, 1.78); dot(x, pale, ...C, 1.28);
+  for (let i = 0; i < 30; i++) { const q = i / 30 * PI * 2; dot(x, ['#F6B62A', '#C9702E', '#FFF3D0'][i % 3], C[0] + cos(q) * 1.54, C[1] + sin(q) * 1.54, .1); }
+  const zebra = (a, b, across) => { for (let i = -3; i < 4; i++) rect(x, '#FFFFFF', a + (across ? i * .28 - .08 : -.34), b + (across ? -.34 : i * .28 - .08), across ? .16 : .68, across ? .68 : .16, 0); }; for (const s of [-1, 1]) { zebra(C[0] + s * 4.1, C[1], 0); zebra(C[0], C[1] + s * 4.1, 1); }
+  // 正門廣場：路從大門一直開到環狀公路
+  rect(x, th.kerb, F[0] - 4, F[1] - 1.12, 3.6, 2.24, 0); rect(x, th.road, F[0] - .54, F[1] - 1.7, 1.08, 5.6, 0); rect(x, th.road, F[0] - 4.1, F[1] - .97, 3.7, 1.94, 0); run(x, th.dash, .06, [[F[0], F[1] + 1.4], [F[0], F[1] + 3.8]], { dash: [.3, .24] }); run(x, th.lawn, .24, [[F[0] - 4, F[1]], [F[0] - 1.6, F[1]]]); zebra(F[0], F[1] + 2.1, 1); zebra(F[0] - 2.4, F[1], 0);
+  // 正門右邊的花圃：一朵一朵排成圓
+  const G = [F[0] + 2.3, F[1] + 1.75]; dot(x, th.kerb, ...G, 1.32); dot(x, th.lawn, ...G, 1.2); for (const [n, r, c] of [[26, 1.02, ['#7A3B9A', '#B58AD0']], [18, .72, ['#F6A034', '#FFD36B']], [10, .42, ['#FFFFFF', '#FFE3EC']]]) for (let i = 0; i < n; i++) { const q = i / n * PI * 2; dot(x, c[i % 2], G[0] + cos(q) * r, G[1] + sin(q) * r, .11); }
 }
+// 校門口那一段：要蓋在草地上面，所以等一格一格的地畫完才畫
+export function gateway(x, { run, rect, th }) { const a = FRONT[0] * U + 1, b = (FRONT[1] - 1) * U; rect(x, th.kerb, a - .62, b - .72, 1.24, 2.9, 0); rect(x, th.road, a - .54, b - .72, 1.08, 2.9, 0); run(x, th.dash, .06, [[a, b - .7], [a, b + 2.1]], { dash: [.3, .24] }); }

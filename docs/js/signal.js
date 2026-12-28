@@ -113,7 +113,7 @@ export function Tune({ r, it, g, more, again, note, onClose }) {
       : html`<${Got} id=${top} g=${g} lv=${it.lv} top=${NAMES[k]} note=${note(it)} close=${() => ref.current.close()} again=${again && [more, () => { ref.current.close(); setTimeout(again, 60); }]} />`}</div></dialog>`;
 }
 // 十張一起：一面牆的小螢幕，每一台都是雜訊
-export const Snow = ({ k, i }) => html`<${Art} cls="snow" w=${96} h=${72} live every=${90} draw=${(x, w, h, t) => { x.fillStyle = '#1A2638'; x.fillRect(0, 0, w, h); snowy(x, w, h, t + i * 3, 90, .85); x.fillStyle = rgba(inkOf(k, t + i), .16 + (k === 'C' ? 0 : .16 + .12 * sin(t * 4 + i))); x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(0, fr(t * .5 + i * .17) * h, w, 5); }} />`;
+export const Snow = ({ k, i }) => html`<${Art} cls="hiss" w=${96} h=${72} live every=${90} draw=${(x, w, h, t) => { x.fillStyle = '#1A2638'; x.fillRect(0, 0, w, h); snowy(x, w, h, t + i * 3, 90, .85); x.fillStyle = rgba(inkOf(k, t + i), .16 + (k === 'C' ? 0 : .16 + .12 * sin(t * 4 + i))); x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(0, fr(t * .5 + i * .17) * h, w, 5); }} />`;
 
 // ---------- 整頁的零件 ----------
 // 十二輪是一條收音機的刻度，指針停在現在這一輪
@@ -148,4 +148,4 @@ export function Charter({ rw, name, sample }) {
 }
 // 上面那張圖：使用者畫的校園素描，帽子拋上去變成小行星；下面的話一句一句換
 export const SignalCap = () => { const [i, set] = useState(0); useEffect(() => { if (calm()) return; const h = setInterval(() => set(i => (i + 1) % VOWS.length), 7000); return () => clearInterval(h); }, []);
-  return html`<div class="vows"><${Art} w=${460} h=${250} live every=${33} label="成為小行星：中大校園的鉛筆畫，拋出去的帽子變成一顆一顆的小行星" draw=${(x, w, h, t) => { backdrop('borbi')(x, w, h, t + 5); x.fillStyle = down(x, h * .45, h, 'rgba(8,10,44,0)', 'rgba(8,10,44,.72)', 'rgba(8,10,44,.92)'); x.fillRect(0, h * .45, w, h * .55); }} /><p class="hand" key=${i}>${VOWS[i]}</p></div>`; };
+  return html`<div class="vow9"><${Art} w=${460} h=${250} live every=${33} label="成為小行星：中大校園的鉛筆畫，拋出去的帽子變成一顆一顆的小行星" draw=${(x, w, h, t) => { backdrop('borbi')(x, w, h, t + 5, 1); x.fillStyle = down(x, h * .45, h, 'rgba(8,10,44,0)', 'rgba(8,10,44,.72)', 'rgba(8,10,44,.92)'); x.fillRect(0, h * .45, w, h * .55); }} /><p class="hand" key=${i}>${VOWS[i]}</p></div>`; };

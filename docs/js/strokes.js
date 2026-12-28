@@ -1,5 +1,6 @@
 // 專屬姿勢共用的筆：排影格的 seq，和畫在人前面、後面的平面特效。單位跟身體一樣，腳底是 (0, 0)、往上是負的
 import { LOOP } from './cast.js';
+import { pic, spot } from './figure.js';
 
 const { sin, cos, PI, min, max, abs, floor, hypot, atan2 } = Math;
 export const TAU = PI * 2, LONG = 3, lim = v => min(1, max(0, v)), seg = (p, a, b) => lim((p - a) / (b - a)), ease = k => k * k * (3 - 2 * k), out = k => 1 - (1 - lim(k)) ** 3, bump = k => (k <= 0 || k >= 1 ? 0 : sin(k * PI)), mixv = (a, b, k) => a.map((v, i) => v + ((b[i] ?? 0) - v) * k), rnd = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); }, fr = v => v - floor(v), rgba = (h, a) => `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))},${a})`;
@@ -44,3 +45,12 @@ export function darkbolt(c, x0, y0, x1, y1, w, col, s, a = 1, twig = 2) {
   run(w * 5, rgba(col, .16)); run(w * 2.9, rgba(col, .5)); run(w * 1.75, '#FFFFFF'); run(w, '#0B0610');
   c.restore(); for (let j = 0; j < twig; j++) { const i = 2 + floor(rnd(s + j * 11) * (n - 4)), [a0, b0] = pts[i], q = atan2(dy, dx) + (rnd(s + j * 5) < .5 ? -1 : 1) * (.5 + rnd(s + j) * .5), l = L * (.16 + rnd(s + j * 3) * .2); darkbolt(c, a0, b0, a0 + cos(q) * l, b0 + sin(q) * l, w * .45, col, s + 40 + j * 9, a, 0); }
 }
+// ---------- 專屬姿勢檔（stellar、catwalk、lineup）共用 ----------
+// 一個姿勢：代號、名稱、誰能做（人的代號、me、pet，lead 是六位同學）、怎麼動、背後和前面的光（多給一個 q：這一圈演到哪）、立體的道具
+export const act = (id, name, who, move, { back, front, add } = {}, long = LONG, limit = 'radio') => { const q = t => fr(t / (LOOP * long)); return [id, name, who, 0, p => ({ ...move(p), ...(add && { add: f => add(f, p) }), ...(back && { back: (c, t) => back(c, t, q(t)) }), ...(front && { front: (c, t) => front(c, t, q(t)) }) }), limit, long]; };
+export const many = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * TAU)).flat(), both = f => [-1, 1].flatMap(f), hand = (f, k) => { const a = f.A.arms.find(q => q.k === k); return spot(f.A.root, a.F); }, mid = f => mixv(hand(f, 1), hand(f, -1), .5), headOf = f => f.orb[0], STAND = { RF: [.08, 0, .1], LF: [-.08, 0, -.08] };
+export const tag = (key, t, bg, fg, w = 200, h = 80, z = 44) => pic(`st-${key}`, w, h, x => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.font = `700 ${z}px GoRound, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, w / 2, h / 2 + 2, w - 10); });
+export const night = (c, a = .6, y = -2.9, r = 4.4, col = '#1B2466') => { const g = c.createRadialGradient(0, y, .2, 0, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(.62, rgba(col, a * .7)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(-r, y - r, r * 2, r * 2); };
+export const stars = (c, t, n = 34, r = 3.6, y = -3, a = 1) => { for (let i = 0; i < n; i++) { const q = rnd(i) * TAU, d = rnd(i + 40) ** .6 * r, k = .35 + .65 * abs(sin(t * (.8 + rnd(i + 9)) + i)); spark(c, cos(q) * d, y + sin(q) * d, (.04 + rnd(i + 3) * .1) * k, i % 3 ? '#FFFFFF' : '#BFD6FF', k * a); } };
+export const dashes = (c, pts, w, s, a, gap = .16) => { c.save(); c.globalAlpha *= a; c.setLineDash([gap, gap * .9]); line(c, pts, w, s); c.setLineDash([]); c.restore(); };
+export const motes = (c, t, n, cols, a) => swarm(n, t, (x, y, k, i) => { const r = .022 + .035 * rnd(i + 21); disc(c, x, y, r * 2.6, r * 2.6, rgba(cols[i % cols.length], .16 * k * a)); disc(c, x, y, r, r, rgba(cols[i % cols.length], .85 * k * a)); }, { rise: .1, wide: 6 });

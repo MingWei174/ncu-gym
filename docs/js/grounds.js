@@ -2,7 +2,7 @@
 // x 是已經轉成世界座標的畫筆：1 = 一塊地的寬，圓形畫出來會自己變成躺平的
 import { plaza } from './dome.js';
 import { AREAS, CAMPUS, inside, PITCH as U, ROAD as W } from './campus.js';
-import { outskirts } from './isle.js';
+import { gateway, outskirts } from './isle.js';
 import { petal } from './flora.js';
 import { gem } from './facet.js';
 import { BLOOMS } from './moons.js';
@@ -75,6 +75,7 @@ export function areas(x) {
   const y = 2 * U - W, from = Math.min(...CAMPUS.filter(c => c[1] === 1).map(c => c[0])) * U - W, to = (Math.max(...CAMPUS.filter(c => c[1] === 1).map(c => c[0])) + 1) * U; rect(x, th.lawn, from, y, to - from, W, .06); rect(x, '#EFE3CF', from, y + .03, to - from, .16, .04);
   const wave = (d, k) => Array.from({ length: 80 }, (_, q) => { const X = from + (to - from) * q / 79; return [X, y + .39 + d + Math.sin(X * 1.9) * .035 * k]; }); run(x, '#C9C2B4', .36, wave(0, 1)); run(x, th.water[0], .29, wave(0, 1)); run(x, th.water[1], .1, wave(-.05, 1.4)); for (let X = from + .15, q = 0; X < to; X += .17, q++) dot(x, ['#F6A034', '#FFD54A', '#F2762E'][q % 3], X, y + .2 + (q % 2) * .03, .036);
   for (const [i, j] of CAMPUS) { if (j !== 1 || !inside(i - 1, 1) || AREAS.some(([, a, b, m, n]) => i > a && i < a + m && b <= 1 && b + n > 1)) continue; const X = i * U - W; rect(x, th.kerb, X, y - .02, W, W + .04, .03); rect(x, th.road, X + .07, y - .02, W - .14, W + .04, 0); for (const s of [.03, W - .03]) run(x, '#FFFFFF', .05, [[X + s - .07, y - .09], [X + s - .07, y + W - .09]]); }
+  gateway(x, { run, rect, th });
 }
 // 天氣：主題飄的東西，跟著鏡頭有遠有近。w、h 是畫面大小，cx、cy 是鏡頭移動了多少像素
 const rand = n => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); }, mod = (a, b) => ((a % b) + b) % b;
@@ -102,8 +103,11 @@ const FALL = {   // [幾個, 往右、往下每秒幾像素, 怎麼畫(x, 大小
   florid: [44, 24, 32, (x, s, i, t, th) => { x.scale(1, .45 + .55 * Math.abs(Math.cos(t * 1.3 + i))); petal(x, BLOOMS[th.m].f, 0, 0, 5.6 * s, t * .9 + i, .95); }],
   mist: [7, 12, 0, (x, s, i) => { x.scale(2.4 + rand(i), .5); const g = x.createRadialGradient(0, 0, 4, 0, 0, 90 * s); g.addColorStop(0, 'rgba(250,248,240,.5)'); g.addColorStop(1, 'rgba(250,248,240,0)'); x.fillStyle = g; x.fillRect(-90 * s, -90 * s, 180 * s, 180 * s); }],
 };
+// 整片的鉛筆斜線：畫一塊 256 見方、邊邊接得起來的，之後一直重複
+const SCRATCH = {}; const scratch = (x, kind) => SCRATCH[kind] ||= (() => { const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = c.getContext('2d'), k = kind === 'chalk'; g.lineCap = 'round'; for (let i = 0; i < 210; i++) { const X = rand(i) * 256, Y = rand(i + 300) * 256, l = 16 + rand(i + 40) * 44, a = i % 9 ? -.78 : .7; g.strokeStyle = k ? `rgba(226,218,255,${.05 + .1 * rand(i + 7)})` : `rgba(74,62,88,${.04 + .09 * rand(i + 7)})`; g.lineWidth = .7 + rand(i + 5) * 1.1; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { g.beginPath(); g.moveTo(X + ox, Y + oy); g.lineTo(X + ox + Math.cos(a) * l, Y + oy + Math.sin(a) * l); g.stroke(); } } return x.createPattern(c, 'repeat'); })();
 export function sky(x, w, h, t, cx, cy, th = theme()) {
   if (th.wash) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, th.wash[0]); g.addColorStop(1, th.wash[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+  if (th.hatch) { x.fillStyle = scratch(x, th.hatch); x.fillRect(0, 0, w, h); }
   const f = FALL[th.fall]; if (!f) return; const [n, vx, vy, draw] = f, W2 = w + 80, H2 = h + 80;
   for (let i = 0; i < n; i++) { const near = .55 + rand(i + 7) * .75; x.save(); x.translate(mod(rand(i) * W2 + (t * vx - cx * .6) * near, W2) - 40, mod(rand(i + 50) * H2 + (t * vy - cy * .6) * near, H2) - 40); draw(x, near, i, t, th); x.restore(); }
 }

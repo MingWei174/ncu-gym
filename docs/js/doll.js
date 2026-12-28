@@ -28,19 +28,17 @@ export function reach(d, turn = -12, t) {   // t：只問那一刻，不給就�
 const room = d => { const r = reach(d), up = Math.max(0, r.top - 5.7), down = Math.max(0, -.34 - r.low); return { look: FULL.look + (up - down) / 2, size: FULL.size + up + down, up }; };
 // 飄的東西（花瓣、愛心、音符）從人的臉前面經過的時候，往旁邊推開，不擋到眼睛嘴巴。只有人會用到，夥伴的臉小
 const dodge = (parts, { m, r }, turn) => { if (!parts.some(q => q.air)) return parts; const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180), R = r * 1.22; return parts.map(q => { if (!q.air) return q; const x = q.m[12] - m[12], z = q.m[14] - m[14], X = x * c + z * s, Z = z * c - x * s, Y = q.m[13] - m[13] + r * .1, near = Math.min(1, Math.max(0, (Z + .2) * 2.5)), d = Math.hypot(X, Y) || .01, k = ((d ** 6 + R ** 6) ** (1 / 6) / d - 1) * near; if (k < .004) return q; const n = [...q.m], a = (X || .01) * k; n[12] += a * c; n[14] += a * s; n[13] += Y * k; return { ...q, m: n }; }); };
-let soft = 1, slow = 0;   // 沒有顯示卡的電腦畫不動：連續幾張都超過 60 毫秒，就畫小一半再放大
 // d：{ who: 'me' 或 'pet', g: 肌肉量, wear: 穿搭（狗是哪一隻、什麼姿勢也在裡面）, pose: 指定別的姿勢 }。x、y 是腳底中間，h 是整張圖多高（身體大約佔七成）；face 只畫頭，這時 x、y 是圖的正中間
 export function drawDoll(ctx, d, x, y, h, o = {}) {
-  const v = o.face ? (o.face > 1 ? TALL : FACE) : room(o.pose ? { ...d, pose: o.pose } : d), w = h * (o.face ? 1 : WIDE), one = h / (o.face ? v.size : FULL.size), k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) * soft, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(one * v.size * k));
+  const v = o.face ? (o.face > 1 ? TALL : FACE) : room(o.pose ? { ...d, pose: o.pose } : d), w = h * (o.face ? 1 : WIDE), one = h / (o.face ? v.size : FULL.size), k = Math.hypot(ctx.getTransform().a, ctx.getTransform().b), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(one * v.size * k));
   if (!ready()) {   // 這台沒有 WebGL：松鼠改用平面的，狗就不出現
     if (d.who !== 'me') return; const s = o.face ? h / 40 : h * .72 / 72; ctx.save(); ctx.translate(x - 36 * s, y - (o.face ? 19 : 71) * s); ctx.scale(s, s); drawHero(ctx, 0, 0, d.g || NONE, o.t || 0); return ctx.restore();
   }
-  const from = performance.now(), m = model({ ...d, g: d.g || NONE }, { ...o, turn: o.head, pose: o.pose || d.pose }), side = o.face ? 0 : m.side; if (o.stone) m.parts = m.parts.map(q => ({ ...q, c: mix(q.c, o.stone, .82), wrap: undefined, pic: undefined, gloss: 1.1, glow: 0 }));   // stone：變成一座雕像
+  const m = model({ ...d, g: d.g || NONE }, { ...o, turn: o.head, pose: o.pose || d.pose }), side = o.face ? 0 : m.side; if (o.stone) m.parts = m.parts.map(q => ({ ...q, c: mix(q.c, o.stone, .82), wrap: undefined, pic: undefined, gloss: 1.1, glow: 0 }));   // stone：變成一座雕像
   if (d.who === 'pet' && DOGS[breed(d.wear)]?.human) m.parts = dodge(m.parts, m.orb[0], o.turn || 0);
   if (m.back && !o.face && !o.stone && !o.plain) { ctx.save(); ctx.translate(x, y); ctx.scale(one, one); m.back(ctx, o.t || 0); ctx.restore(); }
   ctx.drawImage(render(m.parts, W, H, { orb: m.orb, turn: o.turn || 0, tip: o.tip ?? 5, side, toon: o.toon ?? (d.who === 'pet' && DOGS[breed(d.wear)]?.toon ? Math.min(.05, Math.max(.012, 1.7 * v.size / H)) : 0), look: v.look, size: v.size }), 0, 0, W, H, x - w / 2 + side * one, y - (o.face ? h / 2 : (v.look + v.size / 2) * one), w, v.size * one);
   if (m.front && !o.face && !o.stone && !o.plain) { ctx.save(); ctx.translate(x, y); ctx.scale(one, one); m.front(ctx, o.t || 0); ctx.restore(); }
-  slow = performance.now() - from > 60 ? slow + 1 : 0; if (slow > 3) soft = .5;
 }
 // 快照：一圈 24 格，轉到哪格才做哪格，之後只貼圖
 const sig = d => `${d.who}-${d.pose || ''}-${d.g ? Object.values(d.g).map(n => Math.round(n * 40)).join('.') : ''}-${Object.values(outfit(d.who, d.wear)).join('_')}`;

@@ -74,7 +74,7 @@ test('第五批成就和稱號：代號不重複、級數跟鑽石一樣多，�
 test('地標：每個都有成就、畫法、不重複的街廓', async () => {
   const { DRAW } = await import('../docs/js/marks.js'), ids = Object.keys(R.MARKS), feats = R.rewards(st(), NOW).feats.map(f => f.id);
   for (const id of ids) { assert.ok(DRAW[id], `${id} 沒有畫`); assert.ok(feats.includes(id), `${id} 沒有成就`); }
-  const at = Object.values(R.sites(st())); assert.equal(new Set(at.map(String)).size, ids.length); assert.ok(at.every(p => K.canSit(...p)));
+  const at = Object.entries(R.sites(st())); assert.equal(new Set(at.map(([, p]) => String(p))).size, ids.length); assert.ok(at.every(([id, p]) => K.canSit(...p, id)));
   // 中大的在校園裡，其他縣市的在校園外面
   for (const id of ids) assert.equal(K.inside(...R.sites(st())[id]), /中央大學|玉山國家公園/.test(R.MARKS[id][1]), id);
   // 每一區的地標都在園區裡差不多的方位，而且每一區都還有空位可以加新的
@@ -113,6 +113,15 @@ test('第七批成就：炸物、同一份課表、遮名字、十乘十，各�
   assert.deepEqual([10, 9].map(n => f(st({ sessions: [ses(day(1), Array(n).fill({ ex: 'bench', kg: 40, reps: 10 }))] })).tens), [1, 0]);
 });
 
+test('第九批成就：五乘五、金字塔、練二休一、一週四天、走幾公里、幾點開始練，各數各的', () => {
+  const f = s => R.tally(s, NOW), at = (d, t, sets, min = 60) => ({ ...ses(d, sets), start: +new Date(`${d}T${t}`), end: +new Date(`${d}T${t}`) + min * 6e4 }), x = (ex, kgs, reps = 8) => kgs.map(kg => ({ ex, kg, reps }));
+  const a = f(st({ sessions: [at('2026-12-07', '18:05', [...x('bench', [40, 50, 60, 50, 40]), ...x('squat', [80, 80, 80, 80, 80], 5)]), at('2026-12-08', '18:05', x('bench', [40, 50, 60, 60, 60])), at('2026-12-10', '18:05', x('bench', [40, 50, 45, 60, 40])), at('2026-12-12', '18:05', x('bench', [40, 40, 40, 40]))] }));
+  assert.deepEqual([a.pyram, a.fives, a.four, a.rested], [1, 1, 1, 1], '最重的在最後、中間走回頭路都不算金字塔');
+  const b = f(st({ sessions: [at('2026-12-14', '16:04', x('bench', [40, 40, 40, 40, 40, 40]), 18), at('2026-12-14', '19:00', [{ ex: 'tread', kg: 0, reps: 30 }])] })); assert.deepEqual([b.nf404, b.sharp, b.twice, b.quick, b.half], [1, 1, 1, 1, 1]);
+  const c = f(st({ steps: { '2026-12-01': 1e4, '2026-12-02': 1e4 }, move: { '2026-12-02': { km: 5 }, '2026-12-03': { km: 3 } }, know: { ecc: 1, new: 1 }, diary: { '2026-12-01': { mood: 3, text: '字'.repeat(50) }, '2026-12-02': { mood: 3, text: '短' } }, food: { '2026-12-22': { items: [{ name: '芝麻湯圓', k: 300, p: 5 }] } }, own: { gasla: 1, popsi: 1, wheel: 1 } }));
+  assert.deepEqual([c.km, c.knew, c.essay, c.tang, c.street, c.lands, c.decos], [15, 2, 1, 1, 2, 1, 2], '有填距離就用填的，沒有才用步數估');
+});
+
 test('從中大的梗變來的成就：連續、重複、隔很久、請假卡，各數各的', () => {
   const n = (s, id) => feat(s, id).n, DAY0 = 864e5, one = (d, id = 'bench', kg = 60, k = 3) => ses(C.ymd(d), times(k, () => ({ ex: id, kg, reps: 8 })), { end: null });
   // 連續寫日記：中間斷掉就重算；心情差的日子有練才算
@@ -131,9 +140,9 @@ test('從中大的梗變來的成就：連續、重複、隔很久、請假卡�
 });
 
 test('區域收集和鷹架：全部解鎖才給，進度過半的最多三座', () => {
-  const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域'); assert.equal(all.length, 170); assert.deepEqual(Object.keys(R.REGIONS).map(r => R.inRegion(r).length), [27, 46, 34, 33, 16, 14]);
+  const all = Object.keys(R.REGIONS).flatMap(R.inRegion); assert.deepEqual([...all].sort(), Object.keys(R.MARKS).sort(), '每個地標剛好在一個區域'); assert.equal(all.length, 210); assert.deepEqual(Object.keys(R.REGIONS).map(r => R.inRegion(r).length), [27, 59, 42, 43, 21, 18]);
   const s = st({ sessions: times(20, i => ses(day(i * 3), times(6, k => set(k % 2 ? 'dbcurl' : 'ohp')), { end: null })) }), r = R.rewards(s, NOW), east = feat(s, 'set-東部');
-  assert.deepEqual(east.goals, [6, 10, 12, 15, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
+  assert.deepEqual(east.goals, [6, 10, 12, 15, 16, R.inRegion('東部').length], '以前每一批收集完的數量也各給一次'); assert.equal(east.n, 2); assert.equal(east.lv, 0); assert.ok(r.soon.length > 0 && r.soon.length <= 3); assert.ok(r.soon.every(([id, k]) => R.MARKS[id] && !r.marks.includes(id) && k >= .5 && k < 1));
   s.sessions.push(...times(20, i => ses(day(i * 3), times(6, () => set('ohp')), { end: null }))); assert.equal(feat(s, 'balloon').lv, 1); assert.equal(feat(s, 'set-東部').n, 3);
   assert.ok(!R.rewards(st(), NOW).soon.length);
 });
@@ -236,4 +245,10 @@ test('代表你的角色和 AI 助理各選各的，舊的存檔也接得上', (
   R.face(s, 'me', 'ai'); assert.deepEqual(R.roleOf(s, 'ai', 5), { who: 'me', g: 5, wear: { dog: 'me.0', hat: 'cap.1' } }, '果果也能當助理'); R.face(s, 'me'); assert.deepEqual([R.facing(s), R.facing(s, 'ai'), R.keyOf(s)], ['me', 'me', 'me']); R.face(s, 'cat', 'ai'); assert.equal(R.facing(s, 'ai'), 'me', '還沒有的不能換');
   // 以前只有一隻夥伴：沒換代表的，那隻就是助理；牠已經代表你了，助理換回阿鐵
   const old = (lead, f) => { const x = st({ lead }); x.wear = { me: {}, pet: { dog: 'bone.0', hat: 'cap.0' } }; return f(x); }; for (const f of [C.settle, x => C.readBackup(JSON.stringify(x))]) { assert.deepEqual(old('', f).wear.ai, { dog: 'bone.0', hat: 'cap.0' }); assert.equal(R.facing(old('pet', f), 'ai'), 'iron'); }
+});
+
+test('以前跟建築共用代號的五件穿戴拆開：兩個都還在，金幣鑽石不變少，身上穿的也跟著換', () => {
+  const s = st({ own: { wheel: 58, kbell: 320 }, draw: { union0001: { 3: 'claw' } } }); s.wear.me = { feet: 'wheel.1', hand: 'kbell.0' }; const gem0 = 58, r = R.rewards(C.settle(s)); assert.equal(R.paid(s, 'gem'), gem0); assert.equal(R.paid(s, 'coin'), 320);
+  for (const id of ['wheel', 'flmwh', 'kbell', 'kbelb', 'claw', 'pawgl']) assert.ok(R.owns(s, id, r), id); assert.deepEqual([s.wear.me.feet, s.wear.me.hand], ['flmwh.1', 'kbelb.0']); const again = C.settle(C.readBackup(JSON.stringify(s))); assert.equal(again.own.flmwh, 58); assert.equal(again.own.wheel, 2);
+  for (const id of Object.keys(ITEMS)) assert.ok(!GOODS[id], `${id} 又撞名了`);
 });

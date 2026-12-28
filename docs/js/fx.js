@@ -2,7 +2,9 @@
 import { MORE } from './auras.js';
 import { BRAG } from './brag.js';
 import { COMET } from './comets.js';
+import { GLEAM } from './gleam.js';
 import { OMEN } from './omens.js';
+import { REGAL } from './regal.js';
 import { drawSign, SIGNS } from './signs.js';
 import { TALK } from './talk.js';
 import { WINGS } from './wings.js';
@@ -75,5 +77,5 @@ export function halo(c, title, w, t) {
 }
 export function aura(c, title, x, y, h, t, front) {
   if (!title) return; const o = { c, x, y, h, w: h * .36, t, a: title.ink[0], b: title.ink[1], rank: title.rank, sign: title.sign, m: title.m, front };
-  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx] || TALK[title.fx] || BRAG[title.fx] || COMET[title.fx] || OMEN[title.fx] || WINGS[title.fx])(o); c.restore();
+  c.save(); if (!front) floorRing(o); (FX[title.fx] || MORE[title.fx] || TALK[title.fx] || BRAG[title.fx] || COMET[title.fx] || GLEAM[title.fx] || OMEN[title.fx] || REGAL[title.fx] || WINGS[title.fx])(o); c.restore();
 }

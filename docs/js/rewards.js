@@ -1,12 +1,13 @@
 // 獎勵：金幣、鑽石、成就、地標。全部從紀錄算出來，存檔只記買了什麼、穿了什麼，所以不用資料庫，也不會對不起來
 import { bodyAt, boss, CHAIN, lands, monday, proteinGoal, quests, strength, town, volume as moved, weekly, weightAt, ymd } from './core.js';
 import { EX } from './data.js';
-import { BLOCKS, canSit, homes, SEAT } from './campus.js';
+import { BLOCKS, canSit, cellOf, homes, OUTER, SEAT } from './campus.js';
 import { DOGS } from './cast.js';
 import { homeAt } from './duet.js';
 import { GOODS } from './goods.js';
-import { garden, squad } from './life.js';
+import { CREW, garden, squad } from './life.js';
 import { logins } from './login.js';
+import { luxeSpent, luxeSum } from './luxe.js';
 import { GEM7, SEVEN, trials } from './seven.js';
 import { drawn, EVENTS, LAMPS, mine, spent } from './prize.js';
 import { litOf, SIGNS } from './signs.js';
@@ -197,27 +198,69 @@ export const MARKS = {
   sailr: ['船帆石', '屏東', '從旁邊的台地滾下來的珊瑚礁岩，18 公尺高。遠看像一張船帆，近看有人說像美國總統尼克森的側臉。', '滾到這裡以後，它就決定不走了。看海看到現在。'],
   sugar: ['花蓮糖廠', '花蓮', '光復鄉的糖廠，1921 年設立，2002 年停止製糖。大煙囪還在，池子裡養了一大群錦鯉，現在大家是專程來吃冰的。', '不做糖了，改賣冰。這個轉行我給滿分。'],
   zhais: ['翟山坑道', '金門', '1961 年開始挖，1966 年完工，水道 357 公尺，可以藏 42 艘小艇。現在秋天會在裡面辦音樂會，船上拉琴，整個山洞都是回音。', '我在裡面唱了一句，它還我三句。'],
+  // 第八批：台灣各地再四十個
+  longs: ['艋舺龍山寺', '台北', '1738 年開始蓋，拜觀音，也拜媽祖、文昌帝君和月老。前殿那一對銅鑄的龍柱，全台灣只有這裡有。', '我問神明今天能不能休息。擲了三次，都是笑筊。'],
+  tastr: ['台北天文館', '台北', '士林那顆銀色的大圓球，裡面是宇宙劇場。它最早的前身，是 1938 年放在中山堂屋頂上的一架望遠鏡，現在這一棟 1997 年開館。', '原來看星星也是一種離心收縮，脖子要慢慢放下來。'],
+  sulfr: ['小油坑', '台北', '陽明山上會冒煙的山坡。白煙是地底下的熱氣，石頭縫裡長著黃色的硫磺結晶，遠遠就聞得到。', '我帶了蛋來。牌子寫不能煮，我只好先吃掉。'],
+  elepm: ['象山', '台北', '從捷運站走上去二十分鐘，半路的大石頭是拍台北 101 的老位置。跨年那天，中午就有人來佔。', '六百多階。拍照的人都說不喘，照片糊的那張騙不了人。'],
+  calla: ['竹子湖海芋田', '台北', '陽明山上的小盆地，很久以前真的是湖。日本時代在這裡種出蓬萊米的種原，現在每年春天開滿白色的海芋。', '穿青蛙裝下水採花，每一步都像在做弓步蹲。'],
+  linfg: ['林本源園邸', '新北', '大家叫它林家花園，1893 年完工，是台灣留下來最完整的園林。窗戶有蝴蝶、蝙蝠、桃子的形狀，沒有兩個一樣。', '繞一圈六千步。主人應該都是在自己家做有氧。'],
+  trunk: ['象鼻岩', '新北', '瑞芳深澳的海邊，一頭低頭喝水的大象。2023 年 12 月鼻子斷了掉進海裡，鎮上這一頭還在喝。', '牠喝了幾千年的水。說到補充水分，我服牠。'],
+  candl: ['燭臺雙嶼', '新北', '金山外海的兩根石柱，大約 60 公尺高。以前上面連在一起，是一座海蝕拱門，頂端塌了才變成兩根。', '中間沒了，兩邊還是站得很直。各練各的核心。'],
+  sandi: ['三貂角燈塔', '新北', '台灣本島最東邊的燈塔，1935 年點亮。三貂角這個名字，是從西班牙文的聖地牙哥唸過來的。', '太陽先照到這裡，再照到你的鬧鐘。'],
+  agena: ['阿根納造船廠遺址', '基隆', '和平橋旁邊的水泥骨架。日本時代是放煤炭、把礦砂裝上船的地方，1966 年以後租給人造遊艇。廠關了，柱子還站著。', '屋頂沒了、牆也沒了，只剩骨架。姿勢還是很標準。'],
+  baish: ['白沙岬燈塔', '桃園', '在觀音的海邊，1901 年點亮。塔身是用石頭和紅磚砌成的雙層牆，地震和颱風都沒有把它弄倒，現在是國定古蹟。', '裡面一層、外面一層。這就是我一直在講的腹內壓。'],
+  crabw: ['香山濕地', '新竹', '架在泥灘上的賞蟹步道，退潮的時候往下看，滿地都是圓圓的和尚蟹。別的螃蟹橫著走，牠們直直往前走。', '一萬隻，全部朝同一個方向。比我們排深蹲架還整齊。'],
+  nfang: ['南方澳大橋', '宜蘭', '南方澳是抓鯖魚的大漁港。舊橋在 2019 年斷了，新的這一座 2022 年底通車，樣子就是一條鯖魚。', '斷過的地方，重新接起來的時候要更有耐心。'],
+  dajia: ['大甲鎮瀾宮', '台中', '每年農曆三月，媽祖從這裡出發，走九天八夜、三百多公里。一路上都有人請你吃東西，也有人趴著等轎子從身上過去。', '九天八夜。我回來的時候小腿多了一圈，肚子也是。'],
+  hlbrg: ['花樑鋼橋', '台中', '后豐鐵馬道上的舊鐵路橋，跨過大甲溪，一頭直接接進一百多歲的九號隧道。火車不走以後，換腳踏車走。', '隧道裡面比外面涼好多度。大家騎到一半都突然變慢。'],
+  apple: ['福壽山農場', '台中', '梨山上的高山農場。以前有一棵蘋果王，一棵樹上接了四十幾種蘋果，2025 年被颱風吹斷，換蘋果王二世接班。', '一棵樹四十幾種口味。我的蛋白飲只有巧克力。'],
+  wkung: ['王功漁港', '彰化', '退潮的時候，蚵農開著採蚵車進潮間帶載蚵仔，傍晚大家在王者之弓橋上看夕陽。剝完的蚵殼堆成一座小山。', '蚵仔是鋅。蚵嗲是另外一件事。'],
+  sugtr: ['溪湖糖廠小火車', '彰化', '346 號蒸汽火車 1948 年在比利時做的，載了幾十年甘蔗。壞了以後修了一年多，2025 年 10 月又冒著煙開起來。', '快八十歲了，回來第一天就拉滿一整排車廂。'],
+  sevnc: ['雙龍七彩吊橋', '南投', '在信義鄉的山谷上，342 公尺長，離谷底 110 公尺，每走 50 公尺，腳下就換一個顏色。', '我走到橘色就腿軟了。跟高度沒關係，昨天練腿。'],
+  woodm: ['三義木雕博物館', '苗栗', '三義的人刻木頭刻了一百年，整條街都是木雕店，博物館裡放的是最厲害的那些。', '一刀一刀慢慢來，身材出來的時候大家都說是天生的。'],
+  hubri: ['虎尾鐵橋', '雲林', '從 1907 年開始蓋，讓載甘蔗的小火車過溪。每一段鋼梁的樣子都不一樣，被颱風沖斷過，2015 年修好，現在給人走。', '不同時期接起來的。跟我的重訓紀錄一樣，中間還斷過一次。'],
+  saltp: ['井仔腳瓦盤鹽田', '台南', '1818 年搬到這裡，是現在還看得到最老的瓦盤鹽田。底下鋪著一片一片碎陶片，太陽曬乾了，鹽就一顆一顆長出來。', '一天流的汗，曬乾大概就這麼一小堆。'],
+  firew: ['水火同源', '台南', '關子嶺的山壁上，泉水從石頭縫流出來，水面上燒著火。其實是天然氣跟著泉水一起冒上來。', '一邊流汗一邊燃燒。原來它也在練間歇。'],
+  wusht: ['烏山頭水庫', '台南', '1930 年完工。從空中看，湖岸彎彎曲曲像一枝珊瑚，所以又叫珊瑚潭。水從這裡一路流到嘉南平原的田裡。', '水要先存起來才有得放。睡覺也是。'],
+  tainm: ['台南市美術館二館', '台南', '一個一個白盒子錯開疊起來，上面撐著一大片五角形的屋頂，陽光從碎碎的洞裡灑下來，像站在樹下。', '我在裡面換了八個角度拍背肌。光很好。'],
+  pier2: ['駁二藝術特區', '高雄', '高雄港邊的舊倉庫，以前放糖和魚粉，空了很久，現在牆上畫滿圖，裡面有展覽，外面有輕軌開過去。', '那兩個大公仔站在那裡好幾年了，肩膀都沒有掉下來。'],
+  tw85b: ['高雄 85 大樓', '高雄', '1997 年完工，85 層樓。下面兩隻腳，中間空一塊，遠遠看就是一個「高」字。', '兩隻腳撐著一整座樓。這才叫分腿蹲。'],
+  umbrm: ['美濃油紙傘', '高雄', '美濃的客家人做油紙傘，劈竹子、穿線、糊紙、畫花、上桐油，全部用手。撐開是圓的，送人就是祝一家團圓。', '一把傘三十幾根骨架，全部要對齊。我連兩邊肩膀都對不齊。'],
+  qisha: ['旗山車站', '高雄', '1915 年蓋好的木造車站，屋頂尖尖的，像童話裡的房子。火車 1978 年就不開了，現在講糖鐵的故事。旗山盛產香蕉。', '香蕉、香蕉、還是香蕉。這是全台灣最懂運動營養的車站。'],
+  longp: ['龍磐草原', '屏東', '恆春半島東邊的大草原，走到底就是懸崖，下面是太平洋。冬天落山風推著人走，沒有路燈，晚上整條銀河都看得到。', '逆風走一公里，等於推了一公里的雪橇。'],
+  wangc: ['東港王船', '屏東', '三年一次的迎王，師傅花好幾個月造一艘真的能下水的木船，最後一天凌晨在海邊把它燒掉，送王爺回去。', '做了那麼久，燒掉的時候大家反而很安靜。'],
+  shiti: ['石梯坪', '花蓮', '海水把海岸切成一階一階的石頭平台，像樓梯一樣，所以叫石梯坪。石頭縫裡一窪一窪的水，住著小魚和海星。', '大自然做的階梯，每一階高度都不一樣。這叫功能性訓練。'],
+  lints: ['林田山', '花蓮', '以前叫摩里沙卡，曾經是台灣第四大的林場。山坡上一排一排的木頭房子、戲院和運木頭的小火車都還在。', '他們以前扛的是整根檜木。我扛的是 20 公斤的空槓。'],
+  beina: ['月形石柱', '台東', '卑南遺址三千多年前的人立起來的板岩柱子，四公尺多高。頂端本來有一個圓洞，斷掉以後剩半圈，看起來像月亮。', '三千年前沒有吊車。所以他們是真的有在練。'],
+  baxia: ['八仙洞', '台東', '長濱海邊的懸崖上，一整排被海浪挖出來的洞。兩三萬年前就有人住在裡面，是台灣找到最早的人住過的地方。', '最早的重訓室：一個洞、一堆石頭、沒有鏡子。'],
+  donge: ['東河舊橋', '台東', '馬武窟溪上的老橋，一半是拱、一半用柱子撐著，被颱風弄壞過，再重新蓋起來。橋頭附近的包子很有名。', '練完吃一顆肉包，回程再練一次吃一顆菜包。'],
+  whalc: ['鯨魚洞', '澎湖', '小門嶼的玄武岩被海浪挖穿一個大洞，遠遠看，就是一條擱淺的鯨魚。', '牠張著嘴那麼久，下巴的肌肉一定很有力。'],
+  rainp: ['西瀛虹橋', '澎湖', '馬公觀音亭海邊的彩虹橋，白天是藍色和白色，晚上亮成彩虹。每年的花火節，煙火就從它後面放上去。', '下雨才有彩虹。這座是例外，晚上就有。'],
+  djulh: ['東莒島燈塔', '馬祖', '1872 年點亮，用花崗石砌的。旁邊那道長長的白牆是擋風的：守燈塔的人提著油燈，彎著腰沿著牆走，火才不會熄。', '彎腰走三十公尺，手上還提著東西。這就是農夫走路。'],
+  jiang: ['建功嶼', '金門', '退潮才走得過去的小島，石頭路兩邊都是蚵田，一根一根的石條站在泥灘裡。漲潮以後，路就不見了。', '下水之前先看時間。上磅秤之前也是。'],
 };
 // 一個區域的地標全部解鎖，再多給一次鑽石。後面的數字是以前每一批有幾個：地標變多以後，先收集到這麼多也給一次
-export const REGIONS = { 中大: [['中央大學', '玉山國家公園'], 10, 13, 15, 20, 24], 北部: [['基隆', '台北', '新北', '桃園', '新竹', '宜蘭'], 10, 14, 26, 35, 39], 中部: [['苗栗', '台中', '彰化', '南投', '雲林'], 8, 10, 19, 25, 29], 南部: [['嘉義', '台南', '高雄', '屏東'], 8, 11, 21, 27, 30], 東部: [['花蓮', '台東'], 6, 6, 10, 12, 15], 離島: [['澎湖', '金門', '馬祖'], 6, 9, 11, 13] };
+export const REGIONS = { 中大: [['中央大學', '玉山國家公園'], 10, 13, 15, 20, 24], 北部: [['基隆', '台北', '新北', '桃園', '新竹', '宜蘭'], 10, 14, 26, 35, 39, 46], 中部: [['苗栗', '台中', '彰化', '南投', '雲林'], 8, 10, 19, 25, 29, 34], 南部: [['嘉義', '台南', '高雄', '屏東'], 8, 11, 21, 27, 30, 33], 東部: [['花蓮', '台東'], 6, 6, 10, 12, 15, 16], 離島: [['澎湖', '金門', '馬祖'], 6, 9, 11, 13, 14] };
 export const inRegion = r => Object.keys(MARKS).filter(id => REGIONS[r][0].includes(MARKS[id][1]));
 // ---------- 地標和大型建築放在哪 ----------
 export const HOMES = homes(Object.entries(MARKS).map(([id, m]) => [id, m[1]])), HELD = new Set(Object.values(HOMES).map(String));   // HELD：每座地標自己的位子，別的東西不會自動放進去
+const ROOM = [...BLOCKS, ...OUTER].map(b => b.join()), lived = st => new Set(Object.values(st.town.at || {}).map(cellOf));   // ROOM：校園、新城、模型園區、外面的空地。lived：已經有小房子的格子
 // 每一座現在在哪個街廓。拖過的記在 town.spot，其他照 MARKS 原本的位置；都沒有的放到最近的空位。拖過的那一格後來變成別的（校園變大），就搬到離那裡最近的空位
 export function sites(st, skip) {
-  const { spot } = st.town, used = new Set(), out = {}, all = [...Object.keys(MARKS), ...lands(st)].filter(id => id !== skip), put = (id, s) => { if (!s || out[id] || used.has(s) || !canSit(...s.split(',').map(Number), id)) return; used.add(s); out[id] = s; };
+  const { spot } = st.town, used = lived(st), out = {}, all = [...Object.keys(MARKS), ...lands(st)].filter(id => id !== skip), put = (id, s) => { if (!s || out[id] || used.has(s) || !canSit(...s.split(',').map(Number), id)) return; used.add(s); out[id] = s; };
   for (const id of all) put(id, spot[id]);
-  for (const id of all) if (spot[id] && !out[id]) { const [i, j] = spot[id].split(',').map(Number), gap = b => Math.hypot(b[0] - i, b[1] - j); put(id, BLOCKS.filter(b => !used.has(b.join()) && !HELD.has(b.join())).reduce((a, b) => (gap(b) < gap(a) ? b : a)).join()); }
+  for (const id of all) if (spot[id] && !out[id]) { const [i, j] = spot[id].split(',').map(Number), gap = s => { const [a, b] = s.split(',').map(Number); return Math.hypot(a - i, b - j); }; put(id, ROOM.filter(s => !used.has(s) && !HELD.has(s)).reduce((a, b) => (gap(b) < gap(a) ? b : a))); }
   for (const id of all) put(id, SEAT[id]?.join());   // 星宮預設放在天文台旁邊自己那一格
-  for (const id in MARKS) put(id, HOMES[id].join()); const keys = BLOCKS.map(b => b.join()); for (const id of all) if (!out[id]) put(id, keys.find(s => !used.has(s) && !HELD.has(s)) || keys.find(s => !used.has(s)));
+  for (const id in MARKS) put(id, HOMES[id].join()); for (const id of all) if (!out[id]) put(id, ROOM.find(s => !used.has(s) && !HELD.has(s)) || ROOM.find(s => !used.has(s)));
   return Object.fromEntries(Object.entries(out).map(([id, s]) => [id, s.split(',').map(Number)]));
 }
 // 搬到 to（'i,j'）。那裡已經有別座，就兩座交換；換過去的是別人不能放的星座圓台，就由 sites 放到旁邊最近的空位
-export function moveSite(st, id, to) { const at = sites(st), from = at[id]?.join(), other = Object.keys(at).find(k => at[k].join() === to); if (!from || from === to || !canSit(...to.split(',').map(Number), id)) return; st.town.spot[id] = to; if (other) st.town.spot[other] = from; }
+export function moveSite(st, id, to) { const at = sites(st), from = at[id]?.join(), other = Object.keys(at).find(k => at[k].join() === to); if (!from || from === to || lived(st).has(to) || !canSit(...to.split(',').map(Number), id)) return; st.town.spot[id] = to; if (other) st.town.spot[other] = from; }
 // 新的大型建築放到最近的空位：先校園、再新城。先把別座現在的位置記下來，才不會多了一座，後面的就跟著往後擠
 export function seat(st, id) {
-  if (SEAT[id]) return void delete st.town.spot[id]; const at = sites(st, id), used = new Set(Object.values(at).map(String)); for (const k of lands(st)) if (at[k] && !SEAT[k]) st.town.spot[k] = at[k].join();
-  const to = BLOCKS.find(b => !HELD.has(b.join()) && !used.has(b.join())); if (to) st.town.spot[id] = to.join();
+  if (SEAT[id]) return void delete st.town.spot[id]; const at = sites(st, id), used = new Set([...lived(st), ...Object.values(at).map(String)]); for (const k of lands(st)) if (at[k] && !SEAT[k]) st.town.spot[k] = at[k].join();
+  const to = ROOM.find(s => !HELD.has(s) && !used.has(s)); if (to) st.town.spot[id] = to;
 }
 // 環島：累積練幾天到下一站
 const STOPS = [['taipei101', 3], ['jiufen', 6], ['lanyang', 10], ['taroko', 15], ['sanxian', 20], ['eluanbi', 26], ['tiger', 32], ['chihkan', 40], ['alishan', 48], ['sunmoon', 56], ['gaomei', 66], ['longteng', 76], ['hsinchu', 88], ['penghu', 100], ['kinmen', 120]];
@@ -385,6 +428,47 @@ const RULES = [
   ['sailr', '海浪來了也不動', '棒式一口氣撐 90 秒', '秒', [90], [5], f => f.hold],
   ['sugar', '甜得剛剛好', '熱量剛剛好 21 天', '天', [21], [7], f => f.fits],
   ['zhais', '藏了四十二艘船', '累積練 42 天', '天', [42], [6], f => f.days],
+  // 第八批
+  ['longs', '有拜有保庇', '登入的那天也有練，累積 30 天', '天', [30], [7], f => f.showed],
+  ['tastr', '天黑才看得到', '晚上九點以後練，累積 10 天', '天', [10], [6], f => f.late],
+  ['sulfr', '練到冒煙', '一次練滿 60 分鐘，累積 10 次', '次', [10], [6], f => f.longs],
+  ['elepm', '爬上去再拍', '累積走 180,000 步', '步', [18e4], [6], f => f.steps],
+  ['calla', '滿手都是花', '在路邊種滿 450 朵花', '朵', [450], [7], f => f.flowers],
+  ['linfg', '沒有兩扇窗一樣', '做過 25 種不同的動作', '種', [25], [5], f => f.kinds],
+  ['trunk', '少一塊也沒關係', '心情很糟或有點悶的那天，還是有練，累積 6 天', '天', [6], [7], f => f.anyway],
+  ['candl', '一人一根', '跟好友約好一起練，累積 3 天', '天', [3], [5], f => f.pairs],
+  ['sandi', '太陽先照到我', '早上十點以前練，累積 12 天', '天', [12], [6], f => f.early],
+  ['agena', '骨架還在', '總共做滿 700 組', '組', [700], [7], f => f.setsum],
+  ['baish', '裡面一層，外面一層', '核心累積練 70 組', '組', [70], [5], f => f.part.core],
+  ['crabw', '直直往前走', '一個星期走滿 36,000 步', '步', [36e3], [6], f => f.wkstep],
+  ['nfang', '斷過，再接起來', '停了 30 天以上的動作又練起來，累積 3 次', '次', [3], [6], f => f.thaw],
+  ['dajia', '走九天八夜', '累積走 450,000 步', '步', [45e4], [9], f => f.steps],
+  ['hlbrg', '火車走了，換腳踏車', '有氧累積 450 分鐘', '分鐘', [450], [6], f => f.cardio],
+  ['apple', '一棵樹四十三種', '記過 43 種不同的食物', '種', [43], [6], f => f.menu],
+  ['wkung', '彎成一張弓', '背累積練 210 組', '組', [210], [7], f => f.part.back],
+  ['sugtr', '346 號，發車', '腿累積練 346 組', '組', [346], [9], f => f.part.legs],
+  ['sevnc', '每個顏色都踩過', '一週內六個部位都練到，累積 3 週', '週', [3], [6], f => f.hex],
+  ['woodm', '一刀一刀', '手臂累積練 70 組', '組', [70], [5], f => f.part.arms],
+  ['hubri', '一段一段接過去', '在鎮上合成過 20 次', '次', [20], [6], f => f.fused],
+  ['saltp', '汗也會結晶', '訓練累積 35 小時', '小時', [35], [6], f => f.hours],
+  ['firew', '水和火一起', '蛋白質吃夠，熱量也剛剛好，累積 12 天', '天', [12], [6], f => f.both],
+  ['wusht', '一滴一滴存', '總共舉起 220,000 公斤', '公斤', [22e4], [7], f => f.volume],
+  ['tainm', '陽光漏下來', '中午 12 點到 1 點練 5 次', '次', [5], [5], f => f.noon],
+  ['pier2', '舊倉庫新用途', '自己動手搬過 12 棟房子', '棟', [12], [6], f => f.shifted],
+  ['tw85b', '一組一層樓', '肩累積練 85 組', '組', [85], [5], f => f.part.shoulder],
+  ['umbrm', '四十根骨架', '擁有 40 件服裝、姿勢和毛色', '件', [40], [6], f => f.closet],
+  ['qisha', '再來一根', '記下蔬菜或水果 40 次', '次', [40], [6], f => f.green],
+  ['longp', '風推著你走', '有一天走滿 13,000 步', '步', [13e3], [5], f => f.far],
+  ['wangc', '把壞運送走', '打贏魔王 20 隻', '隻', [20], [7], f => f.boss],
+  ['shiti', '石頭做的樓梯', '刷新個人紀錄 30 次', '次', [30], [6], f => f.pr],
+  ['lints', '一根一根運下山', '總共舉起 325,000 公斤', '公斤', [325e3], [8], f => f.volume],
+  ['beina', '站了三千年', '棒式一口氣撐 75 秒', '秒', [75], [5], f => f.hold],
+  ['baxia', '最早的重訓室', '累積練 52 天', '天', [52], [7], f => f.days],
+  ['donge', '一籠一籠吃過去', '一共記下 240 樣吃的', '樣', [240], [6], f => f.meals],
+  ['whalc', '浮上來換一口氣', '有氧累積 200 分鐘', '分鐘', [200], [5], f => f.cardio],
+  ['rainp', '雨下完就亮了', '寫滿 60 天日記', '天', [60], [7], f => f.diary],
+  ['djulh', '彎著腰也要走到', '晚上七點以後練，累積 40 天', '天', [40], [7], f => f.night],
+  ['jiang', '等水退了再走', '重訓室很空的時候入場 11 次', '次', [11], [5], f => f.quiet],
   ['streak', '不斷線', '連續好幾週都有練', '週', [4, 12, 24, 40, 52], [3, 6, 10, 15, 25], f => f.streak],
   ['boss', '魔王剋星', '打贏魔王', '隻', [1, 5, 15, 50, 150, 300], [2, 5, 10, 15, 25, 40], f => f.boss],
   ['pr', '刷新紀錄', '同一個動作比以前的最好成績更強', '次', [5, 25, 80, 200], [2, 5, 10, 20], f => f.pr],
@@ -448,6 +532,15 @@ const RULES = [
   // 第六批：從大家抱怨中大的話變來的
   ['cares', 'Never Care U？我 care', '同一天有練、蛋白質吃夠、熱量也剛剛好', '天', [1, 10, 40, 100], [2, 8, 20, 40], f => f.cared],
   ['posts', '只能發脆', '連續幾天都寫日記', '天', [3, 7, 21, 60], [1, 3, 8, 20], f => f.wrote],
+  // 月奢華松果箱
+  ['velve', '絲絨襯裡', '月奢華松果箱一共開了幾格', '格', [1, 10, 30, 50, 100, 200, 400], [1, 3, 6, 10, 15, 25, 40], f => f.luxe.n],
+  ['wcabi', '整櫃打開', '月奢華松果箱的五十格全部開完', '箱', [1, 3, 6, 12], [15, 30, 45, 80], f => f.luxe.full],
+  ['treas', '玻璃罩裡的東西', '收到幾種典藏賞', '種', [1, 3, 6, 12], [25, 30, 40, 60], f => f.luxe.prime],
+  ['salon', '髮廊會員', '收到幾種髮型和髮色', '種', [1, 3, 6, 12], [3, 8, 15, 30], f => f.slots.hair],
+  ['vipsq', '貴賓室客滿', '小隊裡有幾位貴賓', '位', [1, 3, 6, 10], [3, 8, 15, 30], f => f.vips],
+  ['sketc', '走進畫裡', '收到幾張用素描做的背景和主題', '種', [2, 8, 20, 48], [3, 8, 20, 50], f => f.sketch],
+  ['tribu', '從畫裡拿出來的', '收到幾樣素描裡的東西和動作', '樣', [1, 6, 12, 24], [3, 8, 15, 35], f => f.tribute],
+  ['duosl', '六個人都會', '學會幾個六位同學共用的動作', '個', [1, 4, 8, 12], [3, 8, 15, 30], f => f.shared],
   ['excus', '巧立名目', '各種賞和扭蛋一共抽了幾次', '次', [10, 60, 200, 500], [2, 6, 15, 30], f => f.rolls],
   ['broke', '缺錢的是我', '在商店花掉多少金幣', '金幣', [3e3, 15e3, 5e4, 12e4], [1, 5, 12, 25], f => f.spent],
   ['bento', '便當自己走去買', '有記下吃了什麼，又走滿 8,000 步', '天', [5, 25, 80], [2, 8, 18], f => f.stroll],
@@ -455,6 +548,7 @@ const RULES = [
   ['labra', '實驗室的燈還亮著', '晚上九點以後練', '天', [8, 25, 70], [2, 8, 18], f => f.late],
   ['stayi', '下課唯一能待的地方', '一次練滿 60 分鐘', '次', [3, 20, 80], [1, 6, 15], f => f.longs],
   ['polls', '沒收到民意調查', '心情很糟或有點悶的那天，還是有練', '天', [1, 8, 25], [2, 6, 15], f => f.anyway],
+  ['turnk', '鑰匙還是涼的', '在一箱的第一格就抽到典藏賞', '次', [1], [40], f => f.luxe.first, '有人只轉了一次鑰匙'],
   ['repea', '重蹈覆轍', '同一個動作連續 5 次都用一樣的重量', '次', [5], [3], f => f.same, '這個重量，好像在哪裡看過'],
   ['seale', '封了那麼久，終於開了', '停了 30 天以上的動作，又練了一次', '次', [1], [3], f => f.thaw, '有一個動作，你封存很久了'],
   ['leave', '不如休學休一休', '用掉一張請假卡，連續的週數還在', '張', [1], [3], f => f.spare, '休息一週，也不會從頭算'],
@@ -530,6 +624,9 @@ const RULES = [
   ['fullw', '從頭到腳', '十個部位的配件都至少有一件', '個部位', [10], [8], f => f.dressed],
   // 一年只有一天
   ['may20', '五二〇', '5 月 20 日練一次', '次', [1], [3], f => f.on('05-20'), '五月有一天，大家都在說同一個數字'],
+  ['april', '今天沒有騙你', '4 月 1 日練一次', '次', [1], [3], f => f.on('04-01'), '那天說「我有去練」，沒有人會相信'],
+  ['summe', '一年最長的那天', '6 月 21 日練一次', '次', [1], [3], f => f.on('06-21'), '太陽下山最晚的那一天'],
+  ['leapd', '四年一次', '2 月 29 日練一次', '次', [1], [8], f => f.on('02-29'), '下一次要等很久'],
   ['aug08', '爸爸也練腿', '8 月 8 日練一次', '次', [1], [3], f => f.on('08-08'), '日期唸起來像在叫某個人'],
   ['sep28', '老師說今天練背', '9 月 28 日練一次', '次', [1], [3], f => f.on('09-28'), '記得跟老師說謝謝的那天'],
   ['oct10', '雙槓節', '10 月 10 日練一次', '次', [1], [3], f => f.on('10-10'), '兩個十排在一起'],
@@ -542,6 +639,29 @@ const RULES = [
   ['fours', '四年都到齊', '畢聯會的四個特別獎全部拿到', '個', [4], [120], f => f.gems4],
   ['whole', '從迎新到畢業', '學生會館和畢聯會館都合成到第 7 級', '棟', [1, 2], [30, 100], f => f.halls],
   ['every', '兩百隻一起點名', '小隊有 200 隻', '隻', [200], [90], f => f.crew],
+  // 第九批
+  ['light', '點亮整條街', '擁有幾盞路燈', '盞', [1, 4, 8, 12], [2, 6, 12, 25], f => f.street],
+  ['kmsum', '走過一座台灣', '累積走幾公里（只有步數的日子，一步算 70 公分）', '公里', [42, 100, 395, 1000], [2, 5, 14, 28], f => f.km],
+  ['ideas', '道理都懂', '看過幾則觀念', '則', [5, 20, 45, 90], [1, 5, 12, 25], f => f.knew],
+  ['tolds', '老實說', '記下幾組「還能再做幾下」', '組', [20, 150, 600], [2, 6, 15], f => f.told],
+  ['essay', '今天很有話講', '寫滿 50 個字的日記', '篇', [1, 10, 40], [1, 5, 12], f => f.essay],
+  ['allin', '一次全部練到', '一次訓練練到五個以上的部位', '次', [1, 10, 40], [2, 6, 15], f => f.allin],
+  ['combo', '連打', '一週打倒三隻魔王', '週', [1, 5, 15], [3, 8, 18], f => f.combo],
+  ['fives', '五乘五', '同一個動作 5 組，每組剛好 5 下', '次', [1, 8, 30], [2, 6, 15], f => f.fives],
+  ['fourw', '一週四天', '一週練滿四天', '週', [1, 6, 20], [3, 10, 22], f => f.four],
+  ['restw', '練二休一', '連續練兩天，第三天乖乖休息', '次', [1, 10, 30], [2, 6, 15], f => f.rested],
+  ['halfh', '三十分鐘不停', '一次做滿 30 分鐘有氧', '次', [1, 10, 40], [2, 6, 15], f => f.half],
+  ['quick', '二十分鐘也算', '20 分鐘以內練完，至少 6 組', '次', [1, 10], [2, 6], f => f.quick],
+  ['pyram', '金字塔', '同一個動作越做越重，再越做越輕，至少 5 組', '次', [1, 8], [3, 8], f => f.pyram],
+  ['since', '認識你這麼久', '從第一天到現在過了幾天', '天', [30, 100, 365, 1000], [2, 6, 20, 50], f => f.since],
+  ['earns', '錢會自己長出來', '一共賺到幾金幣', '金幣', [2e4, 1e5, 3e5, 8e5], [2, 6, 15, 30], f => f.earned],
+  ['day3w', '停不下來的一天', '一天最多走幾步', '步', [2e4, 3e4], [5, 14], f => f.far],
+  ['lands', '大房子的鎮', '擁有幾座大型建築', '座', [1, 6, 15, 30], [2, 8, 18, 35], f => f.lands],
+  ['allde', '小東西最可愛', '擁有幾樣裝飾', '樣', [3, 15, 40, 80], [2, 8, 18, 35], f => f.decos],
+  ['sharp', '整點報時', '剛好整點開始練', '次', [1], [3], f => f.sharp, '分針指著十二的時候'],
+  ['nf404', '404 找不到教室', '四點零四分開始練', '次', [1], [4], f => f.nf404, '有一個時間，長得像壞掉的網頁'],
+  ['twice', '剛剛不是來過了', '同一天練兩次', '次', [1], [3], f => f.twice, '早上來過，晚上又來'],
+  ['wintr', '湯圓也要記', '冬至前後，記下吃了湯圓', '次', [1], [3], f => f.tang, '十二月有一天，吃了就多一歲'],
   // 七宗罪 × 七美德：一宗七階，寫在 seven.js
   ...SEVEN.map(s => [s.id, `${s.side === 'sin' ? '七宗罪' : '七美德'}・${s.name}`, s.how, s.unit, s.goals, GEM7, f => f.seven[s.id]]),
   ['fivehundred', '剛好五百', '一組的重量乘次數，剛好等於 500', '組', [1], [3], f => f.exact, '50 乘 10 是多少'],
@@ -557,6 +677,16 @@ function seventh(st, list, sets, eats, own, login) {
     reps: list.reduce((n, s) => n + s.sets.reduce((a, x) => a + (['sec', 'min'].includes(EX[x.ex]?.load) ? 0 : x.reps), 0), 0), setsum: Object.values(sets).reduce((a, n) => a + n, 0), load: Math.round(Math.max(0, ...list.map(s => moved(st, s)))), wdays: new Set(dates.map(d => new Date(d + 'T12:00').getDay())).size, firsts: dates.filter(d => d.endsWith('-01')).length,
     noted: Object.keys(st.notes).length, tpls: st.tpl.length, gyms: new Set(list.map(s => s.gym)).size, tens: list.filter(s => s.sets.length > 9 && s.sets.every(x => x.reps === 10)).length, midn: list.filter(s => s.end && ymd(s.end) !== ymd(s.start)).length, plate: Math.max(0, ...Object.values(st.food).map(f => f.items.length)), green: eats.filter(i => GREEN.test(i.name)).length, eggs: eats.filter(i => EGG.test(i.name)).length,
     wkstep: Math.max(0, ...Object.values(week)), strode: longest(Object.keys(st.steps).filter(d => st.steps[d] >= 8e3)), fused: Object.keys(st.town.into).length, shifted: Object.keys(st.town.at).length + Object.keys(st.town.spot).length, swaps: Object.keys(st.swap).length, dressed: BODY10.filter(k => slots.has(k)).length };
+}
+// 第九批成就要數的東西
+const LIGHTS = ['gasla', 'kapla', 'conla', 'whala', 'moola', 'umbla', 'jella', 'bamla', 'tifla', 'senla', 'bulla', 'sigla', 'popsi', 'lamps', 'snowd'];
+function ninth(st, list, sets, own, now) {
+  const dates = Object.keys(sets).sort(), next = (d, n) => ymd(+new Date(d + 'T12:00') + n * 864e5), done = list.filter(s => s.end), at = s => { const d = new Date(s.start); return [d.getHours(), d.getMinutes()]; }, by = s => Object.values(s.sets.reduce((o, x) => ((o[x.ex] ||= []).push(x), o), {})), weeks = {}; for (const d of dates) { const w = monday(+new Date(d + 'T12:00')); weeks[w] = (weeks[w] || 0) + 1; }
+  // 越做越重、再越做越輕：最重的那組不能在頭尾，兩邊都不能走回頭路
+  const peak = l => { const k = l.map(x => x.kg), m = k.indexOf(Math.max(...k)); return k.length > 4 && m > 0 && m < k.length - 1 && k.every((v, i) => !i || (i <= m ? v >= k[i - 1] : v <= k[i - 1])) && k[0] < k[m] && k.at(-1) < k[m]; };
+  return { street: LIGHTS.filter(id => own.includes(id)).length, km: Math.floor([...new Set([...Object.keys(st.steps), ...Object.keys(st.move)])].reduce((n, d) => n + (st.move[d]?.km ?? (st.steps[d] || 0) * 7e-4), 0)), knew: Object.keys(st.know).length, told: list.reduce((n, s) => n + s.sets.filter(x => x.rir != null).length, 0), essay: Object.values(st.diary).filter(x => [...(x.text || '')].length >= 50).length,
+    allin: list.filter(s => new Set(s.sets.map(x => EX[x.ex]?.main).filter(m => m && m !== 'cardio')).size > 4).length, fives: list.reduce((n, s) => n + by(s).filter(l => l.filter(x => x.reps === 5).length > 4).length, 0), pyram: list.reduce((n, s) => n + by(s).filter(peak).length, 0), four: Object.values(weeks).filter(n => n > 3).length, rested: dates.filter(d => sets[next(d, -1)] && !sets[next(d, 1)] && next(d, 1) < ymd(now)).length, half: list.filter(s => s.sets.some(x => EX[x.ex]?.load === 'min' && x.reps >= 30)).length,
+    quick: done.filter(s => s.sets.length > 5 && s.end - s.start <= 12e5).length, since: Math.max(0, Math.floor((now - Math.min(st.since || now, list[0]?.start ?? now)) / 864e5)), lands: own.filter(id => GOODS[id]?.slot === 'land').length, decos: own.filter(id => GOODS[id]?.slot === 'deco').length, sharp: done.filter(s => !at(s)[1]).length, nf404: done.filter(s => at(s)[0] % 12 === 4 && at(s)[1] === 4).length, twice: Object.values(done.reduce((o, s) => { const d = ymd(s.start); o[d] = (o[d] || 0) + 1; return o; }, {})).filter(n => n > 1).length, tang: Object.keys(st.food).filter(d => /-12-2[0-3]$/.test(d) && st.food[d].items.some(i => i.name.includes('湯圓'))).length };
 }
 // 最長連續幾天
 const longest = days => { let n = 0, best = 0, was = 0; for (const d of [...new Set(days)].sort()) { const t = +new Date(d + 'T12:00'); n = Math.round((t - was) / 864e5) === 1 ? n + 1 : 1; best = Math.max(best, n); was = t; } return best; };
@@ -575,8 +705,8 @@ export function tally(st, now = Date.now()) {
   // 連續幾週：每連續 4 週送一張請假卡，最多存 2 張；哪週沒練就自動用掉一張，不會從頭算。這週還沒過完，不算缺席
   const came = new Set(weeks); if (weeks.length) for (let w = weeks[0]; w <= monday(now); w = monday(w + 7.5 * 864e5)) { if (came.has(w)) { run++; streak = Math.max(streak, run); if (run % 4 === 0) leave = Math.min(2, leave + 1); } else if (w !== monday(now)) { if (leave) { leave--; spare++; } else run = 0; } }
   for (const w of weeks) if (st.easy[w]) exam++;
-  const get = weekly(st), first = Math.min(monday(now), weeks[0] ?? Infinity, ...Object.keys({ ...st.food, ...st.steps }).map(d => monday(d + 'T12:00'))); let hex = 0, chain = 0;
-  for (let w = first; w <= now; w = monday(w + 7.5 * 864e5)) { const q = quests(st, w, get).filter(x => x.done).length; quest += q; if (q === 3) full++; const k = get(w).sets, [step, kill] = w < CHAIN ? [WAGE.phase, WAGE.boss] : [WAGE.step, WAGE.link]; for (const b of boss(st, w, get).list) { chain += Math.min(2, b.stage) * step; if (!b.left) { won++; chain += kill; foes.add(b.id); } } if (['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].every(m => k[m])) hex++; }
+  const get = weekly(st), first = Math.min(monday(now), weeks[0] ?? Infinity, ...Object.keys({ ...st.food, ...st.steps }).map(d => monday(d + 'T12:00'))); let hex = 0, chain = 0, combo = 0;
+  for (let w = first; w <= now; w = monday(w + 7.5 * 864e5)) { const q = quests(st, w, get).filter(x => x.done).length; quest += q; if (q === 3) full++; const k = get(w).sets, [step, kill] = w < CHAIN ? [WAGE.phase, WAGE.boss] : [WAGE.step, WAGE.link]; let beat = 0; for (const b of boss(st, w, get).list) { chain += Math.min(2, b.stage) * step; if (!b.left) { won++; beat++; chain += kill; foes.add(b.id); } } if (beat > 2) combo++; if (['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].every(m => k[m])) hex++; }
   const login = logins(st, now), homes = town(st), [trees, fits] = ['tree', 'kcal'].map(p => homes.filter(b => b.part === p).reduce((n, b) => n + b.from.length, 0)), team = Object.keys(st.wins).length;
   const eats = Object.values(st.food).flatMap(f => f.items), often = {}; for (const i of eats) often[i.name] = (often[i.name] || 0) + 1;
   const bones = eats.filter(i => /排骨|雞腿|棒腿|雞翅|小排|肋排|豬腳|帶骨/.test(i.name) && !/去骨|無骨/.test(i.name)).length;
@@ -585,29 +715,29 @@ export function tally(st, now = Date.now()) {
   const both = {}; for (const b of homes) if (b.part === 'tree') for (const [d] of b.from) if (st.steps[d] >= 6e3) { const w = monday(+new Date(d + 'T12:00')); both[w] = (both[w] || 0) + 1; }   // 吃夠又走滿的日子，一週有幾天
   const eaten = new Set(homes.filter(b => b.part === 'tree').flatMap(b => b.from.map(x => x[0]))), dates = Object.keys(sets), dow = d => new Date(d + 'T12:00').getDay(), bymonth = {}; for (const d of dates) bymonth[d.slice(0, 7)] = (bymonth[d.slice(0, 7)] || 0) + 1;
   const walk = Object.values(st.steps), had = mine(st), own = [...had], lit = Object.fromEntries(Object.keys(SIGNS).map(id => [id, litOf(id, had).length])), moods = new Set(Object.values(st.diary).map(x => x.mood)), menu = Object.keys(often).length, kcal = homes.filter(b => b.part === 'kcal').flatMap(b => b.from), solid = homes.filter(b => !boxAt(b.part) && !homeAt(b.part));
-  return { login, ...seventh(st, list, sets, eats, own, login), seven: trials(st, list, { sets, eaten, fits, pr, part, pairs: Object.keys(st.paired).length, visits: Object.keys(st.visits).length, team, junk }), eras: Object.fromEntries(Object.keys(BOX).map(m => [m, rounds(m).filter(r => cleared(st, r)).length])), gems4: gotten(st, 'alumn').length, halls: homes.filter(b => boxAt(b.part) && b.lv > 6).length, built: solid.reduce((n, b) => n + b.from.length, 0), again: Math.max(0, ...Object.values(often)), meals: eats.length, cared: kcal.filter(x => eaten.has(x[0]) && sets[x[0]]).length, stroll: Object.keys(st.food).filter(d => st.food[d].items.length && st.steps[d] >= 8e3).length, anyway: Object.keys(st.diary).filter(d => sets[d] && [1, 2].includes(st.diary[d].mood)).length, wrote: longest(Object.keys(st.diary)), lasts: dates.filter(d => { const t = +new Date(d + 'T12:00'); return new Date(t + 864e5).getDate() === 1 && sets[ymd(t - 864e5)]; }).length, encore: Math.max(0, ...list.map(s => s.sets.length)), longs: list.filter(s => s.end && s.end - s.start >= 36e5).length, rolls: Object.values(st.draw).reduce((n, x) => n + Object.keys(x).length, 0), dupes: drawn(st).dupes, spent: paid(st, 'coin'), pulls, same, thaw, spare,
-    had, noodle, flora: LAMPS.filter(id => had.has(id)).length, fits, both: kcal.filter(x => eaten.has(x[0])).length, months: Object.values(bymonth).filter(n => n > 11).length, mondays: dates.filter(d => dow(d) === 1).length, wkend: dates.filter(d => dow(d) === 6 && sets[ymd(+new Date(d + 'T12:00') + 864e5)]).length, on: md => dates.filter(d => d.endsWith(md)).length, lucky: walk.filter(n => /888/.test(n)).length, self: self.size, most, cent, slots: Object.fromEntries(['feet', 'hat', 'pose', 'theme', 'coat', 'stick'].map(k => [k, own.filter(id => goodsOf(id)?.slot === k).length])), cute: own.filter(id => ITEMS[id]?.cute).length, stars: Object.values(lit).reduce((a, n) => a + n, 0), pairs: Object.keys(st.paired).length, pals: own.filter(id => ITEMS[id]?.slot === 'dog').length, late: late.size, lazy: Object.keys(st.diary).filter(d => !sets[d]).length, airy: Object.values(both).filter(n => n > 3).length, dates, visits: Object.keys(st.visits).length, season, equip, foes, hold, xmas, nye, hex, moods, menu, steps: garden(st).steps, flowers: garden(st).n, far: Math.max(0, ...walk), tenk: walk.filter(n => n >= 1e4).length, diary: Object.keys(st.diary).length, crew: Object.keys(st.met).length, closet: own.filter(id => ITEMS[id] && !['bg', 'stick'].includes(ITEMS[id].slot)).length, opened: Object.keys(st.chest).length, skies: own.filter(id => ITEMS[id]?.slot === 'bg').length, secrets: Object.values(EVENTS).filter(e => !e.star && own.includes(e.rows.at(-1)[2][0])).length + own.filter(id => /^(chen|yue|pking|pblow)00$/.test(id)).length, lit, signs: Object.values(lit).filter(n => n > 7).length, goods: own.filter(id => GOODS[id] && GOODS[id].slot !== 'theme').length, days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, heavy, bare, fed: longest(eaten), bones, full, boss: won, exam, trees, team, world: Object.values(st.world).reduce((a, n) => a + n, 0), coin, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...solid.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
+  return { login, combo, luxe: luxeSum(st), vips: Object.keys(st.met).filter(id => /^vip/.test(id)).length, sketch: own.filter(id => /^l[tb][ab]\d\d$/.test(id)).length, tribute: own.filter(id => /^p?ode\d\d$/.test(id)).length, shared: own.filter(id => /^pduo\d\d$/.test(id)).length, ...seventh(st, list, sets, eats, own, login), ...ninth(st, list, sets, own, now), seven: trials(st, list, { sets, eaten, fits, pr, part, pairs: Object.keys(st.paired).length, visits: Object.keys(st.visits).length, team, junk }), eras: Object.fromEntries(Object.keys(BOX).map(m => [m, rounds(m).filter(r => cleared(st, r)).length])), gems4: gotten(st, 'alumn').length, halls: homes.filter(b => boxAt(b.part) && b.lv > 6).length, built: solid.reduce((n, b) => n + b.from.length, 0), again: Math.max(0, ...Object.values(often)), meals: eats.length, cared: kcal.filter(x => eaten.has(x[0]) && sets[x[0]]).length, stroll: Object.keys(st.food).filter(d => st.food[d].items.length && st.steps[d] >= 8e3).length, anyway: Object.keys(st.diary).filter(d => sets[d] && [1, 2].includes(st.diary[d].mood)).length, wrote: longest(Object.keys(st.diary)), lasts: dates.filter(d => { const t = +new Date(d + 'T12:00'); return new Date(t + 864e5).getDate() === 1 && sets[ymd(t - 864e5)]; }).length, encore: Math.max(0, ...list.map(s => s.sets.length)), longs: list.filter(s => s.end && s.end - s.start >= 36e5).length, rolls: Object.values(st.draw).reduce((n, x) => n + Object.keys(x).length, 0), dupes: drawn(st).dupes, spent: paid(st, 'coin'), pulls, same, thaw, spare,
+    had, noodle, flora: LAMPS.filter(id => had.has(id)).length, fits, both: kcal.filter(x => eaten.has(x[0])).length, months: Object.values(bymonth).filter(n => n > 11).length, mondays: dates.filter(d => dow(d) === 1).length, wkend: dates.filter(d => dow(d) === 6 && sets[ymd(+new Date(d + 'T12:00') + 864e5)]).length, on: md => dates.filter(d => d.endsWith(md)).length, lucky: walk.filter(n => /888/.test(n)).length, self: self.size, most, cent, slots: Object.fromEntries(['feet', 'hat', 'pose', 'theme', 'coat', 'stick', 'hair'].map(k => [k, own.filter(id => goodsOf(id)?.slot === k).length])), cute: own.filter(id => ITEMS[id]?.cute).length, stars: Object.values(lit).reduce((a, n) => a + n, 0), pairs: Object.keys(st.paired).length, pals: own.filter(id => ITEMS[id]?.slot === 'dog').length, late: late.size, lazy: Object.keys(st.diary).filter(d => !sets[d]).length, airy: Object.values(both).filter(n => n > 3).length, dates, visits: Object.keys(st.visits).length, season, equip, foes, hold, xmas, nye, hex, moods, menu, steps: garden(st).steps, flowers: garden(st).n, far: Math.max(0, ...walk), tenk: walk.filter(n => n >= 1e4).length, diary: Object.keys(st.diary).length, crew: Object.keys(st.met).length, closet: own.filter(id => ITEMS[id] && !['bg', 'stick'].includes(ITEMS[id].slot)).length, opened: Object.keys(st.chest).length, skies: own.filter(id => ITEMS[id]?.slot === 'bg').length, secrets: Object.values(EVENTS).filter(e => !e.star && own.includes(e.rows.at(-1)[2][0])).length + own.filter(id => /^(chen|yue|pking|pblow)00$/.test(id)).length, lit, signs: Object.values(lit).filter(n => n > 7).length, goods: own.filter(id => GOODS[id] && GOODS[id].slot !== 'theme').length, days: Object.keys(sets).length, volume: Math.round(volume), cardio, pr, streak, run, leave, part: { chest: 0, back: 0, legs: 0, shoulder: 0, arms: 0, core: 0, ...part }, kinds: kinds.size, hours: Math.floor(minutes / 60), early: early.size, night: night.size, noon, newyear, back, friday, exact, heavy, bare, fed: longest(eaten), bones, full, boss: won, exam, trees, team, world: Object.values(st.world).reduce((a, n) => a + n, 0), coin, earned: coin - WAGE.start, goal, parts: ['chest', 'back', 'legs', 'shoulder', 'arms', 'core'].filter(m => part[m] >= 20).length, quiet: list.filter(s => s.quiet).length, top: Math.max(0, ...solid.map(b => b.lv)), food: Object.values(st.food).filter(f => f.items.length).length, inbody: st.inbody.length };
 }
 
 // 店裡的東西：衣服、姿勢、毛色、狗，加上松鼠鎮的裝飾和大型建築
-export const goodsOf = id => ITEMS[id] || GOODS[id];
+export const goodsOf = id => ITEMS[id] || GOODS[id] || CREW[id];
 // 三種來法：買的、抽到的；狗還可以靠牠的隱藏成就
 // 一次要問很多件的時候（角色那一頁問五十隻），把算好的 rewards(st) 當第三個參數傳進來，不要每一隻重算一次
 export const owns = (st, id, r) => !!(goodsOf(id) && (goodsOf(id).free || (r?.f.had || mine(st)).has(id) || (ITEMS[id]?.slot === 'dog' && (r || rewards(st)).dogs.includes(id)) || (ITEMS[id]?.feat && (r || rewards(st)).gifts.includes(id))));
 // 付了多少。st.own 記當時的價錢；舊版只記 1，那時候的價錢是 was
-export const paid = (st, k) => Object.entries(st.own).reduce((n, [id, v]) => { const i = goodsOf(id); return i && (i.gem ? 'gem' : 'coin') === k ? n + (v > 1 ? v : i.was || i[k]) : n; }, 0);
+export const paid = (st, k) => Object.entries(st.own).reduce((n, [id, v]) => { const i = goodsOf(id); return i && (i.gem ? 'gem' : 'coin') === k ? n + (v === 2 ? 0 : v > 1 ? v : i.was || i[k]) : n; }, 0);   // 2 是拆代號那一次送的
 // 錢包、成就、解鎖的地標，一次算好
 export function rewards(st, now) {
   const f = tally(st, now), feat = ([id, name, how, unit, goals, gems, get, hint]) => { const n = get(f), lv = goals.filter(g => n >= g).length; return { id, name, how, unit, goals, gems: gems.map(g => Math.ceil(g * UP)), n, lv, goal: goals[Math.min(lv, goals.length - 1)], done: lv === goals.length, mark: MARKS[id] && id, dog: DOGS[id] && id, hint }; }, feats = RULES.map(feat), got = new Set(feats.filter(x => x.mark && x.lv).map(x => x.id));
   for (const r in REGIONS) { const ids = inRegion(r), [, gem, ...was] = REGIONS[r], goals = [...was, ids.length]; feats.push({ ...feat([`set-${r}`, `${r}收集完成`, `解鎖${r}的地標`, '個', goals, goals.map(() => gem), () => ids.filter(id => got.has(id)).length]), region: r }); }
-  f.marks = got.size; feats.push(feat(['atlas', '台灣走透透', '收集幾座地標', '座', [10, 25, 50, 75, 100, 130, 150], [3, 6, 12, 25, 50, 80, 120], () => f.marks]));
-  feats.push(feat(['trips', '考察報告還沒交', '收集幾座中大以外的地標', '座', [5, 30, 80, 120, 144], [2, 8, 25, 50, 90], () => [...got].filter(id => MARKS[id][1] !== '中央大學').length]));
-  feats.push(feat(['godly', '中央你再神一點', '拿到幾個成就', '個', [25, 60, 120, 200, 260, 290], [3, 10, 25, 60, 100, 120], () => feats.filter(x => x.lv).length])); f.medals = feats.filter(x => x.lv).length; f.hush = feats.filter(x => x.hint && x.lv).length;
+  f.marks = got.size; feats.push(feat(['atlas', '台灣走透透', '收集幾座地標', '座', [10, 25, 50, 75, 100, 130, 150], [3, 6, 12, 25, 50, 80, 120], () => f.marks]), feat(['atla2', '地圖快畫滿了', '收集幾座地標', '座', [170, 190, 210], [100, 120, 160], () => f.marks]));
+  feats.push(feat(['trips', '考察報告還沒交', '收集幾座中大以外的地標', '座', [5, 30, 80, 120, 144, 184], [2, 8, 25, 50, 90, 120], () => [...got].filter(id => MARKS[id][1] !== '中央大學').length]));
+  feats.push(feat(['godly', '中央你再神一點', '拿到幾個成就', '個', [25, 60, 120, 200, 260, 290], [3, 10, 25, 60, 100, 120], () => feats.filter(x => x.lv).length]), feat(['godl2', '只看得到車尾燈', '拿到幾個成就', '個', [330, 370, 400], [100, 120, 160], () => feats.filter(x => x.lv).length])); f.medals = feats.filter(x => x.lv).length; f.hush = feats.filter(x => x.hint && x.lv).length;
   // 快蓋好的：進度過半的地標，最近的三座先在地圖上搭鷹架
   const soon = feats.filter(x => x.mark && !x.lv && !x.hint && x.n >= x.goal / 2).sort((a, b) => b.n / b.goal - a.n / a.goal).slice(0, 3).map(x => [x.id, Math.round(x.n / x.goal * 20) / 20]);
   const won = drawn(st), titles = TITLES.map(t => { const n = Math.min(t.goal, t.get(f)); return { ...t, n, got: n >= t.goal }; }), sum = a => a.reduce((x, y) => x + y, 0), swap = sum(Object.values(st.swap));
   const gem = f.login.gem + sum(feats.map(x => sum(x.gems.slice(0, x.lv)))) + f.boss * BONUS.boss + f.team * BONUS.team + f.days * BONUS.day + f.full * BONUS.full + f.pairs * BONUS.pair + sum(titles.filter(t => t.got).map(t => t.gem)) + won.gem;
-  return { f, feats, titles, crew: squad(st, f), coin: Math.max(0, f.coin + won.coin + swap * RATE - paid(st, 'coin') - spent(st)), gem: Math.max(0, gem - swap - paid(st, 'gem') - turnCost(st).gem), marks: [...got], dogs: feats.filter(x => x.dog && x.lv).map(x => x.id), gifts: Object.values(ITEMS).filter(i => i.feat && feats.find(x => x.id === i.feat[0])?.lv >= i.feat[1]).map(i => i.id), soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
+  return { f, feats, titles, crew: squad(st, f), coin: Math.max(0, f.coin + won.coin + swap * RATE - paid(st, 'coin') - spent(st)), gem: Math.max(0, gem - swap - paid(st, 'gem') - turnCost(st).gem - luxeSpent(st)), marks: [...got], dogs: feats.filter(x => x.dog && x.lv).map(x => x.id), gifts: Object.values(ITEMS).filter(i => i.feat && feats.find(x => x.id === i.feat[0])?.lv >= i.feat[1]).map(i => i.id), soon, days: f.days, run: f.run, leave: f.leave, next: feats.find(x => x.name.startsWith('環島') && !x.lv) };
 }
 // 買東西。成功回傳空字串，買不起就回傳還差多少
 export function buy(st, id) {

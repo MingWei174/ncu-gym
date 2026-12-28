@@ -24,7 +24,7 @@ function first(x, t, p) {
   if (tip) pencil(x, ...tip, -.75 + .12 * sin(t * 30));
 }
 // 第二張：五個人抬頭看。人單獨一層，天燈和煙火在他們後面
-function second(x, t, p) {
+function second(x, t, p, pad) {
   const e = soft(on(p, 12.4, 23)), s = .515 + .05 * e, X0 = 344 - 8 * e, a = min(0, X0 - 893 * s), b = H - 512 * s + 1, w = 1536 * s, h = 512 * s, at = (u, v) => [a + u * s, b + (v - 512) * s], n = soft(on(p, 18.4, 20.4)), rose = hump(on(p, 16.6, 20.6));
   x.drawImage(IM.b2, a, b, w, h); { const [X, Y] = at(300, 560); glow(x, X, Y, 210, '#FFF0C0', .8 * (1 - n)); rays(x, X, Y, 480, 18, t * .045, '#FFF6D8', .34 * (1 - n)); } ink(x, IM.b, a, b, w, h, .72);
   x.globalCompositeOperation = 'multiply'; if (rose) { x.fillStyle = `rgba(255,150,130,${.55 * rose})`; x.fillRect(0, 0, W, H); } if (n) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(38,32,118,${.92 * n})`); g.addColorStop(1, `rgba(92,84,184,${.8 * n})`); x.fillStyle = g; x.fillRect(0, 0, W, H); } x.globalCompositeOperation = 'source-over';
@@ -36,13 +36,13 @@ function second(x, t, p) {
     glow(x, ...at(893, 1000), 190, '#FFC47A', .4 * n);
   }
   { const [u, v] = at(680, 696), d = 430 * s, g = 328 * s; x.drawImage(IM.p, u, v, d, g); if (n) { x.save(); x.globalAlpha = .52 * n; x.drawImage(IM.dim, u, v, d, g); x.restore(); } }
-  write(x, IM.gb, IM.wb, 16, 118, 138, 91, soft(on(p, 14, 16.2)), t);   // 寫在左邊的天空，不壓到碑和人
+  write(x, IM.gb, IM.wb, pad + 16, 118, 138, 91, soft(on(p, 14, 16.2)), t);   // 寫在左邊的天空，不壓到碑和人
   if (n < 1) leafy(x, t, 24, FLAME, 1 - n * .8); if (p > 13.2) for (let i = 0; i < 9; i++) { const k = ((p - 13.2) * (.2 + rnd(i) * .1) + rnd(i + 2) * .5) % 1.15, X = 40 + rnd(i + 6) * 400 + sin(t + i) * 14, Y = 210 - 260 * k + 40 * k * k; cap(x, i, X, Y, 20 + rnd(i) * 26, t * (.5 + rnd(i)) * (i % 2 ? 1 : -1) + i, min(1, k * 6) * (1 - .35 * n)); }
 }
-export function gradSketch(x, t) {
+export function gradSketch(x, t, pad = 0) {
   if (!ready()) { paper(x); return pencil(x, 200 + 60 * sin(t * 2), 130 + 26 * sin(t * 5), -.75); }
   const p = (t + 8) % 28, fly = on(p, 11.2, 13.4);
-  if (p < 12.3) first(x, t, p); else if (p < 24.4) second(x, t, p);
+  if (p < 12.3) first(x, t, p); else if (p < 24.4) second(x, t, p, pad);
   else {   // 縮成一張拍立得，貼在紙上
     const k = soft(on(p, 24.4, 25.8)), out = soft(on(p, 27.3, 28)), s = 1 - .46 * k; paper(x); x.save(); x.globalAlpha = 1 - out; x.translate(W / 2 - 4 * k, H / 2 - 12 * k); x.rotate(-.05 * k); x.scale(s, s); x.shadowColor = 'rgba(60,40,70,.45)'; x.shadowBlur = 16 * k; x.shadowOffsetY = 6 * k; x.fillStyle = '#FFFFFF'; if (k) x.fillRect(-W / 2 - 16, -H / 2 - 16, W + 32, H + 92); x.shadowColor = 'transparent'; x.beginPath(); x.rect(-W / 2, -H / 2, W, H); x.clip(); x.translate(-W / 2, -H / 2); second(x, t, 24.4); x.restore();
     x.save(); x.globalAlpha = on(p, 25.4, 26.2) * (1 - out); x.translate(W / 2 - 4, H / 2 - 12); x.rotate(-.05); x.fillStyle = '#4A3A6E'; x.font = '700 17px GoRound, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('國立中央大學　畢業快樂', 0, 96); x.fillStyle = 'rgba(255,214,120,.8)'; x.translate(-104, -70); x.rotate(-.6); x.fillRect(-26, -7, 52, 14); x.restore(); leafy(x, t, 8, FLAME, k * (1 - out));

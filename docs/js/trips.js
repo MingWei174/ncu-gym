@@ -7,10 +7,10 @@ import { curve, ground, mist, oaks, pines, prism, ripple } from './views.js';
 
 const { P, poly, L, R, flat, box, oval, disc, cyl, line, gable, wl, wr, shade, bush, flag, pine, oak, lite, dark, lit } = kit, { sin, cos, PI, abs, max, min, floor } = Math, TAU = PI * 2;
 // 一圈（橢圓的路、湖）：中心、兩個半徑
-const loop = (x, y, a, b, n = 36) => Array.from({ length: n }, (_, i) => P(x + cos(i / n * TAU) * a, y + sin(i / n * TAU) * b)), fill = (o, l, s) => { const { c } = o; c.fillStyle = s; c.beginPath(); l.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a, b)); c.closePath(); c.fill(); }, stroke = (o, l, s, w) => { const { c, z } = o; c.strokeStyle = s; c.lineWidth = w * z; c.lineCap = c.lineJoin = 'round'; c.beginPath(); l.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a, b)); c.stroke(); };
+export const loop = (x, y, a, b, n = 36) => Array.from({ length: n }, (_, i) => P(x + cos(i / n * TAU) * a, y + sin(i / n * TAU) * b)), fill = (o, l, s) => { const { c } = o; c.fillStyle = s; c.beginPath(); l.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a, b)); c.closePath(); c.fill(); }, stroke = (o, l, s, w) => { const { c, z } = o; c.strokeStyle = s; c.lineWidth = w * z; c.lineCap = c.lineJoin = 'round'; c.beginPath(); l.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a, b)); c.stroke(); };
 // 乳牛：a、b 是腳底中間，f 是朝哪邊
 const cow = (a, b, s = 1, f = 1, c = '#3A3340') => { const q = (u, v) => [a + u * s * f, b + v * s]; for (const u of [-9, -5, 6, 10]) line([q(u, -7), q(u, 0)], '#F4EFEA', 3 * s); oval(...q(0, -12), 13 * s, 7.4 * s, '#FFFFFF'); oval(...q(-5, -14), 5 * s, 3.6 * s, c); oval(...q(5, -10), 4.4 * s, 3 * s, c); line([q(-12, -15), q(-15, -8)], '#F4EFEA', 1.6 * s); oval(...q(14, -18), 5.6 * s, 5 * s, '#FFFFFF'); oval(...q(17.4, -15.6), 3.6 * s, 2.8 * s, '#F6B8B4'); oval(...q(11.4, -22), 2.4 * s, 1.6 * s, c); oval(...q(15.4, -19), 1 * s, 1.2 * s, '#2B2233'); oval(...q(2, -5.6), 3 * s, 1.8 * s, '#F6B8B4'); };
-const lamp = (x, y, z) => { const [a, b] = P(x, y, z); oval(a, b, 3.6, 4.2, lit() ? '#FFD36B' : '#E2453A', lit() ? 1 : 0); };
+export const lamp = (x, y, z) => { const [a, b] = P(x, y, z); oval(a, b, 3.6, 4.2, lit() ? '#FFD36B' : '#E2453A', lit() ? 1 : 0); };
 
 const CAVE = [0, 22];   // 翟山坑道洞口的中心（畫面上的位置）
 
