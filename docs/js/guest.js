@@ -23,7 +23,7 @@ export function unpack(text) {
   const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []).filter(Array.isArray), spot = new Set(), free = n => Number.isInteger(n) && n >= 0 && n < MOST && !spot.has(n) && !!spot.add(n), used = new Set(), at = {}, marks = [], land = [];
   const key = (Array.isArray(d.key) ? d.key : []).map(k => String(k).split(' ')).map(([p, lv]) => [p, +lv]), rows = d.v === 1 ? arr(d.list, 1500) : [...String(d.lots || '').slice(0, MOST)].flatMap((c, n) => { const k = key[ABC.indexOf(c)]; return k ? [[...k, n]] : []; });
   const list = rows.filter(([p, lv, n]) => HALL[p] && Number.isInteger(lv) && lv > 0 && lv <= topOf(p) && free(n)).map(([part, lv, n], i) => ({ k: `g|${i}`, part, lv, at: n }));
-  const deco = arr(d.decos, 200).filter(([id, n]) => GOODS[id]?.slot === 'deco' && free(n)).map(([id, n]) => ({ k: `deco|${id}`, deco: id, at: n }));
+  const deco = arr(d.decos, 600).filter(([id, n]) => GOODS[id]?.slot === 'deco' && free(n)).map(([id, n], i) => ({ k: `deco|${id}|${i}`, deco: id, at: n }));
   for (const b of [...list, ...deco]) used.add(cellOf(b.at));
   // plan：地圖重排以前包的，校外的照新的規則重新找位子。2 是新城開大道以前包的，剛好在大道上的也重新找。位子沒問題的不動
   const city = BLOCKS.filter(b => inCity(...b)), ok = ([id, a, b]) => d.plan > 2 || inside(a, b) || (d.plan === 2 && canSit(a, b, id)), open = arr(d.open, 600).filter(([id]) => Object.hasOwn(MARKS, id) || GOODS[id]?.slot === 'land'), kept = new Set(open.filter(ok).map(p => `${p[1]},${p[2]}`));

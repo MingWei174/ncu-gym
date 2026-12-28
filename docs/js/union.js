@@ -65,14 +65,17 @@ export const RADIOS = [
   ['各自的軌道', '走下觀測台，換我們自己發光。', ['rplaz', 'brbit', 'raste', 'rgrow'], ['balnp', 'wings', 'halo', 'rainb', 'dream', 'prun', 'rtail'], ['#F6E8FF', '#B08CFF', '#1C1650'], '#2A1C66'],
 ].map(rows('radio'));
 const BY = { union: ROUNDS, alumn: GRADS, radio: RADIOS }, EVERY = Object.values(BY).flat(); export const rounds = m => (m ? BY[m] : EVERY), roundOf = key => EVERY.find(r => r.key === key);
-const SMALL = { union: ['x4', ...many('s1', 2), 'g10', ...many('g5', 2), ...many('c300', 3), ...many('c200', 4), ...many('c100', 7)], alumn: ['x4', ...many('s1', 2), 'g20', ...many('g10', 2), ...many('c500', 2), ...many('c300', 4), ...many('c200', 8)], radio: ['x4', ...many('s1', 3), ...many('g20', 2), ...many('g10', 3), ...many('c500', 3), ...many('c300', 6), ...many('c200', 10)] };
+const SMALL = { union: ['x4', ...many('s1', 2), 'g5', ...many('c300', 4), ...many('c200', 5), ...many('c100', 7)], alumn: ['x4', ...many('s1', 2), 'g10', ...many('c500', 2), ...many('c300', 6), ...many('c200', 8)], radio: ['x4', ...many('s1', 3), 'g10', 'g5', ...many('c500', 3), ...many('c300', 9), ...many('c200', 10)] };
+// 2026-12-29 以前一輪最多拿得回六成五的鑽石，再加上代幣，常常不用付就轉完。那時候已經開始轉的輪次照舊，轉到一半不換規則（st.coined.begun：改的那一刻開始轉過幾輪）
+const WAS = { union: ['x4', ...many('s1', 2), 'g10', ...many('g5', 2), ...many('c300', 3), ...many('c200', 4), ...many('c100', 7)], alumn: ['x4', ...many('s1', 2), 'g20', ...many('g10', 2), ...many('c500', 2), ...many('c300', 4), ...many('c200', 8)], radio: ['x4', ...many('s1', 3), ...many('g20', 2), ...many('g10', 3), ...many('c500', 3), ...many('c300', 6), ...many('c200', 10)] };
+const early = (st, r) => EVERY.indexOf(r) < (st.coined?.begun || 0); export const begun = st => EVERY.filter(r => count(st, r)).length, twice = (st, r) => (early(st, r) ? 10 : 3);   // twice：已經有的東西又轉到，換幾顆鑽石
 // 這一輪的三種賞 [代號, 名稱, 獎品]
-export const tiers = r => [['A', '大獎', r.big], ['B', '中獎', r.mid], ['C', '小獎', SMALL[r.m].slice(0, sizeOf(r.m) - r.big.length - r.mid.length)]];   // 有三輪的中獎多一個稱號，最後面的 100 金幣就少一份
+export const tiers = (r, old) => [['A', '大獎', r.big], ['B', '中獎', r.mid], ['C', '小獎', (old ? WAS : SMALL)[r.m].slice(0, sizeOf(r.m) - r.big.length - r.mid.length)]];   // 有三輪的中獎多一個稱號，最後面的 100 金幣就少一份
 export const tierOf = (r, id) => (BOX[r.m].hide?.includes(id) ? 'H' : BOX[r.m].specials.includes(id) ? 'S' : r.big.includes(id) ? 'A' : r.mid.includes(id) ? 'B' : 'C');
 const box = (st, r) => Object.entries(st.draw[r.key] || {}).filter(([no]) => +no <= sizeOf(r.m)).map(([, id]) => id);
 export const count = (st, r) => box(st, r).length;
 // 還在機器裡的：每一種賞剩哪些
-export const inside = (st, r) => { const out = box(st, r); return tiers(r).map(([k, name, ids]) => ({ k, name, ids, left: ids.filter(id => { const i = out.indexOf(id); if (i < 0) return true; out.splice(i, 1); return false; }) })); };
+export const inside = (st, r) => { const out = box(st, r); return tiers(r, early(st, r)).map(([k, name, ids]) => ({ k, name, ids, left: ids.filter(id => { const i = out.indexOf(id); if (i < 0) return true; out.splice(i, 1); return false; }) })); };
 export const cleared = (st, r) => { const got = box(st, r); return r.big.every(id => got.includes(id)); };
 export const isOpen = (st, r) => EVERY.slice(0, EVERY.indexOf(r)).every(x => cleared(st, x));   // 前面的都集滿才開；畢聯會第 1 輪排在學生會第 12 輪後面，成為小行星再排在畢聯會後面
 export const nowOn = st => EVERY.find(r => isOpen(st, r) && !cleared(st, r)) || EVERY.at(-1);   // 現在轉到哪一輪

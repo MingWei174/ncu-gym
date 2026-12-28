@@ -9,7 +9,7 @@ import { CREW, garden, squad } from './life.js';
 import { logins } from './login.js';
 import { luxeSpent, luxeSum } from './luxe.js';
 import { GEM7, SEVEN, trials } from './seven.js';
-import { drawn, EVENTS, LAMPS, mine, spent } from './prize.js';
+import { copies, drawn, EVENTS, LAMPS, mine, spent } from './prize.js';
 import { litOf, SIGNS } from './signs.js';
 import { TITLES } from './titles.js';
 import { BOX, boxAt, cleared, gotten, rounds, turnCost } from './union.js';
@@ -681,7 +681,7 @@ function seventh(st, list, sets, eats, own, login) {
   return { showed: login.days.filter(d => sets[d]).length, bought: Object.keys(st.own).length, clean, twin: list.filter((s, i) => i && new Set(s.sets.map(x => x.ex)).size > 3 && kind(s) === kind(list[i - 1])).length, mask: +/[○◯〇●＊*_]/.test(st.name),
     reps: list.reduce((n, s) => n + s.sets.reduce((a, x) => a + (['sec', 'min'].includes(EX[x.ex]?.load) ? 0 : x.reps), 0), 0), setsum: Object.values(sets).reduce((a, n) => a + n, 0), load: Math.round(Math.max(0, ...list.map(s => moved(st, s)))), wdays: new Set(dates.map(d => new Date(d + 'T12:00').getDay())).size, firsts: dates.filter(d => d.endsWith('-01')).length,
     noted: Object.keys(st.notes).length, tpls: st.tpl.length, gyms: new Set(list.map(s => s.gym)).size, tens: list.filter(s => s.sets.length > 9 && s.sets.every(x => x.reps === 10)).length, midn: list.filter(s => s.end && ymd(s.end) !== ymd(s.start)).length, plate: Math.max(0, ...Object.values(st.food).map(f => f.items.length)), green: eats.filter(i => GREEN.test(i.name)).length, eggs: eats.filter(i => EGG.test(i.name)).length,
-    wkstep: Math.max(0, ...Object.values(week)), strode: longest(Object.keys(st.steps).filter(d => st.steps[d] >= 8e3)), fused: Object.keys(st.town.into).length, shifted: Object.keys(st.town.at).length + Object.keys(st.town.spot).length, swaps: Object.keys(st.swap).length, dressed: BODY10.filter(k => slots.has(k)).length };
+    wkstep: Math.max(0, ...Object.values(week)), strode: longest(Object.keys(st.steps).filter(d => st.steps[d] >= 8e3)), fused: Object.keys(st.town.into).length, shifted: Object.keys(st.town.at).filter(k => k.split('|').length < 3).length + Object.keys(st.town.spot).length, swaps: Object.keys(st.swap).length, dressed: BODY10.filter(k => slots.has(k)).length };
 }
 // 第九批成就要數的東西
 const LIGHTS = ['gasla', 'kapla', 'conla', 'whala', 'moola', 'umbla', 'jella', 'bamla', 'tifla', 'senla', 'bulla', 'sigla', 'popsi', 'lamps', 'snowd'];
@@ -750,6 +750,13 @@ export function buy(st, id) {
   const [k, name] = i.gem ? ['gem', '顆鑽石'] : ['coin', '金幣'], less = i[k] - r[k];
   if (less > 0) return `還差 ${less} ${name}`;
   st.own[id] = i[k]; if (i.slot === 'land') seat(st, id); return '';
+}
+// 多的裝飾：n 是正的就換掉幾個變鑽石（至少留一個），負的就用一樣多的鑽石換回來。k 是地圖上的哪一個，不說就是最後放的。鑽石不夠回傳還差幾顆
+export function melt(st, id, n, k) {
+  const m = Math.abs(n), c = copies(st, id, m), at = st.town.at, last = `deco|${id}|${c.n}`; if (n > 0 ? c.n <= m : c.out < m) return 0;
+  if (n < 0 && c.back > rewards(st).gem) return c.back - rewards(st).gem;
+  if (n === 1 && k && at[last] != null) at[k] = at[last];   // 換掉的是他點的那一個：最後那個的位子讓給它，編號才不會斷
+  if (!(st.melt[id] = c.out + n)) delete st.melt[id]; return 0;
 }
 // 穿上或脫下：v 是「代號.第幾個顏色」。同一件再點一次就脫掉
 export function wear(st, who, v) {

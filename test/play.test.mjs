@@ -148,9 +148,9 @@ test('每月松果箱：換過內容，以前抽到的還在，剩下的張數�
   assert.equal(R.rewards(s, NOW).titles.find(t => t.id === 'florak').n, 1); P.LAMPS.forEach((id, m) => { s.draw[`pine27${String(m + 1).padStart(2, '0')}`] = { 1: id }; }); assert.ok(R.rewards(s, NOW).titles.find(t => t.id === 'florak').got);
 });
 
-test('一次撕好幾張：同一批裡第二件重複的換鑽石，原本的存檔不會先被動到，剩幾張就撕幾張', () => {
+test('一次撕好幾張：同一批裡第二件重複的裝飾先留著，原本的存檔不會先被動到，剩幾張就撕幾張', () => {
   const ev = P.pine(+new Date('2026-12-26T12:00')), s = st(), lamp = ev.rows[2][2][0], [, , before] = P.pool(s, ev), at = P.pool(s, ev).slice(0, 2).flatMap(r => r.left).length, n = P.pool(s, ev).flatMap(r => r.left).length;
-  let i = 0; const list = P.pulls(s, ev, [3, 9, 9, 12], () => (at + .5) / (n - i++)); assert.deepEqual(list.map(x => [x.no, x.id]), [[3, lamp], [9, lamp], [12, lamp]], '同一號不會撕兩次'); assert.deepEqual(list.map(x => x.dup), [0, ev.rows[2][1], ev.rows[2][1]]); assert.deepEqual(s.draw, {}); assert.equal(before.left.length, 3);
+  let i = 0; const list = P.pulls(s, ev, [3, 9, 9, 12], () => (at + .5) / (n - i++)); assert.deepEqual(list.map(x => [x.no, x.id]), [[3, lamp], [9, lamp], [12, lamp]], '同一號不會撕兩次'); assert.deepEqual(list.map(x => [x.dup, x.more]), [[0, false], [0, true], [0, true]]); assert.deepEqual(P.again(true, 'puff', 40), { dup: 40, more: false }, '不是裝飾的照舊換鑽石'); assert.deepEqual(s.draw, {}); assert.equal(before.left.length, 3);
   for (let k = 1; k <= 38; k++) P.tear(s, ev, k); assert.equal(P.pulls(s, ev, [38, 39, 40, 41, 42]).length, 2); assert.equal(Object.keys(s.draw[ev.key]).length, 38);
 });
 
@@ -187,11 +187,27 @@ test('成為小行星：畢聯會集滿才開，十二輪各四十次，120 次�
 });
 
 test('抽到自己買過的，換成的鑽石真的有進帳', () => {
-  const s = st({ draw: { union0001: { 1: 'hoodie' } } }), dup = () => R.rewards(s, NOW).feats.find(f => f.id === 'tendr').n; assert.deepEqual([P.drawn(s).gem, dup()], [0, 0]); s.own.hoodie = 900; assert.deepEqual([P.drawn(s).gem, dup()], [10, 1]); assert.ok(P.mine(s).has('hoodie'));
+  const s = st({ draw: { union0001: { 1: 'hoodie' } } }), dup = () => R.rewards(s, NOW).feats.find(f => f.id === 'tendr').n; assert.deepEqual([P.drawn(s).gem, dup()], [0, 0]); s.own.hoodie = 900; assert.deepEqual([P.drawn(s).gem, dup()], [3, 1]); s.coined = { begun: 1 }; assert.equal(P.drawn(s).gem, 10, '調低以前就開始轉的那一輪，照舊的算'); s.draw = { union0001: { 1: 'x4' } }; s.own = {}; s.chest = { b2612281: 'hoodie' }; s.draw.union0002 = { 1: 'hoodie' }; assert.equal(P.drawn(s).gem, 3, '寶箱先開到、扭蛋又轉到，也算重複'); assert.ok(P.mine(s).has('hoodie'));
+});
+
+test('扭蛋的鑽石調低：已經開始轉的那一輪照舊，下一輪才用新的；一輪拿回來的不到兩成', () => {
+  const small = (s, r) => U.inside(s, r).find(x => x.k === 'C').ids, gems = l => l.reduce((n, id) => n + (id[0] === 'g' ? +id.slice(1) : 0), 0), s = st(); U.turn(s, U.ROUNDS[0], () => .99); s.coined = { union: 0 }; C.settle(s); assert.equal(s.coined.begun, 1);
+  assert.deepEqual([gems(small(s, U.ROUNDS[0])), gems(small(s, U.ROUNDS[1]))], [20, 5]); for (let i = 1; i < U.SIZE; i++) assert.ok(U.turn(s, U.ROUNDS[0], () => .5)); assert.equal(U.count(s, U.ROUNDS[0]), U.SIZE); assert.equal(U.inside(s, U.ROUNDS[0]).flatMap(x => x.left).length, 0); C.settle(s); assert.equal(s.coined.begun, 1, '只記那一次');
+  for (const m of ['union', 'alumn', 'radio']) { const r = U.rounds(m)[4], all = gems(small(st(), r)) + 3 * r.mid.length; assert.ok(all < U.sizeOf(m) * U.PRICE * .2, `${m} 全部都有了，拿回 ${all}`); }
+});
+
+test('裝飾可以放很多個：又抽到先留著，要換鑽石才換，換了也換得回來；以前自動換掉的鑽石不變', () => {
+  const ev = P.pine(+new Date('2026-12-26T12:00')), lamp = ev.rows[2][2][0], s = st({ draw: { [ev.key]: { 1: lamp, 2: lamp } } }), at = () => Object.keys(s.town.at).filter(k => k.startsWith('deco|')).sort(), gem = () => R.rewards(s, NOW).gem;
+  const old = gem(); C.settle(s); assert.deepEqual([s.melt, gem(), at()], [{ [lamp]: 1 }, old, [`deco|${lamp}`]], '以前的：第二個已經換成鑽石了'); assert.deepEqual(P.copies(s, lamp), { n: 1, out: 1, sell: 0, back: 15 });
+  s.draw[ev.key][3] = lamp; C.settle(s); assert.deepEqual([gem(), at()], [old, [`deco|${lamp}`, `deco|${lamp}|2`]], '新抽到的先留著，多放一個'); assert.notEqual(s.town.at[`deco|${lamp}`], s.town.at[`deco|${lamp}|2`]);
+  const spot = s.town.at[`deco|${lamp}|2`]; assert.equal(R.melt(s, lamp, 1, `deco|${lamp}`), 0); C.settle(s); assert.deepEqual([gem(), at(), s.town.at[`deco|${lamp}`]], [old + 15, [`deco|${lamp}`], spot], '換掉第一個，第二個留在原地'); R.melt(s, lamp, 1); assert.equal(s.melt[lamp], 2, '最少留一個');
+  assert.equal(R.melt(s, lamp, -2), 0); C.settle(s); assert.deepEqual([gem(), at().length, s.melt], [old - 15, 3, {}], '兩個都換回來'); s.swap = { 1766700000000: 1e4 }; R.melt(s, lamp, 1); assert.ok(R.melt(s, lamp, -1) > 0, '鑽石不夠就換不回來'); assert.equal(s.melt[lamp], 1);
+  const b = C.settle(C.readBackup(JSON.stringify({ ...s, v: 1 }))); assert.deepEqual([b.melt, b.town.at], [s.melt, C.settle(s).town.at], '備份帶得走'); assert.deepEqual(C.readBackup(JSON.stringify({ v: 1, sessions: [], melt: { fl11: -1, 'x<': 2, fl10: 3 } })).melt, { fl10: 3 });
+  assert.deepEqual(C.merge3({}, { melt: { fl11: 1 } }, { melt: { fl11: 2, fl10: 1 } }).melt, { fl11: 2, fl10: 1 }, '兩台都剛更新，取多的'); assert.deepEqual(C.merge3({ melt: { fl11: 2 } }, { melt: { fl11: 1 } }, { name: '還沒更新的那台' }).melt, { fl11: 1 });
 });
 
 test('改價錢：第一次打開新版就記下以前付錢轉了幾次，之後再轉不會多記；備份、兩台合併都留得住', () => {
-  const s = st(); for (let i = 0; i < 16; i++) U.turn(s, U.ROUNDS[0], () => .9); s.draw.onyx2612 = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 'c100'])); C.settle(s); assert.deepEqual(s.coined, { union: 6, onyx2612: 4 }); const was = R.rewards(s, NOW); assert.equal(P.spent(s), 6 * U.COIN + 4 * 100);
+  const s = st(); for (let i = 0; i < 16; i++) U.turn(s, U.ROUNDS[0], () => .9); s.draw.onyx2612 = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 'c100'])); C.settle(s); assert.deepEqual(s.coined, { union: 6, onyx2612: 4, begun: 1 }); const was = R.rewards(s, NOW); assert.equal(P.spent(s), 6 * U.COIN + 4 * 100);
   for (let i = 0; i < 3; i++) U.turn(s, U.ROUNDS[0], () => .9); C.settle(s); assert.equal(s.coined.union, 6); assert.ok(U.turnCost(s).gem === 3 * U.PRICE && R.rewards(s, NOW).coin >= was.coin, '新轉的用鑽石，金幣不會少'); assert.deepEqual(C.settle(C.readBackup(JSON.stringify(C.portable(s)))).coined, s.coined);
   assert.deepEqual(C.land(s, C.merge3(s, { ...s }, { ...s, coined: undefined, name: '別台' })).coined, s.coined, '還沒更新的那台把它弄丟了，也留得住'); assert.deepEqual(C.merge3(st(), { ...st(), coined: { union: 2 } }, { ...st(), coined: { union: 5, onyx2612: 1 } }).coined, { union: 5, onyx2612: 1 });
   assert.equal(C.readBackup(JSON.stringify({ v: 1, sessions: [], coined: { union: -4, 'x<': 5, onyx2612: 3 } })).coined.union, undefined);

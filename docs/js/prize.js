@@ -1,11 +1,12 @@
 // 松果賞：像一番賞那樣自己挑一張籤撕開。每張都有獎，整箱幾張、剩什麼都看得到；只能用練習換來的籤和金幣，沒有真錢
 // 存檔只記「哪一箱的第幾張抽到什麼」：st.draw = { snow2612: { 7: 'g5' } }
 import { SIGNS } from './signs.js';
+import { GOODS } from './goods.js';
 import { intake, monday, quests, weekly, ymd } from './core.js';
 import { duetSpent, SIDES, sideOf } from './duet.js';
 import { logins } from './login.js';
 import { along, luxeIds, spareOf } from './luxe.js';
-import { boxAt, rounds, turnCost, WITH } from './union.js';
+import { boxAt, rounds, turnCost, twice, WITH } from './union.js';
 
 export const GIFT = 5, STAMPS = [[10, 'g15'], [20, 's1'], [30, 'g40'], [40, 's1']];   // 每次活動一進來先送幾張；集章：撕滿幾張另外送什麼
 const many = (id, n) => Array(n).fill(id);
@@ -82,30 +83,36 @@ export function tear(st, ev, no, rnd = () => crypto.getRandomValues(new Uint32Ar
   const mine = st.draw[ev.key] ||= {}, left = pool(st, ev).flatMap(r => r.left); if (mine[no] || !left.length || !(no >= 1 && no <= size(ev))) return null;
   return mine[no] = left[Math.floor(rnd() * left.length)];
 }
-// 抽到的東西加起來：東西、金幣、鑽石、彩虹種子。又抽到同一件，就照賞別換成鑽石
+// 抽到的東西加起來：東西、金幣、鑽石、彩虹種子。又抽到同一件，就照賞別換成鑽石；裝飾可以放很多個，所以先留著，玩家說要換才換
+// more：每一種裝飾多的那幾個各值幾顆，貴的排前面。st.melt 記換掉了幾個；還沒有這一格的存檔，以前重複的都已經換掉了
+export const small = id => GOODS[id]?.slot === 'deco', gone = (st, id, l) => Math.min(l.length, st.melt ? st.melt[id] || 0 : l.length), sumOf = l => l.reduce((a, b) => a + b, 0);
 export function drawn(st) {
-  const got = new Set(), had = new Set(Object.keys(st.own)); let coin = 0, gem = 0, seed = 0, dupes = 0;
-  const add = (id, dup = 0) => { const [, k, n] = id.match(/^([gcsx])(\d+)$/) || []; k === 'x' ? 0 : k === 'g' ? gem += +n : k === 'c' ? coin += +n : k ? seed += +n : got.has(id) || had.has(id) ? (gem += dup, dupes++) : got.add(id); };   // 自己買過的也算已經有
+  const got = new Set(), had = new Set(Object.keys(st.own)), more = {}; let coin = 0, gem = 0, seed = 0, dupes = 0;
+  const add = (id, dup = 0) => { const [, k, n] = id.match(/^([gcsx])(\d+)$/) || []; k === 'x' ? 0 : k === 'g' ? gem += +n : k === 'c' ? coin += +n : k ? seed += +n : got.has(id) || had.has(id) ? (dupes++, small(id) ? (more[id] ||= []).push(dup) : gem += dup) : got.add(id); };   // 自己買過的也算已經有
+  for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱。只開得到還沒有的，所以排最前面
   for (const key of Object.keys(st.draw).sort((a, b) => a.slice(-4).localeCompare(b.slice(-4)))) {
     const ev = boxOf(key); if (!ev) continue; const ids = Object.values(st.draw[key]);
     for (const id of ids) add(id, ev.rows.find(r => r[2].includes(id))?.[1]); if (ids.length >= size(ev)) add(ev.last, 60);
     if (ev.id !== 'pine' && !ev.star) for (const [n, id] of STAMPS) if (ids.length >= n) add(id);
   }
-  for (const r of rounds()) for (const id of Object.values(st.draw[r.key] || {})) if (!boxAt(id)) for (const x of [id, ...WITH[id] || []]) add(x, 10);   // 學生會、畢聯會扭蛋
+  for (const r of rounds()) for (const id of Object.values(st.draw[r.key] || {})) if (!boxAt(id)) for (const x of [id, ...WITH[id] || []]) add(x, twice(st, r));   // 三台扭蛋
   for (const id of st.prime || []) got.add(id);   // 石破花開：改規則那次補送的原色版
   for (const [k, d] of Object.entries(st.draw)) { const s = SIDES[sideOf(k)]; if (s) for (const id of Object.values(d)) if (id !== s.house && !/^k\d/.test(id)) add(id, 10); }
   for (const s of Object.values(SIDES)) if (got.has(s.hide[0])) for (const id of [s.stand, ...s.more]) got.add(id);   // 原色版的人物帶著平常站的姿勢來，花令月還有三個跟小狗小貓的
   for (const id of luxeIds(st)) if (!/^k\d/.test(id)) for (const x of along(id)) add(x, spareOf(id));   // 月奢華松果箱：套裝帶著自己的姿勢
-  for (const id of Object.values(st.chest)) if (!/^t\d/.test(id)) add(id);   // 魔王的寶箱
   for (const id of logins(st).got) if (!/^[gkx]\d/.test(id)) add(id);   // 登入里程碑送的東西；鑽石、代幣、寶箱各自在別的地方算
-  return { got, coin, gem, seed, dupes };
+  for (const id in more) { more[id].sort((a, b) => b - a); gem += sumOf(more[id].slice(0, gone(st, id, more[id]))); }
+  return { got, coin, gem, seed, dupes, more };
 }
+// 有的那種裝飾，現在有幾個、換掉幾個；再換掉 k 個得幾顆（sell）、換回 k 個要幾顆（back）
+export function copies(st, id, k = 1) { const l = drawn(st).more[id] || [], out = gone(st, id, l); return { n: 1 + l.length - out, out, sell: sumOf(l.slice(out, out + k)), back: sumOf(l.slice(Math.max(0, out - k), out)) }; }
 // 有的東西：買的、抽到的、寶箱開到的
 export const mine = st => new Set([...Object.keys(st.own), ...drawn(st).got]);
 // 撕到過的隱藏賞 { 哪一箱: 什麼 }。每月松果箱的那幾張店裡也買得到，所以看的是籤，不是有沒有這件東西
 export const veiled = st => Object.fromEntries(Object.keys(st.draw).flatMap(key => { const id = boxOf(key)?.rows.find(r => r[0] === 'S')?.[2][0]; return id && Object.values(st.draw[key]).includes(id) ? [[key, id]] : []; }));
-// 一次撕好幾張，照號碼一張一張抽：前面剛抽到的，後面再抽到就算重複。dup 是換成幾顆鑽石
-export function pulls(st, ev, nos, rnd) { const s = structuredClone(st); return nos.flatMap(no => { const own = mine(s), id = tear(s, ev, no, rnd); return id ? [{ no, id, dup: own.has(id) ? ev.rows.find(r => r[2].includes(id))[1] : 0 }] : []; }); }
+export const again = (had, id, dup) => ({ dup: had && !small(id) ? dup : 0, more: had && small(id) });   // 又抽到一樣的：dup 是換成幾顆鑽石，more 是裝飾，先留著再問
+// 一次撕好幾張，照號碼一張一張抽：前面剛抽到的，後面再抽到就算重複
+export function pulls(st, ev, nos, rnd) { const s = structuredClone(st); return nos.flatMap(no => { const own = mine(s), id = tear(s, ev, no, rnd); return id ? [{ no, id, ...again(own.has(id), id, ev.rows.find(r => r[2].includes(id))[1]) }] : []; }); }
 // 花在抽獎的金幣。過期的活動也要算，所以從存檔的箱子反推是哪一次
 export const spent = st => Object.keys(st.draw).map(boxOf).filter(Boolean).reduce((n, ev) => n + tickets(st, ev).paid * ev.price, turnCost(st).coin + duetSpent(st));
 // 還剩多久：首頁的按鈕和抽獎頁都用

@@ -14,7 +14,8 @@ import { GOODS } from './goods.js';
 import * as Ground from './grounds.js';
 import { garden } from './life.js';
 import { dayText, Moves } from './log.js';
-import { MARKS, moveSite, rewards, sites } from './rewards.js';
+import { MARKS, melt, moveSite, rewards, sites } from './rewards.js';
+import { copies } from './prize.js';
 import { homeAt, ofKey, SIDES, sideOf, STEPS } from './duet.js';
 import { BOX, boxAt, rounds } from './union.js';
 import { sfx } from './sound.js';
@@ -27,6 +28,7 @@ import { rideSet } from './garage.js';
 import { PLAZA, ridePic, SAY, setRide, structures, traffic } from './transit.js';
 import { Art, Icon, Sheet, vibrate } from './ui.js';
 
+const bare = k => k.split('|')[1] || k;   // deco|fl11|2 → fl11
 const CITY = BLOCKS.filter(b => inCity(...b)), PLOTS = [...BLOCKS, ...OUTER].filter(p => p.join() !== DOORWAY), DOOR = DOORWAY.split(',').map(Number), plots = id => (SEAT[id] ? [...PLOTS, SEAT[id]] : id === 'gate' ? [...PLOTS, DOOR] : PLOTS);   // 這一座可以放的地方：校園、新城、模型園區、外面的空地；星宮多一格，天文台旁邊自己那一格；正門多校門口那一格
 const { A, P, rand } = T, RING = PITCH + 1, FAR = .14, EDGE = RAIL.map(p => P(...p)).reduce((e, [x, y]) => [Math.min(e[0], x), Math.max(e[1], x), Math.min(e[2], y), Math.max(e[3], y)], [1e9, -1e9, 1e9, -1e9]);   // RING：擂台中心。FAR：最遠縮到多小。EDGE：鏡頭最遠能到環島鐵路
 const far = (i, j) => Math.max(Math.abs(i), Math.abs(j)), gap = ([a, b], [c, d], x, y) => { const u = c - a, v = d - b, k = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * k - x, b + v * k - y); };   // 點到一段路的距離
@@ -185,7 +187,7 @@ export function drawTown(ctx, v, d, t) {
     TWELVE.forEach((s, i) => { if (own[i]) return; const [a, b] = SEAT[HOUSE[s.id]], [x, y] = at(a * PITCH + 1, b * PITCH + 1); hits.unshift({ dome: 1, box: [x - 70 * z, y - 34 * z, x + 70 * z, y + 34 * z] }); });
   }
   function good(o, [cx, cy]) {
-    const f = d.fx?.[`good:${o.good}`], k = f ? (T0 - f.t0) / 1000 : 9, q = o.lot ? at(o.lot.x, o.lot.y) : at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
+    const f = d.fx?.[`good:${o.k || o.good}`], k = f ? (T0 - f.t0) / 1000 : 9, q = o.lot ? at(o.lot.x, o.lot.y) : at(o.i * PITCH, o.j * PITCH); if (k < 0) return;
     const up = k < .5 ? (1 - (k / .5) ** 2) * 320 * z : 0, c = drawGood(ctx, o.good, q[0], q[1] - up, z, t, tn, res); if (!c) return; hits.push({ good: o.good, id: o.k || o.good, c, x: q[0], y: q[1], s: z }); if (d.sel === o.k && o.k) frame(o.lot.x, o.lot.y, 1, '#FFFFFF');
     if (k > .48 && k < 1.2) { const e = ease((k - .48) / .7), w = o.lot ? .5 : 1; ctx.fillStyle = `rgba(255,255,255,${.85 * (1 - e)})`; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (64 + 46 * e) * z * w, cy + Math.sin(a) * (32 + 22 * e) * z * w, (12 - 6 * e) * z * w, 0, 7); ctx.fill(); } }
   }
@@ -276,13 +278,13 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   const fly = (x, y, z = W.z) => { W.v = null; W.fly = { x0: W.x, y0: W.y, z0: W.z, x, y, z, t0: performance.now() }; };
   const look = b => { const l = map.lots[b.at], [x, y] = P(l.x + .5, l.y + .5); fly(x, y - 20, Math.max(HOME[2], W.z)); };
   const zone = id => { const [, , c, r, z] = ZONES[id]; fly(...P(...spot(c, r)), z * Math.min(1.3, Math.max(.8, W.w / 700))); };
-  const visit = id => { if (ZONES[id]) return zone(id); const home = decos.find(b => b.deco === id); if (home) return look(home); const [i, j] = data.at[id], [x, y] = P(i * PITCH + 1, j * PITCH + 1); fly(x, y - 40, Math.max(1, Math.min(1.3, W.z))); };
+  const visit = id => { if (ZONES[id]) return zone(id); const home = decos.find(b => b.k === id || b.deco === id); if (home) return look(home); const [i, j] = data.at[id], [x, y] = P(i * PITCH + 1, j * PITCH + 1); fly(x, y - 40, Math.max(1, Math.min(1.3, W.z))); };
   useEffect(() => { W.dirty = true; W.used = performance.now(); }, [side, away]);
   useEffect(() => { if (data.visit && !away) { visit(data.visit.id); } }, [data.visit, away]);   // 從圖鑑按「去看看」
 
   // 有新房子、升級、打到魔王：等看得到地圖的時候才演
   useEffect(() => {
-    const is = Object.fromEntries([...list.map(b => [b.k, b.lv]), ...marks.map(id => [`mark:${id}`, 1]), ...[...decos.map(b => b.deco), ...data.land].map(id => [`good:${id}`, 1])]), was = W.shown, t = performance.now() + 380;
+    const is = Object.fromEntries([...list.map(b => [b.k, b.lv]), ...marks.map(id => [`mark:${id}`, 1]), ...[...decos.map(b => b.k), ...data.land].map(id => [`good:${id}`, 1])]), was = W.shown, t = performance.now() + 380;
     if (guest || (away && was)) return;
     if (was && document.querySelector('dialog.peel[open]')) { const id = setInterval(() => !document.querySelector('dialog.peel[open]') && (clearInterval(id), again(n => n + 1)), 300); return () => clearInterval(id); }   // 籤、扭蛋、寶箱還沒打開，先別說蓋好了什麼，會破梗
     W.shown = { is, hp: data.boss.left, kind: data.boss.id };
@@ -290,7 +292,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (was.kind === data.boss.id && data.boss.left < was.hp) W.fx.boss = { t0: performance.now() + 100, n: was.hp - data.boss.left };
     const sights = marks.filter(id => !was.is[`mark:${id}`]), fresh = list.filter(b => !was.is[b.k]), grown = list.filter(b => was.is[b.k] && b.lv > was.is[b.k] && !W.fx[b.k]);
     fresh.slice(0, 12).forEach((b, i) => { W.fx[b.k] = { kind: 'new', t0: t + i * 260 }; }); grown.forEach(b => { W.fx[b.k] = { kind: 'up', t0: t }; });
-    const bought = [...data.land, ...decos.map(b => b.deco)].filter(id => !was.is[`good:${id}`]); if (bought.length) { bought.slice(0, 6).forEach((id, i) => { W.fx[`good:${id}`] = { t0: t + 300 + i * 300 }; }); visit(bought[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return void setTimeout(() => document.querySelector('dialog[open]') || say(`${bought.map(id => GOODS[id].name).join('、')}蓋好了。長按可以拖著搬家`), 120); }   // 還在開獎就先不說，字才不會蓋在獎品上
+    const bought = [...data.land, ...decos.map(b => b.k)].filter(id => !was.is[`good:${id}`]); if (bought.length) { bought.slice(0, 6).forEach((id, i) => { W.fx[`good:${id}`] = { t0: t + 300 + i * 300 }; }); visit(bought[0]); setTimeout(() => vibrate([30, 60, 60]), 1100); return void setTimeout(() => document.querySelector('dialog[open]') || say(`${[...new Set(bought.map(id => GOODS[bare(id)].name))].join('、')}蓋好了。長按可以拖著搬家`), 120); }   // 還在開獎就先不說，字才不會蓋在獎品上
     if (sights.length) return film('build', { id: sights[0] }, () => { sights.slice(0, 6).forEach((id, i) => { W.fx[`mark:${id}`] = { t0: performance.now() + 500 + i * 300 }; }); visit(sights[0]); say(sights.length > 1 ? `解鎖 ${sights.length} 個地標：${sights.map(id => MARKS[id][0]).join('、')}` : `解鎖地標：${MARKS[sights[0]][0]}`); });
     const one = fresh[0] || grown[0]; if (!one) return;
     look(one); setTimeout(() => vibrate(30), 800);
@@ -368,7 +370,7 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
     if (moving) { W.carry = { id: moving.id, type: moving.type, p: { x: q.x, y: q.y + 30 }, t0: 0 }; W.aim(); const { to, why } = W.carry; W.carry = null; if (!to) return say(why || '點一塊亮起來的地'); settle(moving.type, moving.id, to); setMoving(null); return setSel(''); }
     const h = pick(p); if (h?.zone) return zone(h.zone); if (h?.hub) return say(h.hub === 'ride' ? `${GOODS[h.id].name}：${GOODS[h.id].note}` : SAY[h.hub]); if (guest) { const b = h?.k && list.find(x => x.k === h.k), id = h && (h.good || h.mark), text = h?.dome ? '松鼠天文台' : b ? `Lv.${b.lv} ${nameOf(b.part)}` : MARKS[id] ? `${MARKS[id][0]}，${MARKS[id][1]}` : GOODS[id]?.name; return text && say(text); } if (!h) return setSel('');
     if (h.k) { setSel(h.k === sel ? '' : h.k); return h.k !== sel && look(list.find(b => b.k === h.k)); }
-    setSel(''); if (!h.sign) sfx(h.pet ? (data.pet.who === 'me' ? 'squeak' : cry(data.pet.wear)) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.dome ? setPlace('dome') : h.good ? setPlace(h.good) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
+    setSel(''); if (!h.sign) sfx(h.pet ? (data.pet.who === 'me' ? 'squeak' : cry(data.pet.wear)) : h.me || h.crew || h.pal ? 'squeak' : h.boss ? 'hit' : 'tap'); h.dome ? setPlace('dome') : h.good ? setPlace(h.id) : h.mark || h.site ? setPlace(h.mark || h.site) : h.gym ? go('crowd') : h.boss ? go('boss') : h.crew ? go('walk') : h.sign ? onSign() : h.pet ? go('coach') : h.me ? go('today', 'me') : h.pal ? onPal(h.pal) : onAdd();
   };
   // 長按拿起來，放開就放下。蓋到一半的地標也可以搬
   const settle = (type, id, to) => up(s => { type === 'lot' ? C.move(s, id, to.n) : moveSite(s, id, to.key); });
@@ -378,13 +380,13 @@ export function Town({ st, up, say, data, away, side = 0, go, pen, onAdd, onPal,
   };
   const drop = ({ detail: ok }) => { const c = W.carry; W.carry = null; W.dirty = true; if (!ok || !c?.to) return; vibrate(15); sfx('place'); settle(c.type, c.id, c.to); };
   useEffect(() => { document.body.classList.toggle('moving', !!moving); return () => document.body.classList.remove('moving'); }, [moving]);   // 選地的時候把蓋在地圖上的東西收起來
-  const relocate = id => { setPlace(''); setMoving(decos.some(b => b.deco === id) ? { type: 'lot', id: `deco|${id}`, name: GOODS[id].name } : { type: 'site', id, name: MARKS[id]?.[0] || GOODS[id].name }); };
+  const relocate = id => { setPlace(''); setMoving(decos.some(b => b.k === id) ? { type: 'lot', id, name: GOODS[bare(id)].name } : { type: 'site', id, name: MARKS[id]?.[0] || GOODS[id].name }); };
   return html`<div class="map"><canvas ref=${cv} tabindex="0" role="application" aria-label=${`松鼠鎮，${list.length} 棟建築。${data.word ? `重訓室看板：${data.word}。` : ''}方向鍵移動，加減鍵縮放。`} ontap=${tap} onhold=${hold} onput=${drop}></canvas>
     ${cur && !moving && html`<div class="tip" ref=${tip}><div><b>${nameOf(cur.part)}</b><span>Lv.${cur.lv}</span></div><div class="row"><button onClick=${() => setInfo(true)}><${Icon} n="info" />看紀錄</button><button class=${twin ? 'hot' : ''} onClick=${join}><${Icon} n="merge" />合成</button><button onClick=${() => setMoving({ type: 'lot', id: sel, name: nameOf(cur.part) })}><${Icon} n="move" />搬家</button></div><small>長按可以直接拖</small></div>`}
     ${moving && html`<div class="hint">點一塊亮起來的地，${moving.name}就搬過去。新城和外面的空地也可以<button class="link" onClick=${() => setMoving(null)}>取消</button></div>`}
     ${!moving && !away && html`<div class="back"><button aria-label="小鎮導覽圖" onClick=${() => setGuide(true)}><${Icon} n="pin" size=${20} /></button>${lost && html`<button onClick=${() => fly(...HOME)}><${Icon} n="home" size=${20} />回到重訓室</button>`}</div>`}
     ${guide && html`<${Guide} eye=${W} onGo=${(x, y, z) => { setGuide(false); typeof x === 'string' ? zone(x) : fly(x, y, z); }} onClose=${() => setGuide(false)} />`}
-    ${place && html`<${Place} st=${st} say=${say} look=${data} id=${place} onMove=${relocate} onStar=${() => { setPlace(''); onStar(); }} onClose=${() => setPlace('')} />`}
+    ${place && html`<${Place} st=${st} up=${up} say=${say} look=${data} id=${place} onMove=${relocate} onStar=${() => { setPlace(''); onStar(); }} onClose=${() => setPlace('')} />`}
     ${info && cur && html`<${Sheet} title=${`Lv.${cur.lv} ${nameOf(cur.part)}`} onClose=${() => setInfo(false)}><div class="row"><${House} part=${cur.part} lv=${cur.lv} size=${112} /><div><p>${C.EATEN[cur.part] ? `${C.EATEN[cur.part]}的日子蓋的：` : MUSCLES[cur.part] ? `這幾天練${MUSCLES[cur.part]}蓋的：` : homeAt(cur.part) ? `石破花開抽到的，一共 ${cur.n} 份：` : `${BOX[boxAt(cur.part)].name}轉到的：`}</p><p class="soft">${cur.lv < C.topOf(cur.part) ? homeAt(cur.part) ? `再抽到 ${STEPS[cur.lv] - cur.n} 份，就升到 Lv.${cur.lv + 1}。` : `再有一棟 Lv.${cur.lv} 的${nameOf(cur.part)}，就能合成 Lv.${cur.lv + 1}。` : '最高級了，晚上會自己發光。'}</p></div></div>
       ${homeAt(cur.part) ? Object.entries(st.draw).filter(([k]) => SIDES[sideOf(k)]?.house === cur.part).map(([k, d]) => [ofKey(k), Object.values(d).filter(id => id === cur.part).length]).filter(([, n]) => n).map(([p, n]) => html`<p key=${p.key}>${p.y} 年 ${p.m + 1} 月　${n} 份</p>`) : [...cur.from].reverse().map(([d]) => boxAt(cur.part) ? html`<p key=${d}>第 ${+d.slice(8)} 輪　${rounds(boxAt(cur.part))[d.slice(8) - 1].name}</p>` : html`<div class="day" key=${d}><h3>${dayText(d)}</h3>${C.EATEN[cur.part] ? (e => html`<p class="num">${cur.part === 'tree' ? `蛋白質 ${e.p} g` : `${e.k.toLocaleString()} 大卡`}</p>`)(C.intake(st.food[d]?.items || [])) : (C.days(st).find(([k]) => k === d)?.[1] || []).filter(s => s.sets.some(x => EX[x.ex]?.main === cur.part)).map(s => html`<${Moves} key=${s.start} st=${st} s=${s} part=${cur.part} pen=${pen} />`)}</div>`)}
       ${cur.from.length > 1 && html`<button class="btn alt" onClick=${() => { up(s => { C.split(s, cur.k); }); setInfo(false); setSel(''); }}>拆回 ${cur.from.length} 棟</button>`}<//>`}</div>`;
@@ -406,12 +408,18 @@ function Guide({ eye, onGo, onClose }) {
 export function Sight({ id, size = 120, dim }) {
   return html`<${Art} cls=${`house ${dim ? 'dim' : ''}`} size=${size} w=${250} h=${310} every=${size > 150 && !dim && stirs(id) ? 40 : 1e9} deps=${[id]} draw=${(x, w, h, t) => drawMark(x, id, 125, 196, 1, t, 'day', 2)} />`;
 }
+// 同一種裝飾抽到好幾個：多的可以換成鑽石，換掉的用一樣多的鑽石換得回來。k 是地圖上點的那一個
+export function Copies({ st, up, say, id, k, onSell }) {
+  const c = copies(st, id); if (c.n + c.out < 2) return null;
+  const go = n => { let less = 0; up(s => { less = melt(s, id, n, k); }); if (less) return say({ gem: less }); vibrate(15); if (n > 0) onSell?.(); say(n > 0 ? `換成 ${c.sell} 顆鑽石了` : `換回來了，${GOODS[id].name}有 ${c.n + 1} 個`); };
+  return html`<p>這種有 ${c.n} 個${c.out ? `，另外 ${c.out} 個換成鑽石了` : ''}。</p><div class="row wrap">${c.n > 1 && c.sell > 0 && html`<button class="btn alt" onClick=${() => go(1)}>把${k ? '這個' : '一個'}換成 ${c.sell} 顆鑽石</button>`}${c.out > 0 && html`<button class="btn alt" onClick=${() => go(-1)}>用 ${c.back} 顆鑽石換回一個</button>`}</div>`;
+}
 const count = n => (n >= 1e4 ? `${Math.floor(n / 1e3) / 10} 萬` : n.toLocaleString());
 export const Goal = ({ f }) => html`<div class="goal"><div class="meter"><i style=${`width:${Math.min(100, f.n / f.goal * 100)}%`}></i></div><small class="num">${count(Math.min(f.n, f.goal))} / ${count(f.goal)} ${f.unit}</small></div>`;
-function Place({ st, id, look, say, onMove, onStar, onClose }) {
+function Place({ st, up, id, look, say, onMove, onStar, onClose }) {
   if (id === 'dome') { const own = look.land, n = TWELVE.filter(s => own.includes(HOUSE[s.id])).length; return html`<${Sheet} title="松鼠天文台" onClose=${onClose}><p>圓頂外面那圈黃道有十二個星座。抽到一座星宮，它就會自己蓋在旁邊的圓台上，黃道也跟著亮一格。</p><div class="flora" style="grid-template-columns:repeat(4,minmax(0,1fr))">${TWELVE.map(s => html`<figure key=${s.id} class=${own.includes(HOUSE[s.id]) ? 'on' : ''}><${Good} id=${HOUSE[s.id]} size=${70} dim=${!own.includes(HOUSE[s.id])} /><figcaption>${s.name}</figcaption></figure>`)}</div>
     <p class="soft">${n > 11 ? '十二座都到齊了，黃道整圈是金色的，晚上會一直有星星往上飄。' : `蓋好 ${n} 座，還差 ${12 - n} 座。每個月的星座賞抽得到當月那一座。`}</p>${n < 12 && html`<button class="btn" onClick=${onStar}>去這個月的星座賞</button>`}<//>`; }
-  const [busy, setBusy] = useState(false), good = GOODS[id]; if (good) return html`<${Sheet} title=${good.name} onClose=${onClose}><div class="sight"><${Good} id=${id} size=${230} live /></div><p>${good.note}</p><${Quote}>${good.says}<//><button class="btn" onClick=${() => onMove(id)}>搬家</button><p class="soft">也可以在地圖上長按，直接拖著走。</p><//>`;
+  const [busy, setBusy] = useState(false), good = GOODS[bare(id)]; if (good) return html`<${Sheet} title=${good.name} onClose=${onClose}><div class="sight"><${Good} id=${good.id} size=${230} live /></div><p>${good.note}</p><${Quote}>${good.says}<//><button class="btn" onClick=${() => onMove(id)}>搬家</button><p class="soft">也可以在地圖上長按，直接拖著走。</p>${good.slot === 'deco' && html`<${Copies} st=${st} up=${up} say=${say} id=${good.id} k=${id} onSell=${onClose} />`}<//>`;
   const [name, where, note, says] = MARKS[id], f = rewards(st).feats.find(x => x.id === id);
   const post = async () => { setBusy(true); try { await (await import('./report.js')).postcard(st, id, look, say); } catch (e) { console.warn(e); say('圖片做不出來，等一下再試'); } finally { setBusy(false); } };
   return html`<${Sheet} title=${f.lv ? name : '地標預定地'} onClose=${onClose}><div class="sight"><${Sight} id=${id} size=${220} dim=${!f.lv} /></div>
